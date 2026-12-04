@@ -18,28 +18,8 @@ import {
   exportImportTemplateChiBo,
   parseXlsxFileChiBo
 } from '../lib/excelUtils';
-
-const PAGE_SIZE = 10;
-
-function DanhMucPaginator({ page, totalPages, totalItems, unitLabel, onPage }) {
-  if (totalItems <= PAGE_SIZE) return null;
-  const start = (page - 1) * PAGE_SIZE + 1;
-  const end = Math.min(page * PAGE_SIZE, totalItems);
-  return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginTop: '12px' }}>
-      <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)' }}>
-        Hiển thị {start}–{end} / {totalItems} {unitLabel}
-      </span>
-      <div className="pagination" style={{ padding: '0' }}>
-        <button className="page-btn" onClick={() => onPage(Math.max(1, page - 1))} disabled={page === 1}>← Trước</button>
-        {Array.from({ length: totalPages }, (_, i) => i + 1).map(p => (
-          <button key={p} className={`page-btn ${page === p ? 'active' : ''}`} onClick={() => onPage(p)}>{p}</button>
-        ))}
-        <button className="page-btn" onClick={() => onPage(Math.min(totalPages, page + 1))} disabled={page === totalPages}>Tiếp →</button>
-      </div>
-    </div>
-  );
-}
+import Pagination, { DEFAULT_PAGE_SIZE } from './Pagination';
+import SmartCombobox from './SmartCombobox';
 
 // =============================================
 // Danh Mục Tab Component
@@ -47,7 +27,9 @@ function DanhMucPaginator({ page, totalPages, totalItems, unitLabel, onPage }) {
 export default function DanhMucTab({ onAlert, onChiBoChanged, onReload }) {
   const [subTab, setSubTab] = useState('quyTrinh');
   const [stepPage, setStepPage] = useState(1);
+  const [stepPageSize, setStepPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [chiBoPage, setChiBoPage] = useState(1);
+  const [chiBoPageSize, setChiBoPageSize] = useState(DEFAULT_PAGE_SIZE);
 
   // ---- Quy trình state ----
   const [steps, setSteps] = useState([]);
@@ -160,6 +142,18 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload }) {
     }
     setDraggedItemIdx(null);
     setDragOverItemIdx(null);
+  };
+
+  const handleMoveStepToPosition = (fromIdx, targetPosOneBased) => {
+    const targetIdx = Number(targetPosOneBased) - 1;
+    if (Number.isNaN(targetIdx) || targetIdx < 0 || targetIdx >= steps.length || targetIdx === fromIdx) return;
+    const newSteps = [...steps];
+    const [moved] = newSteps.splice(fromIdx, 1);
+    newSteps.splice(targetIdx, 0, moved);
+    setSteps(newSteps);
+    setHasOrderChanged(true);
+    const targetPage = Math.floor(targetIdx / stepPageSize) + 1;
+    setStepPage(targetPage);
   };
 
   const handleSaveOrder = async () => {
@@ -281,9 +275,9 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload }) {
   const filteredSteps = steps.filter(s =>
     s.tenQuyTrinh.toLowerCase().includes(stepSearch.toLowerCase())
   );
-  const totalStepPages = Math.max(1, Math.ceil(filteredSteps.length / PAGE_SIZE));
+  const totalStepPages = Math.max(1, Math.ceil(filteredSteps.length / stepPageSize));
   const safeStepPage = Math.min(stepPage, totalStepPages);
-  const pagedSteps = filteredSteps.slice((safeStepPage - 1) * PAGE_SIZE, safeStepPage * PAGE_SIZE);
+  const pagedSteps = filteredSteps.slice((safeStepPage - 1) * stepPageSize, safeStepPage * stepPageSize);
 
   const filteredChiBo = [...chiBoList]
     .reverse() // Mới nhất lên đầu
@@ -291,9 +285,9 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload }) {
       (cb.ten || '').toLowerCase().includes(chiBoSearch.toLowerCase()) ||
       (cb.biThu || '').toLowerCase().includes(chiBoSearch.toLowerCase())
     );
-  const totalChiBoPages = Math.max(1, Math.ceil(filteredChiBo.length / PAGE_SIZE));
+  const totalChiBoPages = Math.max(1, Math.ceil(filteredChiBo.length / chiBoPageSize));
   const safeChiBoPage = Math.min(chiBoPage, totalChiBoPages);
-  const pagedChiBo = filteredChiBo.slice((safeChiBoPage - 1) * PAGE_SIZE, safeChiBoPage * PAGE_SIZE);
+  const pagedChiBo = filteredChiBo.slice((safeChiBoPage - 1) * chiBoPageSize, safeChiBoPage * chiBoPageSize);
 
   return (
     <div className="danhmuc-container">
@@ -411,7 +405,7 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload }) {
             <>
               <div className="danhmuc-list">
                 {pagedSteps.map((step, idx) => {
-                  const actualIdx = (safeStepPage - 1) * PAGE_SIZE + idx;
+                  const actualIdx = (safeStepPage - 1) * stepPageSize + idx;
                   return (
                   <div
                     key={step.id || step.soThuTu}
@@ -459,7 +453,22 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload }) {
                     ) : (
                       <>
                         <div className="danhmuc-item-name">{step.tenQuyTrinh}</div>
-                        <div className="danhmuc-item-actions">
+                        <div className="danhmuc-item-actions" style={{ alignItems: 'center' }}>
+                          {stepSearch === '' && steps.length > 1 && (
+                            <div style={{ width: '104px' }} title="Chuyển nhanh bước đến vị trí khác">
+                              <SmartCombobox
+                                compact
+                                allowCustom={false}
+                                options={steps.map((_, posIdx) => ({
+                                  value: String(posIdx + 1),
+                                  label: `Vị trí ${posIdx + 1}`,
+                                }))}
+                                value={String(actualIdx + 1)}
+                                onChange={(val) => handleMoveStepToPosition(actualIdx, val)}
+                                placeholder="Vị trí"
+                              />
+                            </div>
+                          )}
                           <button
                             className="btn btn-sm btn-secondary"
                             onClick={() => handleEditStep(step)}
@@ -483,12 +492,13 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload }) {
                   );
                 })}
               </div>
-              <DanhMucPaginator
+              <Pagination
                 page={safeStepPage}
-                totalPages={totalStepPages}
                 totalItems={filteredSteps.length}
+                pageSize={stepPageSize}
                 unitLabel="bước"
                 onPage={setStepPage}
+                onPageSizeChange={(next) => { setStepPageSize(next); setStepPage(1); }}
               />
             </>
           )}
@@ -654,7 +664,7 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload }) {
             <>
               <div className="danhmuc-list">
                 {pagedChiBo.map((cb, idx) => {
-                  const rowNum = (safeChiBoPage - 1) * PAGE_SIZE + idx + 1;
+                  const rowNum = (safeChiBoPage - 1) * chiBoPageSize + idx + 1;
                   return (
                   <div key={cb.ten} className="danhmuc-item chibo-item-rich">
                     {/* Index */}
@@ -714,12 +724,13 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload }) {
                   );
                 })}
               </div>
-              <DanhMucPaginator
+              <Pagination
                 page={safeChiBoPage}
-                totalPages={totalChiBoPages}
                 totalItems={filteredChiBo.length}
+                pageSize={chiBoPageSize}
                 unitLabel="đơn vị"
                 onPage={setChiBoPage}
+                onPageSizeChange={(next) => { setChiBoPageSize(next); setChiBoPage(1); }}
               />
             </>
           )}

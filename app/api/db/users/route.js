@@ -1,6 +1,7 @@
 // API: /api/db/users — GET, POST
 import prisma from '../../../lib/prisma';
 import { seedDatabase } from '../../../lib/seed';
+import { resolveActor, recordAuditLog } from '../../../lib/auditLog';
 
 export async function GET() {
   try {
@@ -28,6 +29,7 @@ export async function POST(request) {
       return Response.json({ error: `Tên đăng nhập "${username}" đã tồn tại!` }, { status: 400 });
     }
 
+    const actor = await resolveActor(request);
     const user = await prisma.user.create({
       data: {
         username, hoTen, password, email: email || '',
@@ -36,6 +38,16 @@ export async function POST(request) {
         ngayTao: new Date().toISOString().slice(0, 10),
         active: true,
       }
+    });
+
+    await recordAuditLog({
+      module: 'user',
+      action: 'create',
+      entityId: user.id,
+      entityName: `${user.hoTen} (${user.username})`,
+      chiBoDangBo: user.chiBoDangBo || '',
+      actor,
+      summary: `Tạo tài khoản "${user.username}" (${user.hoTen} - ${user.role})`,
     });
 
     return Response.json(user, { status: 201 });

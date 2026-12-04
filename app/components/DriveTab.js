@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
+import { saveSystemConfig } from '../lib/apiClient';
 
 export default function DriveTab({ onAlert }) {
   const [loading, setLoading] = useState(true);
@@ -40,12 +41,7 @@ export default function DriveTab({ onAlert }) {
     e.preventDefault();
     setSaving(true);
     try {
-      const res = await fetch('/api/db/config', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData),
-      });
-      if (!res.ok) throw new Error('Lưu cấu hình thất bại');
+      await saveSystemConfig(formData);
       onAlert({ type: 'success', message: 'Lưu cấu hình Google Drive thành công!' });
     } catch (err) {
       onAlert({ type: 'error', message: err.message });

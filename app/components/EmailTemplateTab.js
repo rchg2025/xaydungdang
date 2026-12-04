@@ -5,6 +5,7 @@ import {
   fetchEmailTemplates,
   saveEmailTemplate,
   resetEmailTemplate,
+  saveSystemConfig,
 } from '../lib/apiClient';
 import {
   TEMPLATE_TYPES,
@@ -66,12 +67,7 @@ export default function EmailTemplateTab({ onAlert }) {
     e.preventDefault();
     setSavingConfig(true);
     try {
-      const res = await fetch('/api/db/config', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(configData),
-      });
-      if (!res.ok) throw new Error('Lưu cấu hình thất bại');
+      await saveSystemConfig(configData);
       onAlert({ type: 'success', message: 'Lưu cấu hình Gmail thành công!' });
     } catch (err) {
       onAlert({ type: 'error', message: err.message });
@@ -251,7 +247,7 @@ export default function EmailTemplateTab({ onAlert }) {
                 Truy cập <a href="https://myaccount.google.com/security" target="_blank" rel="noopener noreferrer">myaccount.google.com/security</a>
               </li>
               <li>Bật <strong>Xác minh 2 bước</strong> (nếu chưa bật)</li>
-              <li>Tìm mục <strong>"Mật khẩu ứng dụng"</strong> → Tạo mới</li>
+              <li>Tìm mục <strong>&ldquo;Mật khẩu ứng dụng&rdquo;</strong> → Tạo mới</li>
               <li>Chọn ứng dụng: <em>Mail</em>, thiết bị: <em>Other</em> → đặt tên → <strong>Tạo</strong></li>
               <li>Sao chép mật khẩu 16 ký tự được tạo</li>
             </ol>

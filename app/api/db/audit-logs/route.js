@@ -1,0 +1,55 @@
+// API: /api/db/audit-logs — GET audit history
+import prisma from '../../../lib/prisma';
+import { resolveActor } from '../../../lib/auditLog';
+
+export async function GET(request) {
+  try {
+    const { searchParams } = new URL(request.url);
+    const mod = (searchParams.get('module') || '').trim();
+    const action = (searchParams.get('action') || '').trim();
+    const chiBo = (searchParams.get('chiBoDangBo') || '').trim();
+    const dateFrom = (searchParams.get('dateFrom') || '').trim();
+    const dateTo = (searchParams.get('dateTo') || '').trim();
+    const limit = Math.min(Math.max(Number(searchParams.get('limit')) || 500, 1), 1000);
+
+    const actor = await resolveActor(request);
+    const where = {};
+
+    if (actor.actorRole === 'thanh_vien') {
+      if (!actor.actorChiBo) {
+        return Response.json([]);
+      }
+      where.chiBoDangBo = actor.actorChiBo;
+      where.module = { in: ['applicant', 'process'] };
+    } else if (chiBo) {
+      where.chiBoDangBo = { contains: chiBo, mode: 'insensitive' };
+    }
+
+    if (mod) {
+      if (actor.actorRole === 'thanh_vien' && !['applicant', 'process'].includes(mod)) {
+        return Response.json([]);
+      }
+      where.module = mod;
+    }
+
+    if (action) {
+      where.action = action;
+    }
+
+    if (dateFrom || dateTo) {
+      where.createdAt = {};
+      if (dateFrom) where.createdAt.gte = new Date(`${dateFrom}T00:00:00.000Z`);
+      if (dateTo) where.createdAt.lte = new Date(`${dateTo}T23:59:59.999Z`);
+    }
+
+    const logs = await prisma.auditLog.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      take: limit,
+    });
+
+    return Response.json(logs);
+  } catch (err) {
+    return Response.json({ error: err.message }, { status: 500 });
+  }
+}

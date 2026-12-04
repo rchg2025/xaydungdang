@@ -22,6 +22,7 @@ import { exportApplicantsToXlsx, exportImportTemplate, parseXlsxFile } from '../
 import { sendChiBoStatusNotification } from '../lib/emailService';
 import SmartFilterBar from './SmartFilterBar';
 import SmartCombobox from './SmartCombobox';
+import ProcessTimeline from './ProcessTimeline';
 import Pagination, { DEFAULT_PAGE_SIZE } from './Pagination';
 
 // =============================================
@@ -29,7 +30,9 @@ import Pagination, { DEFAULT_PAGE_SIZE } from './Pagination';
 // =============================================
 export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, currentUser, onAlert, onReload }) {
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const isThanhVien = currentUser?.role === 'thanh_vien';
+  const canEditProcess = currentUser?.role === 'admin' || currentUser?.role === 'bien_tap_vien';
   const canManageExcel = true; // Cho phép cả admin, biên tập viên, thành viên import/export
 
   // ---- Bộ lọc thông minh ----
@@ -72,15 +75,22 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
 
   const hasActiveFilter = countActiveSmartFilters(filters) > 0;
 
-  // Sort newest first + smart filter
+  // Sort newest first + smart filter (defense-in-depth scope for thanh_vien)
+  const userChiBo = currentUser?.chiBoDangBo || '';
+  const scopedApplicants = useMemo(() => {
+    if (!isThanhVien) return applicants;
+    if (!userChiBo) return [];
+    return applicants.filter((a) => a.chiBoDangBo === userChiBo);
+  }, [applicants, isThanhVien, userChiBo]);
+
   const sorted = useMemo(
-    () => [...applicants].sort((a, b) => new Date(b.ngayTao) - new Date(a.ngayTao)),
-    [applicants]
+    () => [...scopedApplicants].sort((a, b) => new Date(b.ngayTao) - new Date(a.ngayTao)),
+    [scopedApplicants]
   );
   const filtered = useMemo(() => filterApplicants(sorted, filters), [sorted, filters]);
-  const totalPages = Math.max(1, Math.ceil(filtered.length / DEFAULT_PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const safePage = Math.min(page, totalPages);
-  const pageItems = filtered.slice((safePage - 1) * DEFAULT_PAGE_SIZE, safePage * DEFAULT_PAGE_SIZE);
+  const pageItems = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   // ---- CRUD ----
   const openAdd = () => {
@@ -339,7 +349,7 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
 
                   return (
                     <tr key={a.id}>
-                      <td>{(safePage - 1) * DEFAULT_PAGE_SIZE + i + 1}</td>
+                      <td>{(safePage - 1) * pageSize + i + 1}</td>
                       <td style={{ fontWeight: 600, minWidth: '150px' }}>{a.hoTen}</td>
                       <td style={{ fontSize: 'var(--text-xs)', whiteSpace: 'nowrap' }}>{a.cccd || '—'}</td>
                       <td style={{ fontSize: 'var(--text-xs)', whiteSpace: 'nowrap' }}>{formatNgaySinh(a.ngaySinh)}</td>
@@ -393,7 +403,13 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
                             <button className="btn btn-sm btn-secondary" onClick={() => openEdit(a)} title="Sửa">✏️</button>
                           )}
                           {a.trangThaiDuyet === 'da_duyet' && (
-                            <button className="btn btn-sm btn-secondary" onClick={() => openProcess(a)} title="Tiến độ hồ sơ">📋</button>
+                            <button
+                              className="btn btn-sm btn-secondary"
+                              onClick={() => openProcess(a)}
+                              title={canEditProcess ? 'Cập nhật tiến độ hồ sơ' : 'Xem tiến độ hồ sơ'}
+                            >
+                              {canEditProcess ? '📋' : '👁️'}
+                            </button>
                           )}
                           {userIsAdmin && (
                             <button className="btn btn-sm btn-danger" onClick={() => setShowDeleteConfirm(a.id)} title="Xóa">🗑️</button>
@@ -409,8 +425,9 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
           <Pagination
             page={safePage}
             totalItems={filtered.length}
-            pageSize={DEFAULT_PAGE_SIZE}
+            pageSize={pageSize}
             onPage={setPage}
+            onPageSizeChange={(next) => { setPageSize(next); setPage(1); }}
           />
         </>
       )}
@@ -519,31 +536,40 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
               </div>
               <button className="modal-close" onClick={() => setShowProcessModal(false)}>✕</button>
             </div>
-            <div className="modal-body">
-              {(selectedApplicant.quyTrinh || []).map(step => (
-                <div key={step.soThuTu} className="process-step-row">
-                  <div className="process-step-number">{step.soThuTu}</div>
-                  <div className="process-step-info">
-                    <div className="process-step-name">{step.tenQuyTrinh}</div>
-                    {step.nguoiCapNhat && (
-                      <div className="process-step-audit">
-                        👤 {step.nguoiCapNhat}{step.gioCapNhat && ` · ${step.gioCapNhat}`}
-                      </div>
-                    )}
+            <div className="modal-body" style={{ maxHeight: '70vh', overflowY: 'auto' }}>
+              {!canEditProcess ? (
+                <>
+                  <div className="alert alert-info" style={{ marginBottom: '1rem' }}>
+                    ℹ️ Tài khoản Thành viên chỉ được xem tiến độ quy trình (Admin hoặc Biên tập viên mới có quyền cập nhật bước).
                   </div>
-                  <div style={{ minWidth: '175px' }}>
-                    <SmartCombobox
-                      compact
-                      allowCustom={false}
-                      options={Object.entries(STATUS_LABELS).map(([k, v]) => ({ value: k, label: v }))}
-                      value={step.trangThai}
-                      onChange={(val) => handleUpdateStep(step.soThuTu, val)}
-                      placeholder="Chọn trạng thái"
-                    />
+                  <ProcessTimeline quyTrinh={selectedApplicant.quyTrinh} />
+                </>
+              ) : (
+                (selectedApplicant.quyTrinh || []).map(step => (
+                  <div key={step.soThuTu} className="process-step-row">
+                    <div className="process-step-number">{step.soThuTu}</div>
+                    <div className="process-step-info">
+                      <div className="process-step-name">{step.tenQuyTrinh}</div>
+                      {step.nguoiCapNhat && (
+                        <div className="process-step-audit">
+                          👤 {step.nguoiCapNhat}{step.gioCapNhat && ` · ${step.gioCapNhat}`}
+                        </div>
+                      )}
+                    </div>
+                    <div style={{ minWidth: '175px' }}>
+                      <SmartCombobox
+                        compact
+                        allowCustom={false}
+                        options={Object.entries(STATUS_LABELS).map(([k, v]) => ({ value: k, label: v }))}
+                        value={step.trangThai}
+                        onChange={(val) => handleUpdateStep(step.soThuTu, val)}
+                        placeholder="Chọn trạng thái"
+                      />
+                    </div>
+                    <span className={`status-badge status-${step.trangThai}`}>{STATUS_LABELS[step.trangThai]}</span>
                   </div>
-                  <span className={`status-badge status-${step.trangThai}`}>{STATUS_LABELS[step.trangThai]}</span>
-                </div>
-              ))}
+                ))
+              )}
             </div>
             <div className="modal-footer">
               <button className="btn btn-secondary" onClick={() => setShowProcessModal(false)}>Đóng</button>

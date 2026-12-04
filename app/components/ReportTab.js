@@ -28,10 +28,15 @@ export default function ReportTab({ applicants, chiBoList, currentUser }) {
   const [dateTo, setDateTo] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
 
   // Lọc dữ liệu
+  const userChiBo = currentUser?.chiBoDangBo || '';
   const filteredData = useMemo(() => {
     return applicants.filter(a => {
+      if (isThanhVien) {
+        if (!userChiBo || a.chiBoDangBo !== userChiBo) return false;
+      }
       // 1. Lọc theo Chi bộ
       if (filterChiBo && !matchesSmartVietnamese(a.chiBoDangBo, filterChiBo)) return false;
       
@@ -55,7 +60,7 @@ export default function ReportTab({ applicants, chiBoList, currentUser }) {
 
       return true;
     });
-  }, [applicants, filterChiBo, filterStatus, dateFrom, dateTo, searchTerm]);
+  }, [applicants, isThanhVien, userChiBo, filterChiBo, filterStatus, dateFrom, dateTo, searchTerm]);
 
   // Thống kê dữ liệu đã lọc
   const stats = useMemo(() => {
@@ -235,9 +240,9 @@ export default function ReportTab({ applicants, chiBoList, currentUser }) {
 
         {/* 3. Danh sách kết quả */}
         {(() => {
-          const totalPages = Math.max(1, Math.ceil(filteredData.length / DEFAULT_PAGE_SIZE));
+          const totalPages = Math.max(1, Math.ceil(filteredData.length / pageSize));
           const safePage = Math.min(page, totalPages);
-          const pagedData = filteredData.slice((safePage - 1) * DEFAULT_PAGE_SIZE, safePage * DEFAULT_PAGE_SIZE);
+          const pagedData = filteredData.slice((safePage - 1) * pageSize, safePage * pageSize);
           return (
             <>
               <div className="data-table-wrapper">
@@ -267,7 +272,7 @@ export default function ReportTab({ applicants, chiBoList, currentUser }) {
                           const totalSteps = a.quyTrinh?.length || 10;
                           return (
                             <tr key={a.id}>
-                              <td>{(safePage - 1) * DEFAULT_PAGE_SIZE + i + 1}</td>
+                              <td>{(safePage - 1) * pageSize + i + 1}</td>
                               <td style={{ fontWeight: '600' }}>{a.hoTen}</td>
                               <td style={{ fontSize: 'var(--text-xs)' }}>{a.cccd || '—'}</td>
                               <td style={{ fontSize: 'var(--text-xs)' }}>{a.chiBoDangBo}</td>
@@ -300,8 +305,9 @@ export default function ReportTab({ applicants, chiBoList, currentUser }) {
                 <Pagination
                   page={safePage}
                   totalItems={filteredData.length}
-                  pageSize={DEFAULT_PAGE_SIZE}
+                  pageSize={pageSize}
                   onPage={setPage}
+                  onPageSizeChange={(next) => { setPageSize(next); setPage(1); }}
                 />
 
                 {filteredData.length <= DEFAULT_PAGE_SIZE && (

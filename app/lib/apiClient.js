@@ -5,11 +5,31 @@
 
 const API = '/api/db';
 
+// ---- Actor headers helper ----
+export function getActorHeaders() {
+  if (typeof window === 'undefined') return {};
+  const user = getCurrentUser();
+  const headers = {};
+  if (user?.id) headers['X-Actor-Id'] = String(user.id);
+  if (user?.hoTen || user?.username) {
+    headers['X-Actor-Name'] = encodeURIComponent(user.hoTen || user.username);
+  }
+  if (user?.role) headers['X-Actor-Role'] = String(user.role);
+  if (user?.chiBoDangBo) {
+    headers['X-Actor-ChiBo'] = encodeURIComponent(user.chiBoDangBo);
+  }
+  return headers;
+}
+
 // ---- Generic fetch helper ----
 async function apiFetch(url, options = {}) {
   const res = await fetch(url, {
-    headers: { 'Content-Type': 'application/json' },
     ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...getActorHeaders(),
+      ...(options.headers || {}),
+    },
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Lỗi không xác định');
@@ -63,6 +83,10 @@ export async function fetchStats() {
 // =============================================
 export async function fetchUsers() {
   return apiFetch(`${API}/users`);
+}
+
+export async function fetchUser(id) {
+  return apiFetch(`${API}/users/${id}`);
 }
 
 export async function createUser(data) {
@@ -150,6 +174,22 @@ export async function saveEmailTemplate(type, subject, body) {
 
 export async function resetEmailTemplate(type) {
   return apiFetch(`${API}/email-templates`, { method: 'POST', body: JSON.stringify({ type, action: 'reset' }) });
+}
+
+// =============================================
+// SYSTEM CONFIG & AUDIT LOGS
+// =============================================
+export async function saveSystemConfig(data) {
+  return apiFetch(`${API}/config`, { method: 'POST', body: JSON.stringify(data) });
+}
+
+export async function fetchAuditLogs(params = {}) {
+  const search = new URLSearchParams();
+  Object.entries(params).forEach(([k, v]) => {
+    if (v) search.set(k, String(v));
+  });
+  const qs = search.toString();
+  return apiFetch(qs ? `${API}/audit-logs?${qs}` : `${API}/audit-logs`);
 }
 
 // =============================================

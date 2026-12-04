@@ -15,6 +15,7 @@ import Pagination, { DEFAULT_PAGE_SIZE } from './Pagination';
 export default function ProcessesTab({ applicants, chiBoList = [], userIsAdmin, currentUser, onAlert, onReload }) {
   const [filters, setFilters] = useState({ ...DEFAULT_SMART_FILTERS });
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [expandedId, setExpandedId] = useState(null);
   const [editingStep, setEditingStep] = useState(null); // { applicantId, soThuTu, value, lyDo }
   const [isUpdating, setIsUpdating] = useState(false);
@@ -30,9 +31,9 @@ export default function ProcessesTab({ applicants, chiBoList = [], userIsAdmin, 
     [applicants]
   );
   const filtered = useMemo(() => filterApplicants(sorted, filters), [sorted, filters]);
-  const totalPages = Math.max(1, Math.ceil(filtered.length / DEFAULT_PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const safePage = Math.min(page, totalPages);
-  const pageItems = filtered.slice((safePage - 1) * DEFAULT_PAGE_SIZE, safePage * DEFAULT_PAGE_SIZE);
+  const pageItems = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   const handleUpdateStep = async (applicantId, soThuTu, trangThai, lyDo = '') => {
     setIsUpdating(true);
@@ -219,8 +220,9 @@ export default function ProcessesTab({ applicants, chiBoList = [], userIsAdmin, 
           <Pagination
             page={safePage}
             totalItems={filtered.length}
-            pageSize={DEFAULT_PAGE_SIZE}
+            pageSize={pageSize}
             onPage={setPage}
+            onPageSizeChange={(next) => { setPageSize(next); setPage(1); }}
           />
         </>
       )}

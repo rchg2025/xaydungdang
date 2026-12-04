@@ -1,6 +1,7 @@
 // API: /api/db/process-templates — GET, POST, PUT, DELETE
 import prisma from '../../../lib/prisma';
 import { seedDatabase } from '../../../lib/seed';
+import { resolveActor, recordAuditLog } from '../../../lib/auditLog';
 
 export async function GET() {
   try {
@@ -44,7 +45,18 @@ export async function POST(request) {
       await prisma.processStep.createMany({ data });
     }
 
+    const actor = await resolveActor(request);
     const all = await prisma.processTemplate.findMany({ orderBy: { soThuTu: 'asc' } });
+
+    await recordAuditLog({
+      module: 'process_template',
+      action: 'create',
+      entityId: template.id,
+      entityName: template.tenQuyTrinh,
+      actor,
+      summary: `Thêm bước quy trình mẫu #${template.soThuTu}: "${template.tenQuyTrinh}"`,
+    });
+
     return Response.json(all, { status: 201 });
   } catch (err) {
     return Response.json({ error: err.message }, { status: 500 });
@@ -53,9 +65,11 @@ export async function POST(request) {
 
 export async function PUT(request) {
   try {
+    const actor = await resolveActor(request);
     const { soThuTu, tenQuyTrinh, action, direction, orderedTemplates } = await request.json();
 
     if (action === 'rename') {
+      const prev = await prisma.processTemplate.findUnique({ where: { soThuTu } });
       await prisma.processTemplate.update({
         where: { soThuTu },
         data: { tenQuyTrinh }
@@ -64,6 +78,15 @@ export async function PUT(request) {
       await prisma.processStep.updateMany({
         where: { soThuTu },
         data: { tenQuyTrinh }
+      });
+      await recordAuditLog({
+        module: 'process_template',
+        action: 'update',
+        entityId: prev?.id || '',
+        entityName: tenQuyTrinh,
+        actor,
+        summary: `Đổi tên bước quy trình #${soThuTu}`,
+        changes: prev ? [{ field: 'tenQuyTrinh', label: `Bước #${soThuTu}`, from: prev.tenQuyTrinh, to: tenQuyTrinh }] : null,
       });
     } else if (action === 'move') {
       const all = await prisma.processTemplate.findMany({ orderBy: { soThuTu: 'asc' } });
@@ -121,9 +144,27 @@ export async function PUT(request) {
           data: { soThuTu: newSoThuTu }
         });
       }
+
+      await recordAuditLog({
+        module: 'process_template',
+        action: 'update',
+        entityName: 'Thứ tự bước quy trình',
+        actor,
+        summary: `Cập nhật lại thứ tự ${orderedTemplates.length} bước quy trình mẫu`,
+      });
     }
 
     const templates = await prisma.processTemplate.findMany({ orderBy: { soThuTu: 'asc' } });
+
+    await recordAuditLog({
+      module: 'process_template',
+      action: 'delete',
+      entityId: prev?.id || '',
+      entityName: prev?.tenQuyTrinh || `Bước #${soThuTu}`,
+      actor,
+      summary: `Xóa bước quy trình mẫu #${soThuTu}${prev?.tenQuyTrinh ? ` (${prev.tenQuyTrinh})` : ''}`,
+    });
+
     return Response.json(templates);
   } catch (err) {
     return Response.json({ error: err.message }, { status: 500 });
@@ -132,7 +173,9 @@ export async function PUT(request) {
 
 export async function DELETE(request) {
   try {
+    const actor = await resolveActor(request);
     const { soThuTu } = await request.json();
+    const prev = await prisma.processTemplate.findUnique({ where: { soThuTu } });
     await prisma.processTemplate.delete({ where: { soThuTu } });
 
     // Remove step from all applicants
@@ -156,6 +199,16 @@ export async function DELETE(request) {
     }
 
     const templates = await prisma.processTemplate.findMany({ orderBy: { soThuTu: 'asc' } });
+
+    await recordAuditLog({
+      module: 'process_template',
+      action: 'delete',
+      entityId: prev?.id || '',
+      entityName: prev?.tenQuyTrinh || `Bước #${soThuTu}`,
+      actor,
+      summary: `Xóa bước quy trình mẫu #${soThuTu}${prev?.tenQuyTrinh ? ` (${prev.tenQuyTrinh})` : ''}`,
+    });
+
     return Response.json(templates);
   } catch (err) {
     return Response.json({ error: err.message }, { status: 500 });

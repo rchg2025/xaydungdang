@@ -8,6 +8,7 @@ import {
   fetchApplicants,
   fetchChiBoList,
   fetchUsers,
+  fetchUser,
   loginAPI,
   updateUserAPI,
   getCurrentUser,
@@ -28,6 +29,7 @@ import UserManagementTab from '../components/UserManagementTab';
 import EmailTemplateTab from '../components/EmailTemplateTab';
 import DriveTab from '../components/DriveTab';
 import ReportTab from '../components/ReportTab';
+import HistoryTab from '../components/HistoryTab';
 
 // =============================================
 // Admin Page — Auth shell + Tab routing
@@ -144,16 +146,7 @@ export default function AdminPage() {
       };
       if (profileForm.password) payload.password = profileForm.password;
       
-      const res = await fetch(`/api/db/users/${currentUser.id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.error || 'Lỗi cập nhật');
-      }
-      const updatedUser = await res.json();
+      const updatedUser = await updateUserAPI(currentUser.id, payload);
       saveSession(updatedUser);
       setCurrentUser(updatedUser);
       setAlert({ type: 'success', message: 'Cập nhật thông tin thành công!' });
@@ -165,7 +158,7 @@ export default function AdminPage() {
     }
   };
 
-  // ---- Init ----
+  // ---- Init + refresh authoritative user session ----
   useEffect(() => {
     const user = getCurrentUser();
     if (user) {
@@ -174,17 +167,36 @@ export default function AdminPage() {
         setCurrentUser(null);
       } else {
         setCurrentUser(user);
+        fetchUser(user.id)
+          .then((fresh) => {
+            if (fresh && fresh.active !== false) {
+              saveSession(fresh);
+              setCurrentUser(fresh);
+            } else if (fresh && fresh.active === false) {
+              logoutSession();
+              setCurrentUser(null);
+            }
+          })
+          .catch(() => {});
       }
     }
   }, []);
 
   // ---- Load data ----
   const loadData = useCallback(async () => {
+    if (!currentUser) return;
     try {
-      const [apps, cb] = await Promise.all([
-        fetchApplicants(currentUser?.role === ROLES.THANH_VIEN ? currentUser.chiBoDangBo : null),
-        fetchChiBoList(),
-      ]);
+      const isMember = currentUser.role === ROLES.THANH_VIEN;
+      let apps = [];
+      if (isMember && !currentUser.chiBoDangBo) {
+        apps = [];
+      } else {
+        apps = await fetchApplicants(isMember ? currentUser.chiBoDangBo : null);
+        if (isMember) {
+          apps = apps.filter((a) => a.chiBoDangBo === currentUser.chiBoDangBo);
+        }
+      }
+      const cb = await fetchChiBoList();
       setApplicants(apps);
       setChiBoList(cb);
 
@@ -206,7 +218,7 @@ export default function AdminPage() {
     } catch (err) {
       console.error('Load data error:', err);
     }
-  }, []);
+  }, [currentUser]);
 
   useEffect(() => {
     if (currentUser) loadData();
@@ -661,6 +673,7 @@ export default function AdminPage() {
     { id: 'applicants', icon: '👥', label: 'Danh sách Quần chúng', show: true },
     { id: 'processes', icon: '⚙️', label: 'Tiến độ hồ sơ', show: !isThanhVien },
     { id: 'report', icon: '📈', label: 'Báo cáo - Thống kê', show: true },
+    { id: 'history', icon: '📜', label: 'Lịch sử thay đổi', show: true },
   ].filter(item => item.show);
 
   const managementMenuItems = userIsAdmin
@@ -682,6 +695,7 @@ export default function AdminPage() {
     applicants: { icon: '👥', title: 'Danh sách Quần chúng', group: 'Nghiệp vụ' },
     processes: { icon: '⚙️', title: 'Tiến độ hồ sơ', group: 'Nghiệp vụ' },
     report: { icon: '📈', title: 'Báo cáo - Thống kê', group: 'Theo dõi' },
+    history: { icon: '📜', title: 'Lịch sử thay đổi', group: 'Theo dõi' },
     danhmuc: { icon: '🗂️', title: 'Danh mục', group: 'Quản trị' },
     users: { icon: '👤', title: 'Thành viên', group: 'Quản trị' },
     email: { icon: '📧', title: 'Cấu hình Email', group: 'Cấu hình' },
@@ -868,6 +882,9 @@ export default function AdminPage() {
         )}
         {activeTab === 'report' && (
           <ReportTab applicants={applicants} chiBoList={chiBoList} currentUser={currentUser} />
+        )}
+        {activeTab === 'history' && (
+          <HistoryTab currentUser={currentUser} chiBoList={chiBoList} />
         )}
         {activeTab === 'applicants' && (
           <ApplicantTab

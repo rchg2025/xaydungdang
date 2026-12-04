@@ -13,6 +13,7 @@ import Pagination, { DEFAULT_PAGE_SIZE } from './Pagination';
 // =============================================
 export default function DashboardTab({ applicants, stats, chiBoList = [], currentUser }) {
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [viewApplicant, setViewApplicant] = useState(null);
   const [filters, setFilters] = useState({ ...DEFAULT_SMART_FILTERS });
 
@@ -35,17 +36,24 @@ export default function DashboardTab({ applicants, stats, chiBoList = [], curren
   };
 
   // Sort newest first + smart filter
+  const userChiBo = currentUser?.chiBoDangBo || '';
+  const scopedApplicants = useMemo(() => {
+    if (!isThanhVien) return applicants || [];
+    if (!userChiBo) return [];
+    return (applicants || []).filter((a) => a.chiBoDangBo === userChiBo);
+  }, [applicants, isThanhVien, userChiBo]);
+
   const sorted = useMemo(
-    () => [...(applicants || [])].sort((a, b) => new Date(b.ngayTao) - new Date(a.ngayTao)),
-    [applicants]
+    () => [...scopedApplicants].sort((a, b) => new Date(b.ngayTao) - new Date(a.ngayTao)),
+    [scopedApplicants]
   );
   const filtered = useMemo(() => filterApplicants(sorted, filters), [sorted, filters]);
 
   if (!stats) return null;
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / DEFAULT_PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const safePage = Math.min(page, totalPages);
-  const pageItems = filtered.slice((safePage - 1) * DEFAULT_PAGE_SIZE, safePage * DEFAULT_PAGE_SIZE);
+  const pageItems = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   const isStatusActive = (list) =>
     (filters.statuses || []).length === list.length && list.every((s) => filters.statuses.includes(s));
@@ -161,7 +169,7 @@ export default function DashboardTab({ applicants, stats, chiBoList = [], curren
 
                   return (
                     <tr key={a.id}>
-                      <td>{(safePage - 1) * DEFAULT_PAGE_SIZE + i + 1}</td>
+                      <td>{(safePage - 1) * pageSize + i + 1}</td>
                       <td>
                         <button
                           className="dashboard-name-btn"
@@ -195,8 +203,9 @@ export default function DashboardTab({ applicants, stats, chiBoList = [], curren
           <Pagination
             page={safePage}
             totalItems={filtered.length}
-            pageSize={DEFAULT_PAGE_SIZE}
+            pageSize={pageSize}
             onPage={setPage}
+            onPageSizeChange={(next) => { setPageSize(next); setPage(1); }}
           />
         </>
       )}

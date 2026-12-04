@@ -1,5 +1,6 @@
 // API: /api/db/email-templates — GET, POST/PUT
 import prisma from '../../../lib/prisma';
+import { resolveActor, recordAuditLog } from '../../../lib/auditLog';
 
 // Default templates
 const DEFAULTS = {
@@ -34,6 +35,7 @@ export async function GET() {
 
 export async function POST(request) {
   try {
+    const actor = await resolveActor(request);
     const { type, subject, body, action } = await request.json();
 
     if (action === 'reset') {
@@ -43,6 +45,13 @@ export async function POST(request) {
       } catch (e) {
         // Ignored if not found
       }
+      await recordAuditLog({
+        module: 'email_template',
+        action: 'reset',
+        entityName: type,
+        actor,
+        summary: `Khôi phục mặc định mẫu email "${type}"`,
+      });
       return Response.json(DEFAULTS[type] || DEFAULTS.thong_bao);
     }
 
@@ -57,6 +66,14 @@ export async function POST(request) {
       where: { type },
       update: { subject: trimmedSubject, body: trimmedBody },
       create: { type, subject: trimmedSubject, body: trimmedBody },
+    });
+
+    await recordAuditLog({
+      module: 'email_template',
+      action: 'update',
+      entityName: type,
+      actor,
+      summary: `Cập nhật mẫu email "${type}" (Tiêu đề: ${trimmedSubject})`,
     });
 
     return Response.json({ subject: trimmedSubject, body: trimmedBody });

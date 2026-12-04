@@ -2,14 +2,24 @@
 import prisma from '../../../lib/prisma';
 import { seedDatabase } from '../../../lib/seed';
 import { normalizeDateInput, calculateExpiryDate } from '../../../lib/dateUtils';
+import { resolveActor, recordAuditLog } from '../../../lib/auditLog';
 
 export async function GET(request) {
   try {
     await seedDatabase();
     const { searchParams } = new URL(request.url);
-    const chiBoDangBo = searchParams.get('chiBoDangBo');
-    
-    const where = chiBoDangBo ? { chiBoDangBo } : {};
+    const paramChiBo = searchParams.get('chiBoDangBo');
+    const actor = await resolveActor(request);
+
+    let where = {};
+    if (actor.actorRole === 'thanh_vien') {
+      if (!actor.actorChiBo) {
+        return Response.json([]);
+      }
+      where = { chiBoDangBo: actor.actorChiBo };
+    } else if (paramChiBo) {
+      where = { chiBoDangBo: paramChiBo };
+    }
 
     const applicants = await prisma.applicant.findMany({
       where,
@@ -57,8 +67,14 @@ export async function POST(request) {
       role,
     } = body;
 
+    const actor = await resolveActor(request);
+    const effectiveRole = actor.actorRole || role || '';
+    const isThanhVien = effectiveRole === 'thanh_vien';
+
     const cleanHoTen = hoTen ? String(hoTen).trim() : '';
-    const cleanChiBo = chiBoDangBo ? String(chiBoDangBo).trim() : '';
+    const cleanChiBo = isThanhVien
+      ? (actor.actorChiBo || (chiBoDangBo ? String(chiBoDangBo).trim() : ''))
+      : (chiBoDangBo ? String(chiBoDangBo).trim() : '');
     const normalizedCccd = cccd && String(cccd).trim() ? String(cccd).trim() : null;
     const cleanNgaySinh = normalizeDateInput(ngaySinh);
     const cleanHocNhanThuc = normalizeDateInput(thoiGianHocNhanThucDang);
@@ -92,7 +108,6 @@ export async function POST(request) {
       lyDoTuChoi: '',
     }));
 
-    const isThanhVien = role === 'thanh_vien';
     const initialTrangThaiDuyet = isThanhVien ? 'cho_duyet' : 'da_duyet';
 
     const applicant = await prisma.applicant.create({
@@ -148,6 +163,16 @@ Vui lòng đăng nhập vào hệ thống để kiểm tra và duyệt hồ sơ 
         }
       }
     }
+
+    await recordAuditLog({
+      module: 'applicant',
+      action: 'create',
+      entityId: applicant.id,
+      entityName: applicant.hoTen,
+      chiBoDangBo: applicant.chiBoDangBo,
+      actor,
+      summary: `Thêm hồ sơ quần chúng "${applicant.hoTen}" (${applicant.chiBoDangBo})`,
+    });
 
     return Response.json(applicant, { status: 201 });
   } catch (err) {

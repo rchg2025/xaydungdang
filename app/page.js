@@ -16,6 +16,7 @@ export default function HomePage() {
   const [chiBoList, setChiBoList] = useState([]);
   const [results, setResults] = useState([]);
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [searched, setSearched] = useState(false);
   const [expandedId, setExpandedId] = useState(null);
   const [isSearching, setIsSearching] = useState(false);
@@ -262,7 +263,7 @@ export default function HomePage() {
           ) : (
             <>
               {results
-                .slice((page - 1) * DEFAULT_PAGE_SIZE, page * DEFAULT_PAGE_SIZE)
+                .slice((page - 1) * pageSize, page * pageSize)
                 .map((applicant, index) => {
                   const isExpanded = expandedId === applicant.id;
                   const progress = getProgressPercent(applicant);
@@ -334,8 +335,9 @@ export default function HomePage() {
               <Pagination
                 page={page}
                 totalItems={results.length}
-                pageSize={DEFAULT_PAGE_SIZE}
+                pageSize={pageSize}
                 onPage={(p) => { setPage(p); setExpandedId(null); }}
+                onPageSizeChange={(next) => { setPageSize(next); setPage(1); setExpandedId(null); }}
               />
             </>
           )}

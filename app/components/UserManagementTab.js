@@ -11,7 +11,9 @@ import {
   SUPERADMIN_USERNAME,
 } from '../lib/apiClient';
 import { exportUsersToXlsx, exportImportTemplateUser, parseXlsxFileUser } from '../lib/excelUtils';
+import { formatDateDDMMYYYY } from '../lib/dateUtils';
 import SmartCombobox from './SmartCombobox';
+import Pagination, { DEFAULT_PAGE_SIZE } from './Pagination';
 
 // =============================================
 // User Management Tab Component (Admin only)
@@ -23,6 +25,8 @@ export default function UserManagementTab({ onAlert, currentUser, chiBoList = []
   const [deletingUser, setDeletingUser] = useState(null);
   const [resetUser, setResetUser] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
 
   // ---- Excel Import State ----
   const [showImportModal, setShowImportModal] = useState(false);
@@ -322,7 +326,7 @@ Quản trị viên Hệ thống`
             type="text"
             placeholder="Tìm theo tên, username, email..."
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={(e) => { setSearchTerm(e.target.value); setPage(1); }}
           />
         </div>
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
@@ -356,25 +360,30 @@ Quản trị viên Hệ thống`
             <div className="empty-state-icon">👤</div>
             <h3>Không có thành viên nào</h3>
           </div>
-        ) : (
-          <div className="data-table-wrapper">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>#</th>
-                  <th>Họ tên</th>
-                  <th>Username</th>
-                  <th>Email</th>
-                  <th>Vai trò</th>
-                  <th>Trạng thái</th>
-                  <th>Ngày tạo</th>
-                  <th>Thao tác</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((u, i) => (
-                  <tr key={u.id} style={{ opacity: u.active ? 1 : 0.5 }}>
-                    <td>{i + 1}</td>
+        ) : (() => {
+          const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+          const safePage = Math.min(page, totalPages);
+          const pagedUsers = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
+          return (
+            <>
+              <div className="data-table-wrapper">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>Họ tên</th>
+                      <th>Username</th>
+                      <th>Email</th>
+                      <th>Vai trò</th>
+                      <th>Trạng thái</th>
+                      <th>Ngày tạo</th>
+                      <th>Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pagedUsers.map((u, i) => (
+                      <tr key={u.id} style={{ opacity: u.active ? 1 : 0.5 }}>
+                        <td>{(safePage - 1) * pageSize + i + 1}</td>
                     <td style={{ fontWeight: 600, cursor: 'pointer', transition: 'all 0.2s' }} onClick={() => openEdit(u)} title="Xem / Sửa hồ sơ" className="hover-text-primary">
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <div className={`user-avatar user-avatar-${u.role}`} style={{ overflow: 'hidden' }}>
@@ -407,7 +416,7 @@ Quản trị viên Hệ thống`
                       </span>
                     </td>
                     <td style={{ fontSize: 'var(--text-xs)' }}>
-                      {new Date(u.ngayTao).toLocaleDateString('vi-VN')}
+                      {formatDateDDMMYYYY(u.ngayTao)}
                     </td>
                     <td>
                       <div className="table-actions">
@@ -451,7 +460,17 @@ Quản trị viên Hệ thống`
               </tbody>
             </table>
           </div>
-        )}
+              <Pagination
+                page={safePage}
+                totalItems={filtered.length}
+                pageSize={pageSize}
+                unitLabel="thành viên"
+                onPage={setPage}
+                onPageSizeChange={(next) => { setPageSize(next); setPage(1); }}
+              />
+            </>
+          );
+        })()}
       </div>
 
       {/* ====== ADD MODAL ====== */}

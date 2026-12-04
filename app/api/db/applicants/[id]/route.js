@@ -1,6 +1,20 @@
 // API: /api/db/applicants/[id] — GET, PUT, DELETE
 import prisma from '../../../../lib/prisma';
 import { normalizeDateInput, calculateExpiryDate } from '../../../../lib/dateUtils';
+import { resolveActor, diffFields, recordAuditLog } from '../../../../lib/auditLog';
+
+const APPLICANT_FIELD_LABELS = {
+  hoTen: 'Họ và Tên',
+  cccd: 'Số Căn cước',
+  ngaySinh: 'Ngày Sinh',
+  soDienThoai: 'Số Điện Thoại',
+  email: 'Email',
+  chiBoDangBo: 'Chi bộ / Đảng bộ',
+  thoiGianHocNhanThucDang: 'Thời gian học lớp nhận thức Đảng',
+  thoiGianHetHanNhanThucDang: 'Thời gian hết hạn',
+  trangThaiDuyet: 'Trạng thái duyệt',
+  lyDoTuChoi: 'Lý do từ chối',
+};
 
 export async function GET(request, { params }) {
   try {
@@ -44,10 +58,23 @@ export async function PUT(request, { params }) {
     const existing = await prisma.applicant.findUnique({ where: { id } });
     if (!existing) return Response.json({ error: 'Không tìm thấy hồ sơ' }, { status: 404 });
 
+    const actor = await resolveActor(request);
+    if (actor.actorRole === 'thanh_vien') {
+      if (!actor.actorChiBo || existing.chiBoDangBo !== actor.actorChiBo) {
+        return Response.json({ error: 'Bạn chỉ có quyền chỉnh sửa hồ sơ thuộc Chi bộ/Đảng bộ của mình!' }, { status: 403 });
+      }
+      if ('trangThaiDuyet' in body || 'lyDoTuChoi' in body) {
+        return Response.json({ error: 'Thành viên không có quyền duyệt hoặc từ chối hồ sơ!' }, { status: 403 });
+      }
+    }
+
     // Update applicant
     // Do not update quyTrinh from this endpoint, only base fields
     const { quyTrinh, ...rawUpdateData } = body;
     const updateData = { ...rawUpdateData };
+    if (actor.actorRole === 'thanh_vien') {
+      updateData.chiBoDangBo = actor.actorChiBo;
+    }
 
     if ('cccd' in updateData) {
       const normalizedCccd = updateData.cccd && String(updateData.cccd).trim() ? String(updateData.cccd).trim() : null;
@@ -120,6 +147,31 @@ Kết quả: ${statusText}`;
       }
     }
 
+    const changes = diffFields(existing, applicant, APPLICANT_FIELD_LABELS);
+    if (changes.length > 0) {
+      let action = 'update';
+      let summary = `Cập nhật thông tin hồ sơ "${applicant.hoTen}" (${applicant.chiBoDangBo})`;
+      if (updateData.trangThaiDuyet && updateData.trangThaiDuyet !== existing.trangThaiDuyet) {
+        if (updateData.trangThaiDuyet === 'da_duyet') {
+          action = 'approve';
+          summary = `Duyệt hồ sơ "${applicant.hoTen}" (${applicant.chiBoDangBo})`;
+        } else if (updateData.trangThaiDuyet === 'tu_choi') {
+          action = 'reject';
+          summary = `Từ chối hồ sơ "${applicant.hoTen}" (${applicant.chiBoDangBo})${updateData.lyDoTuChoi ? `: ${updateData.lyDoTuChoi}` : ''}`;
+        }
+      }
+      await recordAuditLog({
+        module: 'applicant',
+        action,
+        entityId: applicant.id,
+        entityName: applicant.hoTen,
+        chiBoDangBo: applicant.chiBoDangBo,
+        actor,
+        summary,
+        changes,
+      });
+    }
+
     return Response.json(applicant);
   } catch (err) {
     return Response.json({ error: err.message }, { status: 500 });
@@ -129,7 +181,25 @@ Kết quả: ${statusText}`;
 export async function DELETE(request, { params }) {
   try {
     const { id } = await params;
+    const actor = await resolveActor(request);
+    if (actor.actorRole === 'thanh_vien') {
+      return Response.json({ error: 'Thành viên không có quyền xóa hồ sơ!' }, { status: 403 });
+    }
+    const existing = await prisma.applicant.findUnique({ where: { id } });
+    if (!existing) return Response.json({ error: 'Không tìm thấy hồ sơ' }, { status: 404 });
+
     await prisma.applicant.delete({ where: { id } });
+
+    await recordAuditLog({
+      module: 'applicant',
+      action: 'delete',
+      entityId: existing.id,
+      entityName: existing.hoTen,
+      chiBoDangBo: existing.chiBoDangBo,
+      actor,
+      summary: `Xóa hồ sơ quần chúng "${existing.hoTen}" (${existing.chiBoDangBo})`,
+    });
+
     return Response.json({ success: true });
   } catch (err) {
     return Response.json({ error: err.message }, { status: 500 });

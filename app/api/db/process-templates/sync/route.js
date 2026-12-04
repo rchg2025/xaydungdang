@@ -1,7 +1,9 @@
 import prisma from '../../../../lib/prisma';
+import { resolveActor, recordAuditLog } from '../../../../lib/auditLog';
 
-export async function POST() {
+export async function POST(request) {
   try {
+    const actor = await resolveActor(request);
     const templates = await prisma.processTemplate.findMany({
       orderBy: { soThuTu: 'asc' }
     });
@@ -85,6 +87,14 @@ export async function POST() {
         }
       }
     }
+
+    await recordAuditLog({
+      module: 'process_template',
+      action: 'sync',
+      entityName: 'Đồng bộ quy trình',
+      actor,
+      summary: `Đồng bộ ${templates.length} bước quy trình mẫu cho ${applicants.length} hồ sơ`,
+    });
 
     return Response.json({ success: true, message: 'Đã đồng bộ hóa tất cả hồ sơ thành công!' });
   } catch (err) {
