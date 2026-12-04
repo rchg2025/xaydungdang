@@ -20,11 +20,12 @@ import {
 } from '../lib/excelUtils';
 import Pagination, { DEFAULT_PAGE_SIZE } from './Pagination';
 import SmartCombobox from './SmartCombobox';
+import HistoryModal from './HistoryModal';
 
 // =============================================
 // Danh Mục Tab Component
 // =============================================
-export default function DanhMucTab({ onAlert, onChiBoChanged, onReload }) {
+export default function DanhMucTab({ onAlert, onChiBoChanged, onReload, currentUser, chiBoList: globalChiBoList = [] }) {
   const [subTab, setSubTab] = useState('quyTrinh');
   const [stepPage, setStepPage] = useState(1);
   const [stepPageSize, setStepPageSize] = useState(DEFAULT_PAGE_SIZE);
@@ -42,6 +43,7 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload }) {
   const [dragOverItemIdx, setDragOverItemIdx] = useState(null);
   const [hasOrderChanged, setHasOrderChanged] = useState(false);
   const [isSavingOrder, setIsSavingOrder] = useState(false);
+  const [historyTarget, setHistoryTarget] = useState(null);
 
   // ---- Chi bộ state ----
   const [chiBoList, setChiBoList] = useState([]);
@@ -354,6 +356,19 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload }) {
               >
                 🔄 Đồng bộ tất cả hồ sơ
               </button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => setHistoryTarget({
+                  title: '🕒 Lịch sử thay đổi — Quy trình mẫu',
+                  subtitle: 'Toàn bộ lịch sử thêm, sửa tên, sắp xếp lại hoặc xóa bước quy trình',
+                  modules: 'process_template',
+                  entityId: '',
+                })}
+                title="Xem lịch sử thay đổi danh mục quy trình"
+              >
+                🕒 Lịch sử
+              </button>
             </div>
           </div>
 
@@ -478,6 +493,19 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload }) {
                             ✏️
                           </button>
                           <button
+                            type="button"
+                            className="btn btn-sm btn-secondary"
+                            onClick={() => setHistoryTarget({
+                              title: `🕒 Lịch sử bước #${step.soThuTu} — ${step.tenQuyTrinh}`,
+                              subtitle: 'Lịch sử chỉnh sửa bước quy trình mẫu',
+                              modules: 'process_template',
+                              entityId: step.id || '',
+                            })}
+                            title="Xem lịch sử thay đổi bước này"
+                          >
+                            🕒
+                          </button>
+                          <button
                             className="btn btn-sm btn-danger"
                             onClick={() => setDeletingStep(step)}
                             title="Xóa bước"
@@ -551,6 +579,19 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload }) {
                 disabled={chiBoList.length === 0}
               >
                 📊 Xuất Excel
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => setHistoryTarget({
+                  title: '🕒 Lịch sử thay đổi — Chi bộ / Đảng bộ',
+                  subtitle: 'Toàn bộ lịch sử thêm, sửa thông tin, đổi tên hoặc xóa đơn vị',
+                  modules: 'chibo',
+                  entityId: '',
+                })}
+                title="Xem lịch sử thay đổi Chi bộ / Đảng bộ"
+              >
+                🕒 Lịch sử
               </button>
             </div>
           </div>
@@ -710,6 +751,19 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload }) {
                         id={`btn-edit-chibo-${rowNum - 1}`}
                       >
                         ✏️
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-secondary"
+                        onClick={() => setHistoryTarget({
+                          title: `🕒 Lịch sử — ${cb.ten}`,
+                          subtitle: 'Lịch sử chỉnh sửa thông tin Chi bộ / Đảng bộ',
+                          modules: 'chibo',
+                          entityId: cb.id || '',
+                        })}
+                        title="Xem lịch sử thay đổi đơn vị này"
+                      >
+                        🕒
                       </button>
                       <button
                         className="btn btn-sm btn-danger"
@@ -877,6 +931,17 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload }) {
           </div>
         </div>
       )}
+
+      <HistoryModal
+        open={Boolean(historyTarget)}
+        onClose={() => setHistoryTarget(null)}
+        title={historyTarget?.title}
+        subtitle={historyTarget?.subtitle}
+        modules={historyTarget?.modules || 'chibo,process_template'}
+        entityId={historyTarget?.entityId || ''}
+        currentUser={currentUser}
+        chiBoList={globalChiBoList.length > 0 ? globalChiBoList : chiBoList}
+      />
     </div>
   );
 }

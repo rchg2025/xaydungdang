@@ -9,6 +9,7 @@ import {
 } from '../lib/apiClient';
 import SmartCombobox from './SmartCombobox';
 import Pagination, { DEFAULT_PAGE_SIZE } from './Pagination';
+import HistoryModal from './HistoryModal';
 
 const FREQUENCY_OPTIONS = [
   { value: 'daily', label: '📅 Hàng ngày (mỗi ngày)' },
@@ -74,11 +75,12 @@ function formatDateTimeVN(iso) {
   return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-export default function BackupTab({ onAlert, onGoToDrive }) {
+export default function BackupTab({ onAlert, onGoToDrive, currentUser }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [running, setRunning] = useState(false);
   const [deletingId, setDeletingId] = useState('');
+  const [showHistory, setShowHistory] = useState(false);
 
   const [form, setForm] = useState({
     BACKUP_ENABLED: 'false',
@@ -220,6 +222,14 @@ export default function BackupTab({ onAlert, onGoToDrive }) {
             </div>
           </div>
           <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => setShowHistory(true)}
+              title="Xem lịch sử thao tác sao lưu"
+            >
+              🕒 Lịch sử
+            </button>
             <span className={`badge ${form.BACKUP_ENABLED === 'true' ? 'badge-success' : 'badge-secondary'}`}>
               {form.BACKUP_ENABLED === 'true' ? '🟢 Đang bật tự động' : '⏸️ Đang tắt tự động'}
             </span>
@@ -494,17 +504,26 @@ export default function BackupTab({ onAlert, onGoToDrive }) {
                 </table>
               </div>
               <Pagination
-                currentPage={safeLogPage}
+                page={safeLogPage}
                 totalItems={logs.length}
                 pageSize={logPageSize}
-                onPageChange={setLogPage}
+                unitLabel="bản ghi"
+                onPage={setLogPage}
                 onPageSizeChange={(sz) => { setLogPageSize(sz); setLogPage(1); }}
-                itemLabel="bản ghi"
               />
             </>
           )}
         </div>
       </div>
+
+      <HistoryModal
+        open={showHistory}
+        onClose={() => setShowHistory(false)}
+        title="🕒 Lịch sử thao tác — Sao lưu & Phục hồi"
+        subtitle="Lịch sử cấu hình lịch sao lưu và thực hiện sao lưu lên Google Drive"
+        modules="backup"
+        currentUser={currentUser}
+      />
     </div>
   );
 }

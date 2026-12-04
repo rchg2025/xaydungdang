@@ -14,6 +14,7 @@ import { exportUsersToXlsx, exportImportTemplateUser, parseXlsxFileUser } from '
 import { formatDateDDMMYYYY } from '../lib/dateUtils';
 import SmartCombobox from './SmartCombobox';
 import Pagination, { DEFAULT_PAGE_SIZE } from './Pagination';
+import HistoryModal from './HistoryModal';
 
 // =============================================
 // User Management Tab Component (Admin only)
@@ -27,6 +28,7 @@ export default function UserManagementTab({ onAlert, currentUser, chiBoList = []
   const [searchTerm, setSearchTerm] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+  const [historyTarget, setHistoryTarget] = useState(null);
 
   // ---- Excel Import State ----
   const [showImportModal, setShowImportModal] = useState(false);
@@ -334,6 +336,18 @@ Quản trị viên Hệ thống`
           <button className="btn btn-secondary" onClick={() => setShowImportModal(true)} title="Nhập danh sách từ Excel">📥 Nhập Excel</button>
           <button className="btn btn-secondary" onClick={handleExportList} title="Xuất danh sách ra Excel">📤 Xuất Excel</button>
           <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => setHistoryTarget({
+              title: '🕒 Lịch sử thay đổi — Thành viên',
+              subtitle: 'Toàn bộ lịch sử tạo, sửa, đổi vai trò, đặt lại mật khẩu hoặc khóa tài khoản',
+              entityId: '',
+            })}
+            title="Xem lịch sử thay đổi thành viên"
+          >
+            🕒 Lịch sử
+          </button>
+          <button
             className="btn btn-accent"
             onClick={() => {
               setFormData({ username: '', hoTen: '', email: '', role: ROLES.BIEN_TAP_VIEN, password: '', chiBoDangBo: '' });
@@ -433,6 +447,18 @@ Quản trị viên Hệ thống`
                           title="Đặt lại mật khẩu"
                         >
                           🔑
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-secondary"
+                          onClick={() => setHistoryTarget({
+                            title: `🕒 Lịch sử — ${u.hoTen} (@${u.username})`,
+                            subtitle: 'Lịch sử thao tác trên tài khoản thành viên này',
+                            entityId: u.id,
+                          })}
+                          title="Xem lịch sử thay đổi của thành viên này"
+                        >
+                          🕒
                         </button>
                         {/* Ẩn nút vô hiệu hóa và xóa của qtv với người dùng khác */}
                         {(u.username !== SUPERADMIN_USERNAME || currentUser?.username === SUPERADMIN_USERNAME) && (
@@ -826,6 +852,17 @@ Quản trị viên Hệ thống`
           </div>
         </div>
       )}
+
+      <HistoryModal
+        open={Boolean(historyTarget)}
+        onClose={() => setHistoryTarget(null)}
+        title={historyTarget?.title}
+        subtitle={historyTarget?.subtitle}
+        modules="user"
+        entityId={historyTarget?.entityId || ''}
+        currentUser={currentUser}
+        chiBoList={chiBoList}
+      />
 
     </div>
   );

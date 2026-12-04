@@ -24,6 +24,7 @@ import SmartFilterBar from './SmartFilterBar';
 import SmartCombobox from './SmartCombobox';
 import ProcessTimeline from './ProcessTimeline';
 import Pagination, { DEFAULT_PAGE_SIZE } from './Pagination';
+import HistoryModal from './HistoryModal';
 
 // =============================================
 // Applicant Tab
@@ -49,6 +50,7 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
   const [editingApplicant, setEditingApplicant] = useState(null);
   const [showProcessModal, setShowProcessModal] = useState(false);
   const [selectedApplicant, setSelectedApplicant] = useState(null);
+  const [historyTarget, setHistoryTarget] = useState(null);
 
   // Import
   const [showImportModal, setShowImportModal] = useState(false);
@@ -308,6 +310,14 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
                 <button className="btn btn-secondary" onClick={handleExport} disabled={filtered.length === 0} id="btn-export" title={`Xuất ${filtered.length} hồ sơ hiện tại`}>📤 Xuất Excel ({filtered.length})</button>
               </>
             )}
+            <button
+              className="btn btn-secondary"
+              onClick={() => setHistoryTarget({ title: '🕒 Lịch sử thay đổi — Quần chúng', subtitle: 'Toàn bộ lịch sử thêm, sửa, duyệt và cập nhật tiến độ hồ sơ', entityId: '' })}
+              id="btn-applicant-history"
+              title="Xem toàn bộ lịch sử thay đổi hồ sơ quần chúng"
+            >
+              🕒 Lịch sử
+            </button>
             <button className="btn btn-accent" onClick={openAdd} id="btn-add-applicant">＋ Thêm quần chúng</button>
           </>
         }
@@ -411,6 +421,17 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
                               {canEditProcess ? '📋' : '👁️'}
                             </button>
                           )}
+                          <button
+                            className="btn btn-sm btn-secondary"
+                            onClick={() => setHistoryTarget({
+                              title: `🕒 Lịch sử thay đổi — ${a.hoTen}`,
+                              subtitle: `Chi bộ: ${a.chiBoDangBo}${a.cccd ? ` · CCCD: ${a.cccd}` : ''}`,
+                              entityId: a.id,
+                            })}
+                            title="Xem lịch sử thay đổi của quần chúng này"
+                          >
+                            🕒
+                          </button>
                           {userIsAdmin && (
                             <button className="btn btn-sm btn-danger" onClick={() => setShowDeleteConfirm(a.id)} title="Xóa">🗑️</button>
                           )}
@@ -707,6 +728,17 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
           </div>
         </div>
       )}
+
+      <HistoryModal
+        open={Boolean(historyTarget)}
+        onClose={() => setHistoryTarget(null)}
+        title={historyTarget?.title}
+        subtitle={historyTarget?.subtitle}
+        modules="applicant,process"
+        entityId={historyTarget?.entityId || ''}
+        currentUser={currentUser}
+        chiBoList={chiBoList}
+      />
     </>
   );
 }

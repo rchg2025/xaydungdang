@@ -14,11 +14,13 @@ import {
   processTemplateData,
 } from '../lib/emailTemplateStore';
 import { testEmailConnection } from '../lib/emailService';
+import HistoryModal from './HistoryModal';
 
 // =============================================
 // Email Template Tab Component (Admin only)
 // =============================================
-export default function EmailTemplateTab({ onAlert }) {
+export default function EmailTemplateTab({ onAlert, currentUser }) {
+  const [showHistory, setShowHistory] = useState(false);
   const [activeType, setActiveType] = useState(TEMPLATE_TYPES.HOAN_THANH);
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
@@ -156,11 +158,21 @@ export default function EmailTemplateTab({ onAlert }) {
 
       {/* ====== GMAIL CONFIG INFO ====== */}
       <div className="danhmuc-panel" style={{ marginBottom: '1.5rem' }}>
-        <div className="danhmuc-panel-header">
-          <h3 className="danhmuc-panel-title">⚙️ Cấu hình Gmail</h3>
-          <p className="danhmuc-panel-desc">
-            Hệ thống gửi email trực tiếp qua Gmail. Cấu hình tại biến môi trường của server.
-          </p>
+        <div className="danhmuc-panel-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px', flexWrap: 'wrap' }}>
+          <div>
+            <h3 className="danhmuc-panel-title">⚙️ Cấu hình Gmail</h3>
+            <p className="danhmuc-panel-desc">
+              Hệ thống gửi email trực tiếp qua Gmail. Cấu hình tại biến môi trường của server.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => setShowHistory(true)}
+            title="Xem lịch sử thay đổi cấu hình Email & mẫu email"
+          >
+            🕒 Lịch sử
+          </button>
         </div>
 
         {/* Status indicator */}
@@ -395,6 +407,15 @@ export default function EmailTemplateTab({ onAlert }) {
           </div>
         )}
       </div>
+
+      <HistoryModal
+        open={showHistory}
+        onClose={() => setShowHistory(false)}
+        title="🕒 Lịch sử thay đổi — Cấu hình & Mẫu Email"
+        subtitle="Lịch sử cập nhật SMTP Gmail và các mẫu thông báo email"
+        modules="email_template,config"
+        currentUser={currentUser}
+      />
     </div>
   );
 }

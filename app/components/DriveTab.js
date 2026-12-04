@@ -1,11 +1,13 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { saveSystemConfig } from '../lib/apiClient';
+import HistoryModal from './HistoryModal';
 
-export default function DriveTab({ onAlert }) {
+export default function DriveTab({ onAlert, currentUser }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
 
   const [formData, setFormData] = useState({
     GDRIVE_CLIENT_EMAIL: '',
@@ -73,8 +75,16 @@ export default function DriveTab({ onAlert }) {
   return (
     <div className="tab-pane active" id="pane-drive">
       <div className="card">
-        <div className="card-header">
+        <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
           <h2>📁 Cấu hình Google Team Drive (Upload file)</h2>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => setShowHistory(true)}
+            title="Xem lịch sử thay đổi cấu hình Google Drive"
+          >
+            🕒 Lịch sử
+          </button>
         </div>
         <div className="card-body">
           <form onSubmit={handleSave}>
@@ -123,6 +133,15 @@ export default function DriveTab({ onAlert }) {
           </form>
         </div>
       </div>
+
+      <HistoryModal
+        open={showHistory}
+        onClose={() => setShowHistory(false)}
+        title="🕒 Lịch sử thay đổi — Cấu hình Google Drive"
+        subtitle="Lịch sử cập nhật thông tin kết nối Google Drive"
+        modules="config"
+        currentUser={currentUser}
+      />
     </div>
   );
 }

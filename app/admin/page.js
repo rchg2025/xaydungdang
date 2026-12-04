@@ -30,7 +30,6 @@ import EmailTemplateTab from '../components/EmailTemplateTab';
 import DriveTab from '../components/DriveTab';
 import BackupTab from '../components/BackupTab';
 import ReportTab from '../components/ReportTab';
-import HistoryTab from '../components/HistoryTab';
 
 // =============================================
 // Admin Page — Auth shell + Tab routing
@@ -50,11 +49,13 @@ export default function AdminPage() {
   useEffect(() => {
     const handleHashChange = () => {
       const hash = window.location.hash.replace('#', '');
-      if (hash) {
+      if (hash && hash !== 'history') {
         setActiveTab(hash);
         if (hash === 'email' || hash === 'drive' || hash === 'backup') {
           setConfigMenuOpen(true);
         }
+      } else if (hash === 'history') {
+        setActiveTab('dashboard');
       }
     };
     handleHashChange();
@@ -674,7 +675,6 @@ export default function AdminPage() {
     { id: 'applicants', icon: '👥', label: 'Danh sách Quần chúng', show: true },
     { id: 'processes', icon: '⚙️', label: 'Tiến độ hồ sơ', show: !isThanhVien },
     { id: 'report', icon: '📈', label: 'Báo cáo - Thống kê', show: true },
-    { id: 'history', icon: '📜', label: 'Lịch sử thay đổi', show: true },
   ].filter(item => item.show);
 
   const managementMenuItems = userIsAdmin
@@ -697,7 +697,6 @@ export default function AdminPage() {
     applicants: { icon: '👥', title: 'Danh sách Quần chúng', group: 'Nghiệp vụ' },
     processes: { icon: '⚙️', title: 'Tiến độ hồ sơ', group: 'Nghiệp vụ' },
     report: { icon: '📈', title: 'Báo cáo - Thống kê', group: 'Theo dõi' },
-    history: { icon: '📜', title: 'Lịch sử thay đổi', group: 'Theo dõi' },
     danhmuc: { icon: '🗂️', title: 'Danh mục', group: 'Quản trị' },
     users: { icon: '👤', title: 'Thành viên', group: 'Quản trị' },
     email: { icon: '📧', title: 'Cấu hình Email', group: 'Cấu hình' },
@@ -886,9 +885,6 @@ export default function AdminPage() {
         {activeTab === 'report' && (
           <ReportTab applicants={applicants} chiBoList={chiBoList} currentUser={currentUser} />
         )}
-        {activeTab === 'history' && (
-          <HistoryTab currentUser={currentUser} chiBoList={chiBoList} />
-        )}
         {activeTab === 'applicants' && (
           <ApplicantTab
             applicants={applicants}
@@ -910,19 +906,19 @@ export default function AdminPage() {
           />
         )}
         {activeTab === 'danhmuc' && userIsAdmin && (
-          <DanhMucTab onAlert={setAlert} onReload={loadData} onChiBoChanged={loadData} />
+          <DanhMucTab onAlert={setAlert} onReload={loadData} onChiBoChanged={loadData} currentUser={currentUser} chiBoList={chiBoList} />
         )}
         {activeTab === 'users' && userIsAdmin && (
           <UserManagementTab onAlert={setAlert} currentUser={currentUser} chiBoList={chiBoList} />
         )}
         {activeTab === 'email' && userIsAdmin && (
-          <EmailTemplateTab onAlert={setAlert} />
+          <EmailTemplateTab onAlert={setAlert} currentUser={currentUser} />
         )}
         {activeTab === 'drive' && userIsAdmin && (
-          <DriveTab onAlert={setAlert} />
+          <DriveTab onAlert={setAlert} currentUser={currentUser} />
         )}
         {activeTab === 'backup' && userIsAdmin && (
-          <BackupTab onAlert={setAlert} onGoToDrive={() => changeTab('drive')} />
+          <BackupTab onAlert={setAlert} onGoToDrive={() => changeTab('drive')} currentUser={currentUser} />
         )}
 
         {/* ====== PROFILE MODAL ====== */}

@@ -8,6 +8,7 @@ import { DEFAULT_SMART_FILTERS, filterApplicants, getApplicantStatus } from '../
 import SmartFilterBar from './SmartFilterBar';
 import SmartCombobox from './SmartCombobox';
 import Pagination, { DEFAULT_PAGE_SIZE } from './Pagination';
+import HistoryModal from './HistoryModal';
 
 // =============================================
 // Processes Tab — quản lý quy trình từng quần chúng
@@ -19,6 +20,7 @@ export default function ProcessesTab({ applicants, chiBoList = [], userIsAdmin, 
   const [expandedId, setExpandedId] = useState(null);
   const [editingStep, setEditingStep] = useState(null); // { applicantId, soThuTu, value, lyDo }
   const [isUpdating, setIsUpdating] = useState(false);
+  const [historyTarget, setHistoryTarget] = useState(null);
 
   const handleFiltersChange = (next) => {
     setFilters(next);
@@ -86,9 +88,19 @@ export default function ProcessesTab({ applicants, chiBoList = [], userIsAdmin, 
         chiBoList={chiBoList}
         applicants={applicants}
         rightActions={
-          <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)' }}>
-            {filtered.length} hồ sơ
-          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)' }}>
+              {filtered.length} hồ sơ
+            </span>
+            <button
+              type="button"
+              className="btn btn-sm btn-secondary"
+              onClick={() => setHistoryTarget({ title: '🕒 Lịch sử thay đổi — Tiến độ hồ sơ', subtitle: 'Toàn bộ lịch sử cập nhật trạng thái các bước quy trình', entityId: '' })}
+              title="Xem lịch sử thay đổi tiến độ hồ sơ"
+            >
+              🕒 Lịch sử
+            </button>
+          </div>
         }
       />
 
@@ -124,13 +136,27 @@ export default function ProcessesTab({ applicants, chiBoList = [], userIsAdmin, 
                     )}
                   </div>
                 </div>
-                <button
-                  className={`expand-btn ${isExpanded ? 'expanded' : ''}`}
-                  onClick={() => setExpandedId(isExpanded ? null : a.id)}
-                >
-                  <span className="expand-btn-icon">{isExpanded ? '▲' : '▼'}</span>
-                  {isExpanded ? 'Thu gọn' : 'Cập nhật bước'}
-                </button>
+                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-secondary"
+                    onClick={() => setHistoryTarget({
+                      title: `🕒 Lịch sử tiến độ — ${a.hoTen}`,
+                      subtitle: `Chi bộ: ${a.chiBoDangBo}${a.cccd ? ` · CCCD: ${a.cccd}` : ''}`,
+                      entityId: a.id,
+                    })}
+                    title="Xem lịch sử thay đổi tiến độ hồ sơ này"
+                  >
+                    🕒 Lịch sử
+                  </button>
+                  <button
+                    className={`expand-btn ${isExpanded ? 'expanded' : ''}`}
+                    onClick={() => setExpandedId(isExpanded ? null : a.id)}
+                  >
+                    <span className="expand-btn-icon">{isExpanded ? '▲' : '▼'}</span>
+                    {isExpanded ? 'Thu gọn' : 'Cập nhật bước'}
+                  </button>
+                </div>
               </div>
 
               {/* Progress bar */}
@@ -226,6 +252,17 @@ export default function ProcessesTab({ applicants, chiBoList = [], userIsAdmin, 
           />
         </>
       )}
+
+      <HistoryModal
+        open={Boolean(historyTarget)}
+        onClose={() => setHistoryTarget(null)}
+        title={historyTarget?.title}
+        subtitle={historyTarget?.subtitle}
+        modules="process,applicant"
+        entityId={historyTarget?.entityId || ''}
+        currentUser={currentUser}
+        chiBoList={chiBoList}
+      />
     </>
   );
 }

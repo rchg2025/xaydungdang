@@ -6,6 +6,8 @@ export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url);
     const mod = (searchParams.get('module') || '').trim();
+    const modulesParam = (searchParams.get('modules') || '').trim();
+    const entityId = (searchParams.get('entityId') || '').trim();
     const action = (searchParams.get('action') || '').trim();
     const chiBo = (searchParams.get('chiBoDangBo') || '').trim();
     const dateFrom = (searchParams.get('dateFrom') || '').trim();
@@ -25,11 +27,22 @@ export async function GET(request) {
       where.chiBoDangBo = { contains: chiBo, mode: 'insensitive' };
     }
 
-    if (mod) {
+    if (modulesParam) {
+      let allowedList = modulesParam.split(',').map((s) => s.trim()).filter(Boolean);
+      if (actor.actorRole === 'thanh_vien') {
+        allowedList = allowedList.filter((m) => ['applicant', 'process'].includes(m));
+      }
+      if (allowedList.length === 0) return Response.json([]);
+      where.module = { in: allowedList };
+    } else if (mod) {
       if (actor.actorRole === 'thanh_vien' && !['applicant', 'process'].includes(mod)) {
         return Response.json([]);
       }
       where.module = mod;
+    }
+
+    if (entityId) {
+      where.entityId = entityId;
     }
 
     if (action) {
