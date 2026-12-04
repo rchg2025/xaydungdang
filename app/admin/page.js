@@ -864,7 +864,7 @@ export default function AdminPage() {
 
           {/* Tab content */}
         {activeTab === 'dashboard' && (
-          <DashboardTab applicants={applicants} stats={stats} />
+          <DashboardTab applicants={applicants} stats={stats} chiBoList={chiBoList} currentUser={currentUser} />
         )}
         {activeTab === 'report' && (
           <ReportTab applicants={applicants} chiBoList={chiBoList} currentUser={currentUser} />
@@ -882,6 +882,7 @@ export default function AdminPage() {
         {activeTab === 'processes' && (
           <ProcessesTab
             applicants={applicants}
+            chiBoList={chiBoList}
             userIsAdmin={userIsAdmin}
             currentUser={currentUser}
             onAlert={setAlert}

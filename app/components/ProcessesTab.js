@@ -1,41 +1,37 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { updateProcessStepAPI, getCurrentStep } from '../lib/apiClient';
 import { sendChiBoStatusNotification } from '../lib/emailService';
 import { STATUS_LABELS, STATUSES } from '../lib/constants';
-import ProcessTimeline from './ProcessTimeline';
+import { DEFAULT_SMART_FILTERS, filterApplicants, getApplicantStatus } from '../lib/applicantFilters';
+import SmartFilterBar from './SmartFilterBar';
+import Pagination, { DEFAULT_PAGE_SIZE } from './Pagination';
 
 // =============================================
 // Processes Tab — quản lý quy trình từng quần chúng
 // =============================================
-export default function ProcessesTab({ applicants, userIsAdmin, currentUser, onAlert, onReload }) {
-  const [searchTerm, setSearchTerm] = useState('');
+export default function ProcessesTab({ applicants, chiBoList = [], userIsAdmin, currentUser, onAlert, onReload }) {
+  const [filters, setFilters] = useState({ ...DEFAULT_SMART_FILTERS });
+  const [page, setPage] = useState(1);
   const [expandedId, setExpandedId] = useState(null);
   const [editingStep, setEditingStep] = useState(null); // { applicantId, soThuTu, value, lyDo }
   const [isUpdating, setIsUpdating] = useState(false);
 
-  // Trạng thái tổng thể của 1 hồ sơ
-  const getApplicantStatus = (a) => {
-    const quyTrinh = a.quyTrinh || [];
-    const hasHuy = quyTrinh.some(s => s.trangThai === STATUSES.HUY_HO_SO);
-    if (hasHuy) return 'huy_ho_so';
-    const allDone = quyTrinh.length > 0 && quyTrinh.every(s => s.trangThai === STATUSES.DA_NHAN_PHAN_HOI);
-    if (allDone) return 'hoan_thanh';
-    const hasDang = quyTrinh.some(s => s.trangThai === STATUSES.DANG_XU_LY);
-    if (hasDang) return 'dang_xu_ly';
-    const hasGui = quyTrinh.some(s => s.trangThai === STATUSES.DA_GUI);
-    if (hasGui) return 'da_gui';
-    return 'cho_xu_ly';
+  const handleFiltersChange = (next) => {
+    setFilters(next);
+    setPage(1);
   };
 
-  // Sort newest first + filter
-  const sorted = [...applicants].sort((a, b) => new Date(b.ngayTao) - new Date(a.ngayTao));
-  const filtered = sorted.filter(a => {
-    if (!searchTerm) return true;
-    const t = searchTerm.toLowerCase();
-    return (a.hoTen || '').toLowerCase().includes(t) || (a.cccd || '').includes(t);
-  });
+  // Sort newest first + smart filter
+  const sorted = useMemo(
+    () => [...(applicants || [])].sort((a, b) => new Date(b.ngayTao) - new Date(a.ngayTao)),
+    [applicants]
+  );
+  const filtered = useMemo(() => filterApplicants(sorted, filters), [sorted, filters]);
+  const totalPages = Math.max(1, Math.ceil(filtered.length / DEFAULT_PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pageItems = filtered.slice((safePage - 1) * DEFAULT_PAGE_SIZE, safePage * DEFAULT_PAGE_SIZE);
 
   const handleUpdateStep = async (applicantId, soThuTu, trangThai, lyDo = '') => {
     setIsUpdating(true);
@@ -77,37 +73,34 @@ export default function ProcessesTab({ applicants, userIsAdmin, currentUser, onA
     return Math.round((completed / quyTrinh.length) * 100);
   };
 
-  if (filtered.length === 0) {
-    return (
-      <div className="empty-state">
-        <div className="empty-state-icon">📋</div>
-        <h3>{searchTerm ? 'Không tìm thấy' : 'Chưa có dữ liệu'}</h3>
-        <p>{searchTerm ? 'Thử từ khóa khác' : 'Hãy thêm quần chúng trước'}</p>
-      </div>
-    );
-  }
-
   return (
     <>
-      {/* Search */}
-      <div className="toolbar">
-        <div className="toolbar-search">
-          <span className="toolbar-search-icon">🔍</span>
-          <input
-            type="text"
-            placeholder="Tìm kiếm theo tên, CCCD..."
-            value={searchTerm}
-            onChange={e => setSearchTerm(e.target.value)}
-          />
-        </div>
-        <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)' }}>
-          {filtered.length} hồ sơ
-        </span>
-      </div>
+      {/* Smart Search & Filter */}
+      <SmartFilterBar
+        filters={filters}
+        onChange={handleFiltersChange}
+        totalCount={sorted.length}
+        filteredCount={filtered.length}
+        chiBoList={chiBoList}
+        applicants={applicants}
+        rightActions={
+          <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)' }}>
+            {filtered.length} hồ sơ
+          </span>
+        }
+      />
 
-      {/* Cards */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-        {filtered.map(a => {
+      {filtered.length === 0 ? (
+        <div className="empty-state">
+          <div className="empty-state-icon">📋</div>
+          <h3>Không tìm thấy hồ sơ phù hợp</h3>
+          <p>{sorted.length === 0 ? 'Hãy thêm quần chúng trước' : 'Thử điều chỉnh từ khóa hoặc bộ lọc thông minh'}</p>
+        </div>
+      ) : (
+        <>
+          {/* Cards */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            {pageItems.map(a => {
           const step = getCurrentStep(a);
           const isCancelled = step === -1;
           const progress = getProgressPercent(a);
@@ -222,7 +215,16 @@ export default function ProcessesTab({ applicants, userIsAdmin, currentUser, onA
             </div>
           );
         })}
-      </div>
+          </div>
+
+          <Pagination
+            page={safePage}
+            totalItems={filtered.length}
+            pageSize={DEFAULT_PAGE_SIZE}
+            onPage={setPage}
+          />
+        </>
+      )}
     </>
   );
 }

@@ -3680,5 +3680,56 @@ select,
   }
 }
 
+/* ---- Smart Filter Bar & Clickable Stat Cards ---- */
+.smart-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+}
+
+.smart-filter-control {
+  padding: 7px 10px !important;
+  font-size: var(--text-xs) !important;
+  width: 100%;
+}
+
+.smart-search-clear,
+.smart-input-clear {
+  background: none;
+  border: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  font-size: 12px;
+  padding: 4px 6px;
+  line-height: 1;
+}
+
+.smart-input-clear {
+  position: absolute;
+  right: 6px;
+}
+
+.smart-search-clear:hover,
+.smart-input-clear:hover {
+  color: var(--color-text-primary);
+}
+
+.stat-card-clickable {
+  cursor: pointer;
+  transition: transform var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast);
+  text-align: left;
+  width: 100%;
+}
+
+.stat-card-clickable:hover {
+  transform: translateY(-2px);
+  border-color: var(--color-border-hover);
+}
+
+.stat-card-clickable.active {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 1px rgba(196, 30, 58, 0.35), var(--shadow-md);
+}
+
 
 

@@ -1,23 +1,10 @@
 'use client';
 import { useState, useMemo } from 'react';
-import { STATUSES } from '../lib/constants';
 import { ROLES, getCurrentStep } from '../lib/apiClient';
+import { getApplicantStatus } from '../lib/applicantFilters';
 import { exportApplicantsToXlsx } from '../lib/excelUtils';
+import Pagination, { DEFAULT_PAGE_SIZE } from './Pagination';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, CartesianGrid, LabelList } from 'recharts';
-
-// Lấy trạng thái tổng thể của hồ sơ
-const getApplicantStatus = (a) => {
-  const quyTrinh = a.quyTrinh || [];
-  const hasHuy = quyTrinh.some(s => s.trangThai === STATUSES.HUY_HO_SO);
-  if (hasHuy) return 'huy_ho_so';
-  const allDone = quyTrinh.length > 0 && quyTrinh.every(s => s.trangThai === STATUSES.DA_NHAN_PHAN_HOI);
-  if (allDone) return 'hoan_thanh';
-  const hasDang = quyTrinh.some(s => s.trangThai === STATUSES.DANG_XU_LY);
-  if (hasDang) return 'dang_xu_ly';
-  const hasGui = quyTrinh.some(s => s.trangThai === STATUSES.DA_GUI);
-  if (hasGui) return 'da_gui';
-  return 'cho_xu_ly';
-};
 
 const STATUS_FILTER_OPTIONS = [
   { value: '', label: 'Tất cả trạng thái' },
@@ -37,6 +24,7 @@ export default function ReportTab({ applicants, chiBoList, currentUser }) {
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
+  const [page, setPage] = useState(1);
 
   // Lọc dữ liệu
   const filteredData = useMemo(() => {
@@ -187,7 +175,7 @@ export default function ReportTab({ applicants, chiBoList, currentUser }) {
               type="text" 
               placeholder="Tên, CCCD..." 
               value={searchTerm} 
-              onChange={e => setSearchTerm(e.target.value)} 
+              onChange={e => { setSearchTerm(e.target.value); setPage(1); }} 
             />
           </div>
 
@@ -200,7 +188,7 @@ export default function ReportTab({ applicants, chiBoList, currentUser }) {
                   style={{ width: '220px', padding: '0.375rem 0.75rem' }}
                   placeholder="Tất cả đơn vị (Nhập để tìm...)"
                   value={filterChiBo} 
-                  onChange={e => setFilterChiBo(e.target.value)}
+                  onChange={e => { setFilterChiBo(e.target.value); setPage(1); }}
                 />
                 <datalist id="chibo-options">
                   <option value="">Tất cả đơn vị</option>
@@ -215,7 +203,7 @@ export default function ReportTab({ applicants, chiBoList, currentUser }) {
               className="form-input" 
               style={{ width: 'auto', padding: '0.375rem 0.75rem' }}
               value={filterStatus} 
-              onChange={e => setFilterStatus(e.target.value)}
+              onChange={e => { setFilterStatus(e.target.value); setPage(1); }}
             >
               {STATUS_FILTER_OPTIONS.map(opt => (
                 <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -230,7 +218,7 @@ export default function ReportTab({ applicants, chiBoList, currentUser }) {
                   className="form-input" 
                   style={{ padding: '0.375rem 0.75rem' }}
                   value={dateFrom} 
-                  onChange={e => setDateFrom(e.target.value)} 
+                  onChange={e => { setDateFrom(e.target.value); setPage(1); }} 
                 />
               </div>
 
@@ -241,7 +229,7 @@ export default function ReportTab({ applicants, chiBoList, currentUser }) {
                   className="form-input" 
                   style={{ padding: '0.375rem 0.75rem' }}
                   value={dateTo} 
-                  onChange={e => setDateTo(e.target.value)} 
+                  onChange={e => { setDateTo(e.target.value); setPage(1); }} 
                 />
               </div>
             </div>
@@ -249,66 +237,84 @@ export default function ReportTab({ applicants, chiBoList, currentUser }) {
         </div>
 
         {/* 3. Danh sách kết quả */}
-        <div className="data-table-wrapper">
-          <table className="data-table">
-              <thead>
-                <tr>
-                  <th>#</th>
-                  <th>HỌ TÊN</th>
-                  <th>CCCD</th>
-                  <th>CHI BỘ/ĐẢNG BỘ</th>
-                  <th>NGÀY NỘP</th>
-                  <th>TIẾN ĐỘ</th>
-                  <th>TÌNH TRẠNG</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredData.length === 0 ? (
-                  <tr>
-                    <td colSpan="6" style={{ textAlign: 'center', padding: '20px', color: 'var(--color-text-muted)' }}>
-                      Không có dữ liệu phù hợp với bộ lọc.
-                    </td>
-                  </tr>
-                ) : (
-                  filteredData.map((a, i) => {
-                    const st = getApplicantStatus(a);
-                    const currentStep = getCurrentStep(a);
-                    const totalSteps = a.quyTrinh?.length || 10;
-                    return (
-                      <tr key={a.id}>
-                        <td>{i + 1}</td>
-                        <td style={{ fontWeight: '600' }}>{a.hoTen}</td>
-                        <td style={{ fontSize: 'var(--text-xs)' }}>{a.cccd || '—'}</td>
-                        <td style={{ fontSize: 'var(--text-xs)' }}>{a.chiBoDangBo}</td>
-                        <td style={{ fontSize: 'var(--text-xs)' }}>{new Date(a.ngayTao).toLocaleDateString('vi-VN')}</td>
-                        <td>
-                          {st === 'huy_ho_so' ? (
-                            <span className="status-badge status-huy_ho_so">✕ Bị từ chối</span>
-                          ) : (
-                            <div className="step-progress-cell">
-                              <span className="status-badge status-dang_xu_ly">
-                                Bước {currentStep}/{totalSteps}
-                              </span>
-                            </div>
-                          )}
-                        </td>
-                        <td>
-                          {st === 'hoan_thanh' && <span className="status-badge status-done">Hoàn thành</span>}
-                          {(st === 'dang_xu_ly' || st === 'da_gui') && <span className="status-badge status-processing">Đang xử lý</span>}
-                          {st === 'huy_ho_so' && <span className="status-badge status-rejected">Bị từ chối</span>}
-                          {st === 'cho_xu_ly' && <span className="status-badge status-pending">Chờ xử lý</span>}
-                        </td>
+        {(() => {
+          const totalPages = Math.max(1, Math.ceil(filteredData.length / DEFAULT_PAGE_SIZE));
+          const safePage = Math.min(page, totalPages);
+          const pagedData = filteredData.slice((safePage - 1) * DEFAULT_PAGE_SIZE, safePage * DEFAULT_PAGE_SIZE);
+          return (
+            <>
+              <div className="data-table-wrapper">
+                <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>#</th>
+                        <th>HỌ TÊN</th>
+                        <th>CCCD</th>
+                        <th>CHI BỘ/ĐẢNG BỘ</th>
+                        <th>NGÀY NỘP</th>
+                        <th>TIẾN ĐỘ</th>
+                        <th>TÌNH TRẠNG</th>
                       </tr>
-                    );
-                  })
+                    </thead>
+                    <tbody>
+                      {pagedData.length === 0 ? (
+                        <tr>
+                          <td colSpan="7" style={{ textAlign: 'center', padding: '20px', color: 'var(--color-text-muted)' }}>
+                            Không có dữ liệu phù hợp với bộ lọc.
+                          </td>
+                        </tr>
+                      ) : (
+                        pagedData.map((a, i) => {
+                          const st = getApplicantStatus(a);
+                          const currentStep = getCurrentStep(a);
+                          const totalSteps = a.quyTrinh?.length || 10;
+                          return (
+                            <tr key={a.id}>
+                              <td>{(safePage - 1) * DEFAULT_PAGE_SIZE + i + 1}</td>
+                              <td style={{ fontWeight: '600' }}>{a.hoTen}</td>
+                              <td style={{ fontSize: 'var(--text-xs)' }}>{a.cccd || '—'}</td>
+                              <td style={{ fontSize: 'var(--text-xs)' }}>{a.chiBoDangBo}</td>
+                              <td style={{ fontSize: 'var(--text-xs)' }}>{new Date(a.ngayTao).toLocaleDateString('vi-VN')}</td>
+                              <td>
+                                {st === 'huy_ho_so' ? (
+                                  <span className="status-badge status-huy_ho_so">✕ Bị từ chối</span>
+                                ) : (
+                                  <div className="step-progress-cell">
+                                    <span className="status-badge status-dang_xu_ly">
+                                      Bước {currentStep}/{totalSteps}
+                                    </span>
+                                  </div>
+                                )}
+                              </td>
+                              <td>
+                                {st === 'hoan_thanh' && <span className="status-badge status-done">Hoàn thành</span>}
+                                {(st === 'dang_xu_ly' || st === 'da_gui') && <span className="status-badge status-processing">Đang xử lý</span>}
+                                {st === 'huy_ho_so' && <span className="status-badge status-rejected">Bị từ chối</span>}
+                                {st === 'cho_xu_ly' && <span className="status-badge status-pending">Chờ xử lý</span>}
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+
+                <Pagination
+                  page={safePage}
+                  totalItems={filteredData.length}
+                  pageSize={DEFAULT_PAGE_SIZE}
+                  onPage={setPage}
+                />
+
+                {filteredData.length <= DEFAULT_PAGE_SIZE && (
+                  <div style={{ marginTop: '10px', fontSize: '13px', color: 'var(--color-text-muted)' }}>
+                    Hiển thị <strong>{filteredData.length}</strong> hồ sơ.
+                  </div>
                 )}
-              </tbody>
-            </table>
-          </div>
-          
-          <div style={{ marginTop: '10px', fontSize: '13px', color: 'var(--color-text-muted)' }}>
-            Hiển thị <strong>{filteredData.length}</strong> hồ sơ.
-          </div>
+            </>
+          );
+        })()}
 
       </div>
     </div>
