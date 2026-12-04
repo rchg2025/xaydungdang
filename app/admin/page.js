@@ -28,6 +28,7 @@ import DanhMucTab from '../components/DanhMucTab';
 import UserManagementTab from '../components/UserManagementTab';
 import EmailTemplateTab from '../components/EmailTemplateTab';
 import DriveTab from '../components/DriveTab';
+import BackupTab from '../components/BackupTab';
 import ReportTab from '../components/ReportTab';
 import HistoryTab from '../components/HistoryTab';
 
@@ -51,7 +52,7 @@ export default function AdminPage() {
       const hash = window.location.hash.replace('#', '');
       if (hash) {
         setActiveTab(hash);
-        if (hash === 'email' || hash === 'drive') {
+        if (hash === 'email' || hash === 'drive' || hash === 'backup') {
           setConfigMenuOpen(true);
         }
       }
@@ -65,7 +66,7 @@ export default function AdminPage() {
     window.location.hash = tab;
     setActiveTab(tab);
     setMobileMenuOpen(false);
-    if (tab === 'email' || tab === 'drive') {
+    if (tab === 'email' || tab === 'drive' || tab === 'backup') {
       setConfigMenuOpen(true);
     }
   };
@@ -666,7 +667,7 @@ export default function AdminPage() {
   }
 
   // ====== ADMIN DASHBOARD ======
-  const isConfigActive = activeTab === 'email' || activeTab === 'drive';
+  const isConfigActive = activeTab === 'email' || activeTab === 'drive' || activeTab === 'backup';
 
   const primaryMenuItems = [
     { id: 'dashboard', icon: '📊', label: 'Tổng quan', show: true },
@@ -687,6 +688,7 @@ export default function AdminPage() {
     ? [
         { id: 'email', icon: '📧', label: 'Cấu hình Email' },
         { id: 'drive', icon: '☁️', label: 'Lưu trữ (Drive)' },
+        { id: 'backup', icon: '💾', label: 'Sao lưu định kỳ' },
       ]
     : [];
 
@@ -700,6 +702,7 @@ export default function AdminPage() {
     users: { icon: '👤', title: 'Thành viên', group: 'Quản trị' },
     email: { icon: '📧', title: 'Cấu hình Email', group: 'Cấu hình' },
     drive: { icon: '☁️', title: 'Lưu trữ (Google Drive)', group: 'Cấu hình' },
+    backup: { icon: '💾', title: 'Sao lưu định kỳ (Google Drive)', group: 'Cấu hình' },
   }[activeTab] || { icon: '📊', title: 'Tổng quan', group: 'Theo dõi' };
 
   return (
@@ -917,6 +920,9 @@ export default function AdminPage() {
         )}
         {activeTab === 'drive' && userIsAdmin && (
           <DriveTab onAlert={setAlert} />
+        )}
+        {activeTab === 'backup' && userIsAdmin && (
+          <BackupTab onAlert={setAlert} onGoToDrive={() => changeTab('drive')} />
         )}
 
         {/* ====== PROFILE MODAL ====== */}

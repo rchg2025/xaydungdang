@@ -14,6 +14,7 @@ const MODULE_OPTIONS = [
   { value: 'user', label: '👤 Thành viên' },
   { value: 'email_template', label: '📧 Mẫu email' },
   { value: 'config', label: '🛠️ Cấu hình hệ thống' },
+  { value: 'backup', label: '💾 Sao lưu & Phục hồi' },
 ];
 
 const ACTION_OPTIONS = [

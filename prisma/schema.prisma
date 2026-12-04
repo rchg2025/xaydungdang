@@ -107,7 +107,7 @@ model SystemConfig {
 
 model AuditLog {
   id          String   @id @default(cuid())
-  module      String   // applicant, process, chibo, process_template, user, email_template, config
+  module      String   // applicant, process, chibo, process_template, user, email_template, config, backup
   action      String   // create, update, delete, status_change, approve, reject, sync, reset
   entityId    String?  @default("")
   entityName  String?  @default("")
@@ -118,4 +118,19 @@ model AuditLog {
   summary     String
   changes     String?  @default("")
   createdAt   DateTime @default(now())
+}
+
+model BackupLog {
+  id           String   @id @default(cuid())
+  fileName     String
+  driveFileId  String?  @default("")
+  driveLink    String?  @default("")
+  scheduleType String   @default("manual") // manual | daily | weekly | monthly | quarterly
+  includeCode  Boolean  @default(true)
+  includeDb    Boolean  @default(true)
+  sizeBytes    Int      @default(0)
+  status       String   @default("success") // success | failed
+  message      String?  @default("")
+  actorName    String?  @default("")
+  createdAt    DateTime @default(now())
 }

@@ -193,6 +193,27 @@ export async function fetchAuditLogs(params = {}) {
 }
 
 // =============================================
+// GOOGLE DRIVE BACKUP
+// =============================================
+export async function fetchBackupStatus() {
+  return apiFetch('/api/backup/config');
+}
+
+export async function saveBackupConfig(data) {
+  return apiFetch('/api/backup/config', { method: 'POST', body: JSON.stringify(data) });
+}
+
+export async function runBackupNow(options = {}) {
+  return apiFetch('/api/backup/run', { method: 'POST', body: JSON.stringify(options) });
+}
+
+export async function deleteBackupFile(fileId, fileName = '') {
+  const params = new URLSearchParams({ fileId });
+  if (fileName) params.set('fileName', fileName);
+  return apiFetch(`/api/backup/file?${params.toString()}`, { method: 'DELETE' });
+}
+
+// =============================================
 // SESSION (localStorage only — per browser)
 // =============================================
 const SESSION_KEY = 'xaydungdang_session';
