@@ -5,13 +5,16 @@ import Link from 'next/link';
 import Image from 'next/image';
 import ProcessTimeline from './components/ProcessTimeline';
 import ThemeToggle from './components/ThemeToggle';
-import { searchApplicantsAPI, fetchStats, getCurrentStep, formatNgaySinh } from './lib/apiClient';
+import Pagination, { DEFAULT_PAGE_SIZE } from './components/Pagination';
+import { searchApplicantsAPI, fetchStats, fetchChiBoList, getCurrentStep, formatNgaySinh } from './lib/apiClient';
 import { formatDateDDMMYYYY } from './lib/dateUtils';
 
 export default function HomePage() {
-  const [cccd, setCccd] = useState('');
+  const [query, setQuery] = useState('');
   const [chiBo, setChiBo] = useState('');
+  const [chiBoList, setChiBoList] = useState([]);
   const [results, setResults] = useState([]);
+  const [page, setPage] = useState(1);
   const [searched, setSearched] = useState(false);
   const [expandedId, setExpandedId] = useState(null);
   const [isSearching, setIsSearching] = useState(false);
@@ -19,14 +22,15 @@ export default function HomePage() {
 
   useEffect(() => {
     fetchStats().then(setStats).catch(console.error);
+    fetchChiBoList().then(setChiBoList).catch(console.error);
   }, []);
 
   const handleSearch = async (e) => {
     e.preventDefault();
-    if (!cccd.trim() && !chiBo.trim()) return;
+    if (!query.trim() && !chiBo.trim()) return;
     setIsSearching(true);
     try {
-      const found = await searchApplicantsAPI(cccd, chiBo);
+      const found = await searchApplicantsAPI(query, chiBo);
       
       const sorted = [...found].sort((a, b) => {
         const isCompletedA = a.quyTrinh?.length > 0 && a.quyTrinh.every(s => s.trangThai === 'da_nhan_phan_hoi');
@@ -44,6 +48,7 @@ export default function HomePage() {
       });
 
       setResults(sorted);
+      setPage(1);
       setSearched(true);
       setExpandedId(sorted.length === 1 ? sorted[0].id : null);
     } catch (err) {
@@ -54,9 +59,10 @@ export default function HomePage() {
   };
 
   const handleReset = () => {
-    setCccd('');
+    setQuery('');
     setChiBo('');
     setResults([]);
+    setPage(1);
     setSearched(false);
     setExpandedId(null);
   };
@@ -97,7 +103,7 @@ export default function HomePage() {
           <span className="gradient-text">Quy trình tiếp nhận hồ sơ Kết nạp Đảng</span>
         </h1>
         <p>
-          Tra cứu nhanh tiến độ xử lý hồ sơ kết nạp Đảng viên bằng số CCCD hoặc Chi bộ/Đảng bộ cơ sở
+          Tra cứu nhanh tiến độ xử lý hồ sơ kết nạp Đảng viên bằng số CCCD, họ và tên (hỗ trợ không dấu) hoặc Chi bộ/Đảng bộ cơ sở
         </p>
       </section>
 
@@ -149,22 +155,21 @@ export default function HomePage() {
         <form onSubmit={handleSearch} className="search-card">
           <div className="search-fields">
             <div className="search-field">
-              <label htmlFor="search-cccd">Số CCCD</label>
+              <label htmlFor="search-cccd">Số CCCD hoặc Họ và Tên</label>
               <div className="search-input-wrap">
                 <span className="search-input-icon">🪪</span>
                 <input
                   id="search-cccd"
                   type="text"
-                  placeholder="Nhập số CCCD (12 số)..."
-                  value={cccd}
-                  onChange={(e) => setCccd(e.target.value)}
-                  maxLength={12}
+                  placeholder="Nhập số CCCD hoặc họ tên (có dấu / không dấu)..."
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
                 />
-                {cccd && (
+                {query && (
                   <button
                     type="button"
                     className="search-clear-field-btn"
-                    onClick={() => setCccd('')}
+                    onClick={() => setQuery('')}
                     title="Xóa"
                   >
                     ✕
@@ -178,11 +183,17 @@ export default function HomePage() {
                 <span className="search-input-icon">🏛️</span>
                 <input
                   id="search-chibo"
+                  list="public-chibo-options"
                   type="text"
-                  placeholder="Nhập tên chi bộ..."
+                  placeholder="Nhập tên chi bộ (có dấu / không dấu)..."
                   value={chiBo}
                   onChange={(e) => setChiBo(e.target.value)}
                 />
+                <datalist id="public-chibo-options">
+                  {chiBoList.map((cb) => (
+                    <option key={cb.ten} value={cb.ten} />
+                  ))}
+                </datalist>
                 {chiBo && (
                   <button
                     type="button"
@@ -202,7 +213,7 @@ export default function HomePage() {
             <button
               type="submit"
               className="search-btn-primary"
-              disabled={isSearching || (!cccd.trim() && !chiBo.trim())}
+              disabled={isSearching || (!query.trim() && !chiBo.trim())}
               id="btn-search"
             >
               {isSearching ? (
@@ -265,74 +276,84 @@ export default function HomePage() {
               </button>
             </div>
           ) : (
-            results.map((applicant, index) => {
-              const isExpanded = expandedId === applicant.id;
-              const progress = getProgressPercent(applicant);
-              const currentStep = getCurrentStep(applicant);
-              const isCancelled = currentStep === -1;
+            <>
+              {results
+                .slice((page - 1) * DEFAULT_PAGE_SIZE, page * DEFAULT_PAGE_SIZE)
+                .map((applicant, index) => {
+                  const isExpanded = expandedId === applicant.id;
+                  const progress = getProgressPercent(applicant);
+                  const currentStep = getCurrentStep(applicant);
+                  const isCancelled = currentStep === -1;
 
-              return (
-                <div
-                  key={applicant.id}
-                  className="applicant-card"
-                  style={{ animationDelay: `${index * 0.1}s` }}
-                >
-                  {/* Name & Chi bộ */}
-                  <div style={{ marginBottom: '1rem' }}>
-                    <div className="applicant-name">{applicant.hoTen}</div>
-                    <div className="applicant-chibo">
-                      🏛️ {applicant.chiBoDangBo}
-                    </div>
-                  </div>
+                  return (
+                    <div
+                      key={applicant.id}
+                      className="applicant-card"
+                      style={{ animationDelay: `${index * 0.05}s` }}
+                    >
+                      {/* Name & Chi bộ */}
+                      <div style={{ marginBottom: '1rem' }}>
+                        <div className="applicant-name">{applicant.hoTen}</div>
+                        <div className="applicant-chibo">
+                          🏛️ {applicant.chiBoDangBo}
+                        </div>
+                      </div>
 
-                  {/* Info grid */}
-                  <div className="applicant-info">
-                    <div className="applicant-info-item">
-                      <span className="applicant-info-label">Số Căn cước</span>
-                      <span className="applicant-info-value">{applicant.cccd || 'Chưa cập nhật'}</span>
-                    </div>
-                    <div className="applicant-info-item">
-                      <span className="applicant-info-label">Ngày sinh</span>
-                      <span className="applicant-info-value">
-                        {formatNgaySinh(applicant.ngaySinh)}
-                      </span>
-                    </div>
-                    <div className="applicant-info-item">
-                      <span className="applicant-info-label">Tiến độ</span>
-                      <span className="applicant-info-value">
-                        {isCancelled ? (
-                          <span className="text-danger">Hồ sơ bị từ chối</span>
-                        ) : (
-                          <span>{progress}% — Bước {currentStep}/{applicant.quyTrinh.length}</span>
-                        )}
-                      </span>
-                    </div>
-                    <div className="applicant-info-item">
-                      <span className="applicant-info-label">Ngày tạo hồ sơ</span>
-                      <span className="applicant-info-value">
-                        {formatDateDDMMYYYY(applicant.ngayTao)}
-                      </span>
-                    </div>
-                  </div>
+                      {/* Info grid */}
+                      <div className="applicant-info">
+                        <div className="applicant-info-item">
+                          <span className="applicant-info-label">Số Căn cước</span>
+                          <span className="applicant-info-value">{applicant.cccd || 'Chưa cập nhật'}</span>
+                        </div>
+                        <div className="applicant-info-item">
+                          <span className="applicant-info-label">Ngày sinh</span>
+                          <span className="applicant-info-value">
+                            {formatNgaySinh(applicant.ngaySinh)}
+                          </span>
+                        </div>
+                        <div className="applicant-info-item">
+                          <span className="applicant-info-label">Tiến độ</span>
+                          <span className="applicant-info-value">
+                            {isCancelled ? (
+                              <span className="text-danger">Hồ sơ bị từ chối</span>
+                            ) : (
+                              <span>{progress}% — Bước {currentStep}/{applicant.quyTrinh.length}</span>
+                            )}
+                          </span>
+                        </div>
+                        <div className="applicant-info-item">
+                          <span className="applicant-info-label">Ngày tạo hồ sơ</span>
+                          <span className="applicant-info-value">
+                            {formatDateDDMMYYYY(applicant.ngayTao)}
+                          </span>
+                        </div>
+                      </div>
 
-                  {/* Toggle expand */}
-                  <button
-                    className={`expand-btn ${isExpanded ? 'expanded' : ''}`}
-                    onClick={() => setExpandedId(isExpanded ? null : applicant.id)}
-                  >
-                    <span className="expand-btn-icon">{isExpanded ? '▲' : '▼'}</span>
-                    {isExpanded ? 'Thu gọn quy trình' : 'Xem chi tiết quy trình'}
-                  </button>
+                      {/* Toggle expand */}
+                      <button
+                        className={`expand-btn ${isExpanded ? 'expanded' : ''}`}
+                        onClick={() => setExpandedId(isExpanded ? null : applicant.id)}
+                      >
+                        <span className="expand-btn-icon">{isExpanded ? '▲' : '▼'}</span>
+                        {isExpanded ? 'Thu gọn quy trình' : 'Xem chi tiết quy trình'}
+                      </button>
 
-                  {/* Timeline */}
-                  {isExpanded && (
-                    <div className="expand-content">
-                      <ProcessTimeline quyTrinh={applicant.quyTrinh} />
+                      {/* Timeline */}
+                      {isExpanded && (
+                        <div className="expand-content">
+                          <ProcessTimeline quyTrinh={applicant.quyTrinh} />
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
-              );
-            })
+                  );
+                })}
+              <Pagination
+                page={page}
+                totalItems={results.length}
+                pageSize={DEFAULT_PAGE_SIZE}
+                onPage={(p) => { setPage(p); setExpandedId(null); }}
+              />
+            </>
           )}
         </section>
       )}

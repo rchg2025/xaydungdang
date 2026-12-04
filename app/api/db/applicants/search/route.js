@@ -1,29 +1,38 @@
-// API: /api/db/applicants/search — GET search by cccd/chibo
+// API: /api/db/applicants/search — GET smart search by CCCD / Họ tên (accent-insensitive) / Chi bộ
 import prisma from '../../../../lib/prisma';
 import { seedDatabase } from '../../../../lib/seed';
+import { normalizeVietnamese, matchesSmartVietnamese } from '../../../../lib/textUtils';
 
 export async function GET(request) {
   try {
     await seedDatabase();
     const { searchParams } = new URL(request.url);
-    const cccd = searchParams.get('cccd') || '';
-    const chiBo = searchParams.get('chiBo') || '';
+    const query = (searchParams.get('q') || searchParams.get('cccd') || '').trim();
+    const chiBo = (searchParams.get('chiBo') || '').trim();
 
-    if (!cccd && !chiBo) {
+    if (!query && !chiBo) {
       return Response.json([]);
     }
 
-    const where = {};
-    if (cccd) where.cccd = { contains: cccd, mode: 'insensitive' };
-    if (chiBo) where.chiBoDangBo = { contains: chiBo, mode: 'insensitive' };
-
-    const results = await prisma.applicant.findMany({
-      where,
+    const allApplicants = await prisma.applicant.findMany({
       include: {
         quyTrinh: {
           orderBy: { soThuTu: 'asc' }
         }
       }
+    });
+
+    const normQuery = normalizeVietnamese(query);
+    const results = allApplicants.filter((a) => {
+      if (normQuery) {
+        const cccdMatch = (a.cccd || '').toLowerCase().includes(normQuery);
+        const nameMatch = matchesSmartVietnamese(a.hoTen, normQuery);
+        if (!cccdMatch && !nameMatch) return false;
+      }
+      if (chiBo) {
+        if (!matchesSmartVietnamese(a.chiBoDangBo, chiBo)) return false;
+      }
+      return true;
     });
 
     return Response.json(results);

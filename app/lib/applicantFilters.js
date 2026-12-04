@@ -5,6 +5,7 @@
 import { STATUSES } from './constants';
 import { getCurrentStep } from './apiClient';
 import { getEffectiveExpiryDate, getExpiryStatus } from './dateUtils';
+import { matchesSmartVietnamese, normalizeVietnamese } from './textUtils';
 
 export const DEFAULT_SMART_FILTERS = {
   searchTerm: '',
@@ -57,18 +58,17 @@ export function filterApplicants(applicants, filters = DEFAULT_SMART_FILTERS) {
 
   return (applicants || []).filter((a) => {
     if (searchTerm) {
-      const t = searchTerm.toLowerCase();
-      const matchName = (a.hoTen || '').toLowerCase().includes(t);
-      const matchCccd = (a.cccd || '').toLowerCase().includes(t);
-      const matchChiBo = (a.chiBoDangBo || '').toLowerCase().includes(t);
-      const matchSdt = (a.soDienThoai || '').toLowerCase().includes(t);
-      const matchEmail = (a.email || '').toLowerCase().includes(t);
+      const normSearch = normalizeVietnamese(searchTerm);
+      const matchName = matchesSmartVietnamese(a.hoTen, normSearch);
+      const matchCccd = (a.cccd || '').toLowerCase().includes(normSearch);
+      const matchChiBo = matchesSmartVietnamese(a.chiBoDangBo, normSearch);
+      const matchSdt = (a.soDienThoai || '').toLowerCase().includes(normSearch);
+      const matchEmail = (a.email || '').toLowerCase().includes(normSearch);
       if (!matchName && !matchCccd && !matchChiBo && !matchSdt && !matchEmail) return false;
     }
 
     if (chiBo) {
-      const c = chiBo.toLowerCase().trim();
-      if (!(a.chiBoDangBo || '').toLowerCase().includes(c)) return false;
+      if (!matchesSmartVietnamese(a.chiBoDangBo, chiBo)) return false;
     }
 
     if (statuses.length > 0) {

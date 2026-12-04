@@ -47,9 +47,9 @@ export async function updateProcessStepAPI(id, soThuTu, trangThai, ghiChu = '', 
   });
 }
 
-export async function searchApplicantsAPI(cccd = '', chiBo = '') {
+export async function searchApplicantsAPI(query = '', chiBo = '') {
   const params = new URLSearchParams();
-  if (cccd) params.set('cccd', cccd);
+  if (query) params.set('q', query);
   if (chiBo) params.set('chiBo', chiBo);
   return apiFetch(`${API}/applicants/search?${params}`);
 }
