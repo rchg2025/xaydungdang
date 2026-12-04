@@ -116,7 +116,7 @@ export default function DashboardTab({ applicants, stats }) {
                       {a.hoTen}
                     </button>
                   </td>
-                  <td style={{ fontSize: 'var(--text-xs)' }}>{a.cccd}</td>
+                  <td style={{ fontSize: 'var(--text-xs)' }}>{a.cccd || '—'}</td>
                   <td style={{ fontSize: 'var(--text-xs)' }}>{a.chiBoDangBo}</td>
                   <td>
                     {isCancelled ? (
@@ -147,7 +147,7 @@ export default function DashboardTab({ applicants, stats }) {
               <div>
                 <h3 style={{ margin: 0 }}>📋 Quy trình — {viewApplicant.hoTen}</h3>
                 <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', marginTop: '4px' }}>
-                  CCCD: {viewApplicant.cccd} &nbsp;|&nbsp; {viewApplicant.chiBoDangBo}
+                  CCCD: {viewApplicant.cccd || 'Chưa cập nhật'} &nbsp;|&nbsp; {viewApplicant.chiBoDangBo}
                 </div>
               </div>
               <button className="modal-close" onClick={() => setViewApplicant(null)}>✕</button>

@@ -7,57 +7,67 @@ import { STATUSES } from './constants';
 // ---- Tiêu đề cột xuất file ----
 const EXPORT_HEADERS = [
   'STT',
-  'Số CCCD',
   'Họ và Tên',
+  'Số Căn cước',
   'Ngày Sinh',
   'Số Điện Thoại',
   'Email',
   'Chi bộ / Đảng bộ',
+  'Thời gian học lớp nhận thức Đảng',
+  'Viết lý lịch người xin vào Đảng',
+  'Thẩm tra, xác minh',
   'Ngày Tạo Hồ Sơ',
   'Tiến Độ (%)',
   'Bước Hiện Tại',
   'Trạng Thái',
 ];
 
-// Tiêu đề cột import (người dùng phải tuân theo)
+// Tiêu đề cột import (khớp mẫu mới)
 export const IMPORT_TEMPLATE_HEADERS = [
-  'Số CCCD',
+  'STT',
   'Họ và Tên',
-  'Ngày Sinh (YYYY-MM-DD)',
+  'Số Căn cước',
+  'Ngày Sinh',
   'Số Điện Thoại',
   'Email',
   'Chi bộ / Đảng bộ',
+  'Thời gian học lớp nhận thức Đảng',
+  'Viết lý lịch người xin vào Đảng',
+  'Thẩm tra, xác minh',
 ];
 
 // ---- Lấy trạng thái tổng thể ----
 function getOverallStatus(applicant) {
-  const hasHuy = applicant.quyTrinh.some((s) => s.trangThai === STATUSES.HUY_HO_SO);
+  const quyTrinh = applicant.quyTrinh || [];
+  const hasHuy = quyTrinh.some((s) => s.trangThai === STATUSES.HUY_HO_SO);
   if (hasHuy) return 'Hồ sơ bị từ chối';
-  const allDone = applicant.quyTrinh.every((s) => s.trangThai === STATUSES.DA_NHAN_PHAN_HOI);
+  const allDone = quyTrinh.length > 0 && quyTrinh.every((s) => s.trangThai === STATUSES.DA_NHAN_PHAN_HOI);
   if (allDone) return 'Hoàn thành';
-  const hasDang = applicant.quyTrinh.some((s) => s.trangThai === STATUSES.DANG_XU_LY);
+  const hasDang = quyTrinh.some((s) => s.trangThai === STATUSES.DANG_XU_LY);
   if (hasDang) return 'Đang xử lý';
-  const hasGui = applicant.quyTrinh.some((s) => s.trangThai === STATUSES.DA_GUI);
+  const hasGui = quyTrinh.some((s) => s.trangThai === STATUSES.DA_GUI);
   if (hasGui) return 'Đã gửi';
   return 'Chờ xử lý';
 }
 
 // ---- Tính tiến độ ----
 function getProgress(applicant) {
-  const done = applicant.quyTrinh.filter((s) => s.trangThai === STATUSES.DA_NHAN_PHAN_HOI).length;
-  return Math.round((done / applicant.quyTrinh.length) * 100);
+  const quyTrinh = applicant.quyTrinh || [];
+  if (quyTrinh.length === 0) return 0;
+  const done = quyTrinh.filter((s) => s.trangThai === STATUSES.DA_NHAN_PHAN_HOI).length;
+  return Math.round((done / quyTrinh.length) * 100);
 }
 
 // ---- Bước hiện tại ----
 function getCurrentStepLabel(applicant) {
-  const hasHuy = applicant.quyTrinh.some((s) => s.trangThai === STATUSES.HUY_HO_SO);
+  const quyTrinh = applicant.quyTrinh || [];
+  const hasHuy = quyTrinh.some((s) => s.trangThai === STATUSES.HUY_HO_SO);
   if (hasHuy) return 'Hồ sơ bị từ chối';
   let last = 0;
-  applicant.quyTrinh.forEach((s) => {
+  quyTrinh.forEach((s) => {
     if (s.trangThai === STATUSES.DA_NHAN_PHAN_HOI) last = s.soThuTu;
   });
-  const total = applicant.quyTrinh.length;
-  return `${last}/${total}`;
+  return `${last}/${quyTrinh.length}`;
 }
 
 // =============================================
@@ -68,13 +78,16 @@ export async function exportApplicantsToXlsx(applicants, label) {
   // --- Sheet 1: Danh sách quần chúng ---
   const rows = applicants.map((a, i) => ({
     STT: i + 1,
-    'Số CCCD': a.cccd,
-    'Họ và Tên': a.hoTen,
-    'Ngày Sinh': a.ngaySinh,
+    'Họ và Tên': a.hoTen || '',
+    'Số Căn cước': a.cccd || '',
+    'Ngày Sinh': a.ngaySinh || '',
     'Số Điện Thoại': a.soDienThoai || '',
     Email: a.email || '',
-    'Chi bộ / Đảng bộ': a.chiBoDangBo,
-    'Ngày Tạo Hồ Sơ': a.ngayTao,
+    'Chi bộ / Đảng bộ': a.chiBoDangBo || '',
+    'Thời gian học lớp nhận thức Đảng': a.thoiGianHocNhanThucDang || '',
+    'Viết lý lịch người xin vào Đảng': a.vietLyLich || '',
+    'Thẩm tra, xác minh': a.thamTraXacMinh || '',
+    'Ngày Tạo Hồ Sơ': a.ngayTao || '',
     'Tiến Độ (%)': getProgress(a),
     'Bước Hiện Tại': getCurrentStepLabel(a),
     'Trạng Thái': getOverallStatus(a),
@@ -84,27 +97,30 @@ export async function exportApplicantsToXlsx(applicants, label) {
 
   // Set column widths
   ws1['!cols'] = [
-    { wch: 5 },   // STT
-    { wch: 15 },  // CCCD
-    { wch: 25 },  // Họ tên
-    { wch: 14 },  // Ngày sinh
-    { wch: 15 },  // SĐT
+    { wch: 6 },   // STT
+    { wch: 25 },  // Họ và Tên
+    { wch: 16 },  // Số Căn cước
+    { wch: 14 },  // Ngày Sinh
+    { wch: 15 },  // Số Điện Thoại
     { wch: 28 },  // Email
-    { wch: 40 },  // Chi bộ
-    { wch: 16 },  // Ngày tạo
-    { wch: 12 },  // Tiến độ
-    { wch: 12 },  // Bước
-    { wch: 14 },  // Trạng thái
+    { wch: 36 },  // Chi bộ / Đảng bộ
+    { wch: 30 },  // Thời gian học lớp nhận thức Đảng
+    { wch: 28 },  // Viết lý lịch người xin vào Đảng
+    { wch: 22 },  // Thẩm tra, xác minh
+    { wch: 16 },  // Ngày Tạo Hồ Sơ
+    { wch: 12 },  // Tiến Độ (%)
+    { wch: 14 },  // Bước Hiện Tại
+    { wch: 16 },  // Trạng Thái
   ];
 
   // --- Sheet 2: Chi tiết quy trình ---
   const processRows = [];
   applicants.forEach((a) => {
-    a.quyTrinh.forEach((step) => {
+    (a.quyTrinh || []).forEach((step) => {
       processRows.push({
-        'Số CCCD': a.cccd,
-        'Họ và Tên': a.hoTen,
-        'Chi bộ / Đảng bộ': a.chiBoDangBo,
+        'Họ và Tên': a.hoTen || '',
+        'Số Căn cước': a.cccd || '',
+        'Chi bộ / Đảng bộ': a.chiBoDangBo || '',
         'STT Bước': step.soThuTu,
         'Tên Bước': step.tenQuyTrinh,
         'Trạng Thái': step.trangThai,
@@ -116,24 +132,29 @@ export async function exportApplicantsToXlsx(applicants, label) {
 
   const ws2 = XLSX.utils.json_to_sheet(processRows);
   ws2['!cols'] = [
-    { wch: 15 }, { wch: 25 }, { wch: 40 },
-    { wch: 8 }, { wch: 55 }, { wch: 20 }, { wch: 14 }, { wch: 30 },
+    { wch: 25 }, { wch: 16 }, { wch: 36 },
+    { wch: 10 }, { wch: 55 }, { wch: 20 }, { wch: 14 }, { wch: 30 },
   ];
 
   // --- Sheet 3: Mẫu nhập liệu ---
   const templateRows = [
     {
-      'Số CCCD': '079201001234',
+      STT: 1,
       'Họ và Tên': 'Nguyễn Văn A',
-      'Ngày Sinh (YYYY-MM-DD)': '1998-05-15',
+      'Số Căn cước': '079201001234',
+      'Ngày Sinh': '1998-05-15',
       'Số Điện Thoại': '0901234567',
-      'Email': 'example@email.com',
-      'Chi bộ / Đảng bộ': 'Chi bộ Trường THPT Nguyễn Trãi',
+      Email: 'example@email.com',
+      'Chi bộ / Đảng bộ': 'Chi bộ khu phố 2',
+      'Thời gian học lớp nhận thức Đảng': '2026-04-01',
+      'Viết lý lịch người xin vào Đảng': 'Đã viết',
+      'Thẩm tra, xác minh': 'Đang xác minh',
     },
   ];
   const ws3 = XLSX.utils.json_to_sheet(templateRows, { header: IMPORT_TEMPLATE_HEADERS });
   ws3['!cols'] = [
-    { wch: 15 }, { wch: 25 }, { wch: 22 }, { wch: 15 }, { wch: 28 }, { wch: 40 },
+    { wch: 6 }, { wch: 25 }, { wch: 16 }, { wch: 14 }, { wch: 15 },
+    { wch: 28 }, { wch: 36 }, { wch: 30 }, { wch: 28 }, { wch: 22 },
   ];
 
   // --- Workbook ---
@@ -152,28 +173,28 @@ export async function exportApplicantsToXlsx(applicants, label) {
 // =============================================
 export async function exportImportTemplate(chiBoDangBo = '') {
   const XLSX = await import('xlsx');
-  const templateRows = [
-    {
-      'Số CCCD': '',
-      'Họ và Tên': '',
-      'Ngày Sinh (YYYY-MM-DD)': '',
-      'Số Điện Thoại': '',
-      'Email': '',
-      'Chi bộ / Đảng bộ': chiBoDangBo,
-    },
-  ];
-  const ws = XLSX.utils.json_to_sheet(templateRows, { header: IMPORT_TEMPLATE_HEADERS });
-  ws['!cols'] = [
-    { wch: 15 }, { wch: 25 }, { wch: 22 }, { wch: 15 }, { wch: 28 }, { wch: 40 },
-  ];
-
-  // Style header row note
-  const note = XLSX.utils.aoa_to_sheet([
-    ['LƯU Ý: Điền từ hàng 2 trở đi. Ngày sinh định dạng YYYY-MM-DD (ví dụ: 1998-05-15). CCCD phải là 12 số duy nhất.'],
+  const rows = [
+    ['LƯU Ý: Điền từ hàng 3 trở đi. Họ và Tên và Chi bộ / Đảng bộ là bắt buộc. Số Căn cước (12 số) và Ngày Sinh (YYYY-MM-DD hoặc năm sinh) có thể để trống.'],
     IMPORT_TEMPLATE_HEADERS,
-  ]);
-  note['!cols'] = [{ wch: 20 }, { wch: 30 }, { wch: 25 }, { wch: 18 }, { wch: 30 }, { wch: 45 }];
-  note['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 5 } }];
+  ];
+  if (chiBoDangBo) {
+    rows.push([1, '', '', '', '', '', chiBoDangBo, '', '', '']);
+  }
+
+  const note = XLSX.utils.aoa_to_sheet(rows);
+  note['!cols'] = [
+    { wch: 6 },  // STT
+    { wch: 26 }, // Họ và Tên
+    { wch: 16 }, // Số Căn cước
+    { wch: 14 }, // Ngày Sinh
+    { wch: 15 }, // Số Điện Thoại
+    { wch: 28 }, // Email
+    { wch: 36 }, // Chi bộ / Đảng bộ
+    { wch: 30 }, // Thời gian học lớp nhận thức Đảng
+    { wch: 28 }, // Viết lý lịch người xin vào Đảng
+    { wch: 22 }, // Thẩm tra, xác minh
+  ];
+  note['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 9 } }];
 
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, note, 'Mẫu Nhập Liệu');
@@ -183,90 +204,167 @@ export async function exportImportTemplate(chiBoDangBo = '') {
 // =============================================
 // IMPORT
 // =============================================
+const normalizeHeader = (h) =>
+  String(h || '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+
+const HEADER_ALIASES = {
+  hoTen: ['họ và tên', 'họ tên', 'ho va ten', 'ho ten'],
+  cccd: ['số căn cước', 'căn cước', 'số cccd', 'cccd', 'so cccd', 'so can cuoc'],
+  ngaySinh: ['ngày sinh', 'ngày sinh (yyyy-mm-dd)', 'ngay sinh', 'năm sinh'],
+  soDienThoai: ['số điện thoại', 'so dien thoai', 'sđt', 'sdt', 'điện thoại'],
+  email: ['email'],
+  chiBoDangBo: ['chi bộ / đảng bộ', 'chi bộ/đảng bộ', 'chi bộ', 'chi bo / dang bo', 'chi bo'],
+  thoiGianHocNhanThucDang: [
+    'thời gian học lớp nhận thức đảng',
+    'thoi gian hoc lop nhan thuc dang',
+    'học lớp nhận thức đảng',
+  ],
+  vietLyLich: [
+    'viết lý lịch người xin vào đảng',
+    'viet ly lich nguoi xin vao dang',
+    'viết lý lịch',
+  ],
+  thamTraXacMinh: [
+    'thẩm tra, xác minh',
+    'thẩm tra xác minh',
+    'tham tra, xac minh',
+    'tham tra xac minh',
+  ],
+};
+
+function detectColumnMap(headerRow) {
+  const map = {};
+  headerRow.forEach((cell, colIdx) => {
+    const norm = normalizeHeader(cell);
+    if (!norm) return;
+    for (const [field, aliases] of Object.entries(HEADER_ALIASES)) {
+      if (aliases.includes(norm) && !(field in map)) {
+        map[field] = colIdx;
+      }
+    }
+  });
+  return map;
+}
+
 export async function parseXlsxFile(file) {
   const XLSX = await import('xlsx');
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      try {
-        const data = new Uint8Array(e.target.result);
-        const workbook = XLSX.read(data, { type: 'array' });
+  const isCsv = file.name?.toLowerCase().endsWith('.csv');
 
-        // Tìm sheet có dữ liệu (ưu tiên sheet đầu tiên không phải sheet mẫu)
-        let sheetName = workbook.SheetNames[0];
-        // Nếu có sheet "Danh Sách Quần Chúng" thì ưu tiên
-        if (workbook.SheetNames.includes('Danh Sách Quần Chúng')) {
-          sheetName = 'Danh Sách Quần Chúng';
-        }
-        // Nếu là file mẫu nhập liệu, dùng sheet đầu
-        if (workbook.SheetNames.includes('Mẫu Nhập Liệu') && workbook.SheetNames.length === 1) {
-          sheetName = 'Mẫu Nhập Liệu';
-        }
-
-        const worksheet = workbook.Sheets[sheetName];
-        const jsonData = XLSX.utils.sheet_to_json(worksheet, { defval: '' });
-
-        if (!jsonData || jsonData.length === 0) {
-          reject(new Error('File không có dữ liệu!'));
-          return;
-        }
-
-        // Xác định mapping cột (hỗ trợ cả file export lẫn file mẫu)
-        const parsed = [];
-        const errors = [];
-
-        jsonData.forEach((row, idx) => {
-          // Bỏ qua dòng ghi chú (dòng đầu của mẫu nhập liệu)
-          const keys = Object.keys(row);
-          if (keys.length === 1 && String(row[keys[0]]).startsWith('LƯU Ý')) return;
-          if (String(row[keys[0]]).startsWith('LƯU Ý')) return;
-
-          // Map cột - hỗ trợ nhiều tên cột khác nhau
-          const cccd = String(
-            row['Số CCCD'] || row['CCCD'] || row['So CCCD'] || ''
-          ).trim();
-          const hoTen = String(
-            row['Họ và Tên'] || row['Ho va Ten'] || row['Họ Tên'] || row['Ho Ten'] || ''
-          ).trim();
-          const ngaySinh = String(
-            row['Ngày Sinh (YYYY-MM-DD)'] || row['Ngày Sinh'] || row['Ngay Sinh'] || ''
-          ).trim();
-          const soDienThoai = String(
-            row['Số Điện Thoại'] || row['So Dien Thoai'] || row['SĐT'] || ''
-          ).trim();
-          const email = String(row['Email'] || '').trim();
-          const chiBoDangBo = String(
-            row['Chi bộ / Đảng bộ'] || row['Chi Bo'] || row['Chi bộ'] || ''
-          ).trim();
-
-          // Validation
-          const rowNum = idx + 2;
-          if (!cccd) { errors.push(`Hàng ${rowNum}: Thiếu số CCCD`); return; }
-          if (cccd.length !== 12 || !/^\d+$/.test(cccd)) {
-            errors.push(`Hàng ${rowNum}: CCCD "${cccd}" không hợp lệ (phải là 12 chữ số)`);
-            return;
-          }
-          if (!hoTen) { errors.push(`Hàng ${rowNum}: Thiếu họ tên`); return; }
-          if (!ngaySinh) { errors.push(`Hàng ${rowNum}: Thiếu ngày sinh`); return; }
-          if (!chiBoDangBo) { errors.push(`Hàng ${rowNum}: Thiếu chi bộ/đảng bộ`); return; }
-
-          // Kiểm tra trùng trong batch
-          if (parsed.some((p) => p.cccd === cccd)) {
-            errors.push(`Hàng ${rowNum}: CCCD "${cccd}" bị trùng trong file`);
-            return;
-          }
-
-          parsed.push({ cccd, hoTen, ngaySinh, soDienThoai, email, chiBoDangBo });
+  const readContent = () =>
+    isCsv
+      ? file.text().then((text) => XLSX.read(text, { type: 'string', raw: false }))
+      : new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            try {
+              const data = new Uint8Array(e.target.result);
+              resolve(XLSX.read(data, { type: 'array' }));
+            } catch (err) {
+              reject(err);
+            }
+          };
+          reader.onerror = () => reject(new Error('Lỗi khi đọc file!'));
+          reader.readAsArrayBuffer(file);
         });
 
-        resolve({ data: parsed, errors });
-      } catch (err) {
-        reject(new Error('Không thể đọc file Excel: ' + err.message));
+  try {
+    const workbook = await readContent();
+
+    // Tìm sheet có dữ liệu (ưu tiên Danh Sách Quần Chúng)
+    let sheetName = workbook.SheetNames[0];
+    if (workbook.SheetNames.includes('Danh Sách Quần Chúng')) {
+      sheetName = 'Danh Sách Quần Chúng';
+    } else if (workbook.SheetNames.includes('Mẫu Nhập Liệu') && workbook.SheetNames.length === 1) {
+      sheetName = 'Mẫu Nhập Liệu';
+    }
+
+    const worksheet = workbook.Sheets[sheetName];
+    const rawRows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '', raw: false });
+
+    if (!rawRows || rawRows.length === 0) {
+      throw new Error('File không có dữ liệu!');
+    }
+
+    // Tự động tìm dòng tiêu đề (bỏ qua dòng LƯU Ý hoặc dòng trống đầu file)
+    let headerRowIdx = -1;
+    let colMap = {};
+    for (let i = 0; i < Math.min(rawRows.length, 15); i++) {
+      const candidate = detectColumnMap(rawRows[i] || []);
+      if ('hoTen' in candidate || 'chiBoDangBo' in candidate) {
+        headerRowIdx = i;
+        colMap = candidate;
+        break;
       }
-    };
-    reader.onerror = () => reject(new Error('Lỗi khi đọc file!'));
-    reader.readAsArrayBuffer(file);
-  });
+    }
+
+    if (headerRowIdx === -1) {
+      throw new Error('Không tìm thấy dòng tiêu đề hợp lệ (cần có cột "Họ và Tên", "Chi bộ / Đảng bộ")!');
+    }
+
+    const parsed = [];
+    const errors = [];
+
+    for (let i = headerRowIdx + 1; i < rawRows.length; i++) {
+      const row = rawRows[i] || [];
+      const getVal = (field) => {
+        const idx = colMap[field];
+        return idx !== undefined ? String(row[idx] ?? '').trim() : '';
+      };
+
+      const hoTen = getVal('hoTen');
+      const cccd = getVal('cccd');
+      const ngaySinh = getVal('ngaySinh');
+      const soDienThoai = getVal('soDienThoai');
+      const email = getVal('email');
+      const chiBoDangBo = getVal('chiBoDangBo');
+      const thoiGianHocNhanThucDang = getVal('thoiGianHocNhanThucDang');
+      const vietLyLich = getVal('vietLyLich');
+      const thamTraXacMinh = getVal('thamTraXacMinh');
+
+      // Bỏ qua dòng hoàn toàn trống
+      const hasAnyData = [
+        hoTen, cccd, ngaySinh, soDienThoai, email, chiBoDangBo,
+        thoiGianHocNhanThucDang, vietLyLich, thamTraXacMinh,
+      ].some(Boolean);
+      if (!hasAnyData) continue;
+
+      const rowNum = i + 1;
+      if (!hoTen) { errors.push(`Hàng ${rowNum}: Thiếu Họ và Tên`); continue; }
+      if (!chiBoDangBo) { errors.push(`Hàng ${rowNum}: Thiếu Chi bộ / Đảng bộ`); continue; }
+
+      if (cccd) {
+        if (cccd.length !== 12 || !/^\d+$/.test(cccd)) {
+          errors.push(`Hàng ${rowNum}: Số Căn cước "${cccd}" không hợp lệ (nếu nhập phải đủ 12 chữ số)`);
+          continue;
+        }
+        if (parsed.some((p) => p.cccd && p.cccd === cccd)) {
+          errors.push(`Hàng ${rowNum}: Số Căn cước "${cccd}" bị trùng trong file`);
+          continue;
+        }
+      }
+
+      parsed.push({
+        hoTen,
+        cccd,
+        ngaySinh,
+        soDienThoai,
+        email,
+        chiBoDangBo,
+        thoiGianHocNhanThucDang,
+        vietLyLich,
+        thamTraXacMinh,
+      });
+    }
+
+    return { data: parsed, errors };
+  } catch (err) {
+    throw new Error(err.message.startsWith('Không thể') || err.message.startsWith('File') || err.message.startsWith('Không tìm thấy')
+      ? err.message
+      : 'Không thể đọc file Excel: ' + err.message);
+  }
 }
 
 // =============================================

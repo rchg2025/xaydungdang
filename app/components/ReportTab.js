@@ -57,8 +57,8 @@ export default function ReportTab({ applicants, chiBoList, currentUser }) {
       // 4. Tìm kiếm từ khóa
       if (searchTerm) {
         const lowerSearch = searchTerm.toLowerCase();
-        const matchName = a.hoTen.toLowerCase().includes(lowerSearch);
-        const matchCccd = a.cccd.toLowerCase().includes(lowerSearch);
+        const matchName = (a.hoTen || '').toLowerCase().includes(lowerSearch);
+        const matchCccd = (a.cccd || '').toLowerCase().includes(lowerSearch);
         if (!matchName && !matchCccd) return false;
       }
 
@@ -278,7 +278,7 @@ export default function ReportTab({ applicants, chiBoList, currentUser }) {
                       <tr key={a.id}>
                         <td>{i + 1}</td>
                         <td style={{ fontWeight: '600' }}>{a.hoTen}</td>
-                        <td style={{ fontSize: 'var(--text-xs)' }}>{a.cccd}</td>
+                        <td style={{ fontSize: 'var(--text-xs)' }}>{a.cccd || '—'}</td>
                         <td style={{ fontSize: 'var(--text-xs)' }}>{a.chiBoDangBo}</td>
                         <td style={{ fontSize: 'var(--text-xs)' }}>{new Date(a.ngayTao).toLocaleDateString('vi-VN')}</td>
                         <td>

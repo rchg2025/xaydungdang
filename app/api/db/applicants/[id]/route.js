@@ -45,7 +45,27 @@ export async function PUT(request, { params }) {
 
     // Update applicant
     // Do not update quyTrinh from this endpoint, only base fields
-    const { quyTrinh, ...updateData } = body;
+    const { quyTrinh, ...rawUpdateData } = body;
+    const updateData = { ...rawUpdateData };
+
+    if ('cccd' in updateData) {
+      const normalizedCccd = updateData.cccd && String(updateData.cccd).trim() ? String(updateData.cccd).trim() : null;
+      if (normalizedCccd) {
+        const dup = await prisma.applicant.findFirst({
+          where: { cccd: normalizedCccd, id: { not: id } }
+        });
+        if (dup) {
+          return Response.json({ error: `Số Căn cước ${normalizedCccd} đã tồn tại trong hệ thống!` }, { status: 400 });
+        }
+      }
+      updateData.cccd = normalizedCccd;
+    }
+
+    ['hoTen', 'ngaySinh', 'soDienThoai', 'email', 'chiBoDangBo', 'thoiGianHocNhanThucDang', 'vietLyLich', 'thamTraXacMinh', 'lyDoTuChoi'].forEach((field) => {
+      if (field in updateData && updateData[field] !== undefined && updateData[field] !== null) {
+        updateData[field] = String(updateData[field]).trim();
+      }
+    });
     
     const applicant = await prisma.applicant.update({
       where: { id },
@@ -70,7 +90,7 @@ export async function PUT(request, { params }) {
 
 Thông tin hồ sơ:
 - Họ tên: ${applicant.hoTen}
-- CCCD: ${applicant.cccd}
+- Số Căn cước: ${applicant.cccd || 'Chưa cập nhật'}
 - Chi bộ/Đảng bộ: ${applicant.chiBoDangBo}
 
 Kết quả: ${statusText}`;

@@ -39,12 +39,20 @@ export default function AdminPage() {
   const [loginError, setLoginError] = useState('');
   const [showForgotPwd, setShowForgotPwd] = useState(false);
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [configMenuOpen, setConfigMenuOpen] = useState(false);
 
   // Sync tab with URL hash
   useEffect(() => {
     const handleHashChange = () => {
       const hash = window.location.hash.replace('#', '');
-      if (hash) setActiveTab(hash);
+      if (hash) {
+        setActiveTab(hash);
+        if (hash === 'email' || hash === 'drive') {
+          setConfigMenuOpen(true);
+        }
+      }
     };
     handleHashChange();
     window.addEventListener('hashchange', handleHashChange);
@@ -54,6 +62,10 @@ export default function AdminPage() {
   const changeTab = (tab) => {
     window.location.hash = tab;
     setActiveTab(tab);
+    setMobileMenuOpen(false);
+    if (tab === 'email' || tab === 'drive') {
+      setConfigMenuOpen(true);
+    }
   };
 
   // Forgot password OTP flow
@@ -642,14 +654,59 @@ export default function AdminPage() {
   }
 
   // ====== ADMIN DASHBOARD ======
+  const isConfigActive = activeTab === 'email' || activeTab === 'drive';
+
+  const primaryMenuItems = [
+    { id: 'dashboard', icon: '📊', label: 'Tổng quan', show: true },
+    { id: 'applicants', icon: '👥', label: 'Danh sách Quần chúng', show: true },
+    { id: 'processes', icon: '⚙️', label: 'Tiến độ hồ sơ', show: !isThanhVien },
+    { id: 'report', icon: '📈', label: 'Báo cáo - Thống kê', show: true },
+  ].filter(item => item.show);
+
+  const managementMenuItems = userIsAdmin
+    ? [
+        { id: 'danhmuc', icon: '🗂️', label: 'Danh mục' },
+        { id: 'users', icon: '👤', label: 'Thành viên' },
+      ]
+    : [];
+
+  const configSubItems = userIsAdmin
+    ? [
+        { id: 'email', icon: '📧', label: 'Cấu hình Email' },
+        { id: 'drive', icon: '☁️', label: 'Lưu trữ (Drive)' },
+      ]
+    : [];
+
+  const activePageMeta = {
+    dashboard: { icon: '📊', title: 'Tổng quan', group: 'Theo dõi' },
+    applicants: { icon: '👥', title: 'Danh sách Quần chúng', group: 'Nghiệp vụ' },
+    processes: { icon: '⚙️', title: 'Tiến độ hồ sơ', group: 'Nghiệp vụ' },
+    report: { icon: '📈', title: 'Báo cáo - Thống kê', group: 'Theo dõi' },
+    danhmuc: { icon: '🗂️', title: 'Danh mục', group: 'Quản trị' },
+    users: { icon: '👤', title: 'Thành viên', group: 'Quản trị' },
+    email: { icon: '📧', title: 'Cấu hình Email', group: 'Cấu hình' },
+    drive: { icon: '☁️', title: 'Lưu trữ (Google Drive)', group: 'Cấu hình' },
+  }[activeTab] || { icon: '📊', title: 'Tổng quan', group: 'Theo dõi' };
+
   return (
     <>
       <header className="header">
         <div className="header-inner">
-          <Link href="/" className="header-logo">
-            <Image src="/logo.png" alt="Logo" width={40} height={40} className="header-logo-img" style={{ objectFit: 'contain' }} priority />
-            <div className="header-logo-text">XÂY DỰNG <span>ĐẢNG</span></div>
-          </Link>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <button
+              type="button"
+              className="sidebar-mobile-toggle"
+              onClick={() => setMobileMenuOpen(v => !v)}
+              aria-label="Mở menu"
+              title="Mở menu điều hướng"
+            >
+              {mobileMenuOpen ? '✕' : '☰'}
+            </button>
+            <Link href="/" className="header-logo">
+              <Image src="/logo.png" alt="Logo" width={40} height={40} className="header-logo-img" style={{ objectFit: 'contain' }} priority />
+              <div className="header-logo-text">XÂY DỰNG <span>ĐẢNG</span></div>
+            </Link>
+          </div>
           <nav className="header-nav">
             <Link href="/" className="header-nav-link">🔍 <span className="header-nav-text">Tra cứu</span></Link>
             <Link href="/admin" className="header-nav-link active">🔐 <span className="header-nav-text">Quản trị</span></Link>
@@ -681,35 +738,131 @@ export default function AdminPage() {
         </div>
       </header>
 
-      <div className="admin-container">
-        {/* Alert */}
-        {alert && (
-          <div className={`alert alert-${alert.type}`}>
-            {alert.type === 'success' ? '✅' : '❌'} {alert.message}
-          </div>
+      <div className={`admin-shell ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
+        {/* Mobile Backdrop */}
+        {mobileMenuOpen && (
+          <div className="admin-sidebar-backdrop" onClick={() => setMobileMenuOpen(false)} />
         )}
 
-        {/* Tabs */}
-        <div className="tabs">
-          <button className={`tab-btn ${activeTab === 'dashboard' ? 'active' : ''}`} onClick={() => changeTab('dashboard')} id="tab-dashboard">📊 Tổng quan</button>
-          <button className={`tab-btn ${activeTab === 'report' ? 'active' : ''}`} onClick={() => changeTab('report')} id="tab-report">📈 Báo cáo - Thống kê</button>
-          <button className={`tab-btn ${activeTab === 'applicants' ? 'active' : ''}`} onClick={() => changeTab('applicants')} id="tab-applicants">👥 Danh sách Quần chúng</button>
-          {!isThanhVien && (
-            <>
-              <button className={`tab-btn ${activeTab === 'processes' ? 'active' : ''}`} onClick={() => changeTab('processes')} id="tab-processes">⚙️ Tiến độ hồ sơ</button>
-              {userIsAdmin && (
-                <>
-                  <button className={`tab-btn ${activeTab === 'danhmuc' ? 'active' : ''}`} onClick={() => changeTab('danhmuc')} id="tab-danhmuc">🗂️ Danh mục</button>
-                  <button className={`tab-btn ${activeTab === 'users' ? 'active' : ''}`} onClick={() => changeTab('users')} id="tab-users">👤 Thành viên</button>
-                  <button className={`tab-btn ${activeTab === 'email' ? 'active' : ''}`} onClick={() => changeTab('email')} id="tab-email">📧 Email</button>
-                  <button className={`tab-btn ${activeTab === 'drive' ? 'active' : ''}`} onClick={() => changeTab('drive')} id="tab-drive">☁️ Lưu trữ (Drive)</button>
-                </>
-              )}
-            </>
-          )}
-        </div>
+        {/* Sidebar Navigation */}
+        <aside className={`admin-sidebar ${mobileMenuOpen ? 'mobile-open' : ''}`} aria-label="Menu quản trị">
+          <div className="sidebar-header">
+            {!sidebarCollapsed && <span className="sidebar-header-title">ĐIỀU HƯỚNG</span>}
+            <button
+              type="button"
+              className="sidebar-collapse-btn"
+              onClick={() => setSidebarCollapsed(v => !v)}
+              title={sidebarCollapsed ? 'Mở rộng menu' : 'Thu gọn menu'}
+            >
+              {sidebarCollapsed ? '»' : '«'}
+            </button>
+          </div>
 
-        {/* Tab content */}
+          <nav className="sidebar-nav">
+            {/* Nhóm Nghiệp vụ */}
+            <div className="sidebar-group">
+              {!sidebarCollapsed && <div className="sidebar-group-label">Nghiệp vụ & Theo dõi</div>}
+              {primaryMenuItems.map(item => (
+                <button
+                  key={item.id}
+                  type="button"
+                  id={`tab-${item.id}`}
+                  className={`sidebar-item ${activeTab === item.id ? 'active' : ''}`}
+                  onClick={() => changeTab(item.id)}
+                  title={sidebarCollapsed ? item.label : undefined}
+                >
+                  <span className="sidebar-item-icon">{item.icon}</span>
+                  {!sidebarCollapsed && <span className="sidebar-item-label">{item.label}</span>}
+                </button>
+              ))}
+            </div>
+
+            {/* Nhóm Quản trị & Cấu hình */}
+            {userIsAdmin && (
+              <div className="sidebar-group">
+                {!sidebarCollapsed && <div className="sidebar-group-label">Quản trị hệ thống</div>}
+                {managementMenuItems.map(item => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    id={`tab-${item.id}`}
+                    className={`sidebar-item ${activeTab === item.id ? 'active' : ''}`}
+                    onClick={() => changeTab(item.id)}
+                    title={sidebarCollapsed ? item.label : undefined}
+                  >
+                    <span className="sidebar-item-icon">{item.icon}</span>
+                    {!sidebarCollapsed && <span className="sidebar-item-label">{item.label}</span>}
+                  </button>
+                ))}
+
+                {/* Menu Cấu hình (chứa Email & Google Drive) */}
+                <div className="sidebar-submenu-wrap">
+                  <button
+                    type="button"
+                    id="menu-config"
+                    className={`sidebar-item sidebar-parent ${isConfigActive ? 'active-parent' : ''}`}
+                    onClick={() => {
+                      if (sidebarCollapsed) {
+                        setSidebarCollapsed(false);
+                        setConfigMenuOpen(true);
+                      } else {
+                        setConfigMenuOpen(v => !v);
+                      }
+                    }}
+                    title={sidebarCollapsed ? 'Cấu hình' : undefined}
+                    aria-expanded={configMenuOpen}
+                  >
+                    <span className="sidebar-item-icon">🛠️</span>
+                    {!sidebarCollapsed && (
+                      <>
+                        <span className="sidebar-item-label">Cấu hình</span>
+                        <span className={`sidebar-chevron ${configMenuOpen ? 'open' : ''}`}>▾</span>
+                      </>
+                    )}
+                  </button>
+
+                  {!sidebarCollapsed && configMenuOpen && (
+                    <div className="sidebar-submenu">
+                      {configSubItems.map(sub => (
+                        <button
+                          key={sub.id}
+                          type="button"
+                          id={`tab-${sub.id}`}
+                          className={`sidebar-subitem ${activeTab === sub.id ? 'active' : ''}`}
+                          onClick={() => changeTab(sub.id)}
+                        >
+                          <span className="sidebar-item-icon">{sub.icon}</span>
+                          <span className="sidebar-item-label">{sub.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </nav>
+        </aside>
+
+        {/* Main Content */}
+        <main className="admin-main">
+          <div className="admin-page-topbar">
+            <div className="admin-page-breadcrumb">
+              <span className="admin-breadcrumb-group">{activePageMeta.group}</span>
+              <span className="admin-breadcrumb-sep">/</span>
+              <span className="admin-breadcrumb-current">
+                {activePageMeta.icon} {activePageMeta.title}
+              </span>
+            </div>
+          </div>
+
+          {/* Alert */}
+          {alert && (
+            <div className={`alert alert-${alert.type}`}>
+              {alert.type === 'success' ? '✅' : '❌'} {alert.message}
+            </div>
+          )}
+
+          {/* Tab content */}
         {activeTab === 'dashboard' && (
           <DashboardTab applicants={applicants} stats={stats} />
         )}
@@ -834,6 +987,7 @@ export default function AdminPage() {
         <footer style={{ textAlign: 'center', marginTop: '3rem', padding: '1.5rem 0', borderTop: '1px solid var(--color-border)', color: 'var(--color-text-muted)', fontSize: 'var(--text-xs)' }}>
           © {new Date().getFullYear()} Xây dựng Đảng — Đảng bộ Phường Chánh Hưng. Phát triển bởi <a href="https://rongcon.net" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--color-accent)' }}>Rồng Con HG</a>
         </footer>
+        </main>
       </div>
     </>
   );

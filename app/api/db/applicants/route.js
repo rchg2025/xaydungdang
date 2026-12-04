@@ -43,16 +43,34 @@ export async function POST(request) {
 
   try {
     const body = await request.json();
-    const { cccd, hoTen, ngaySinh, soDienThoai, email, chiBoDangBo, nguoiTaoEmail, role } = body;
+    const {
+      cccd,
+      hoTen,
+      ngaySinh,
+      soDienThoai,
+      email,
+      chiBoDangBo,
+      thoiGianHocNhanThucDang,
+      vietLyLich,
+      thamTraXacMinh,
+      nguoiTaoEmail,
+      role,
+    } = body;
 
-    if (!cccd || !hoTen || !ngaySinh || !chiBoDangBo) {
-      return Response.json({ error: 'Thiếu thông tin bắt buộc' }, { status: 400 });
+    const cleanHoTen = hoTen ? String(hoTen).trim() : '';
+    const cleanChiBo = chiBoDangBo ? String(chiBoDangBo).trim() : '';
+    const normalizedCccd = cccd && String(cccd).trim() ? String(cccd).trim() : null;
+
+    if (!cleanHoTen || !cleanChiBo) {
+      return Response.json({ error: 'Thiếu thông tin bắt buộc (Họ và Tên, Chi bộ / Đảng bộ)' }, { status: 400 });
     }
 
-    // Check duplicate CCCD
-    const existing = await prisma.applicant.findUnique({ where: { cccd } });
-    if (existing) {
-      return Response.json({ error: `CCCD ${cccd} đã tồn tại trong hệ thống!` }, { status: 400 });
+    // Check duplicate CCCD only when provided
+    if (normalizedCccd) {
+      const existing = await prisma.applicant.findUnique({ where: { cccd: normalizedCccd } });
+      if (existing) {
+        return Response.json({ error: `Số Căn cước ${normalizedCccd} đã tồn tại trong hệ thống!` }, { status: 400 });
+      }
     }
 
     // Get process templates for initial steps
@@ -76,7 +94,15 @@ export async function POST(request) {
 
     const applicant = await prisma.applicant.create({
       data: {
-        cccd, hoTen, ngaySinh, soDienThoai: soDienThoai || '', email: email || '', chiBoDangBo,
+        cccd: normalizedCccd,
+        hoTen: cleanHoTen,
+        ngaySinh: ngaySinh ? String(ngaySinh).trim() : '',
+        soDienThoai: soDienThoai ? String(soDienThoai).trim() : '',
+        email: email ? String(email).trim() : '',
+        chiBoDangBo: cleanChiBo,
+        thoiGianHocNhanThucDang: thoiGianHocNhanThucDang ? String(thoiGianHocNhanThucDang).trim() : '',
+        vietLyLich: vietLyLich ? String(vietLyLich).trim() : '',
+        thamTraXacMinh: thamTraXacMinh ? String(thamTraXacMinh).trim() : '',
         ngayTao: new Date().toISOString().slice(0, 10),
         trangThaiDuyet: initialTrangThaiDuyet,
         nguoiTaoEmail: nguoiTaoEmail || '',
@@ -104,12 +130,12 @@ export async function POST(request) {
       if (approvers.length > 0) {
         const approverEmails = approvers.map(a => a.email).filter(Boolean);
         const uniqueEmails = [...new Set(approverEmails)];
-        const subject = `[Chờ Duyệt] Hồ sơ quần chúng mới: ${hoTen}`;
-        const message = `Có hồ sơ quần chúng mới được gửi từ Chi bộ/Đảng bộ: ${chiBoDangBo}
+        const subject = `[Chờ Duyệt] Hồ sơ quần chúng mới: ${cleanHoTen}`;
+        const message = `Có hồ sơ quần chúng mới được gửi từ Chi bộ/Đảng bộ: ${cleanChiBo}
 
 Thông tin hồ sơ:
-- Họ tên: ${hoTen}
-- CCCD: ${cccd}
+- Họ tên: ${cleanHoTen}
+- Số Căn cước: ${normalizedCccd || 'Chưa cập nhật'}
 - Ngày tạo: ${new Date().toLocaleDateString('vi-VN')}
 
 Vui lòng đăng nhập vào hệ thống để kiểm tra và duyệt hồ sơ này.

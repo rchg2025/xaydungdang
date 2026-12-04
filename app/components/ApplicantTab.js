@@ -8,6 +8,7 @@ import {
   updateProcessStepAPI,
   fetchApplicants,
   getCurrentStep,
+  formatNgaySinh,
 } from '../lib/apiClient';
 import { STATUS_LABELS, STATUSES } from '../lib/constants';
 import { exportApplicantsToXlsx, exportImportTemplate, parseXlsxFile } from '../lib/excelUtils';
@@ -94,7 +95,15 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
 
   // Form
   const [formData, setFormData] = useState({
-    cccd: '', hoTen: '', ngaySinh: '', soDienThoai: '', email: '', chiBoDangBo: '',
+    cccd: '',
+    hoTen: '',
+    ngaySinh: '',
+    soDienThoai: '',
+    email: '',
+    chiBoDangBo: '',
+    thoiGianHocNhanThucDang: '',
+    vietLyLich: '',
+    thamTraXacMinh: '',
   });
 
   // Toggle status in multi-select
@@ -121,7 +130,12 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
     // Text search
     if (searchTerm) {
       const t = searchTerm.toLowerCase();
-      if (!a.hoTen.toLowerCase().includes(t) && !a.cccd.includes(t) && !a.chiBoDangBo.toLowerCase().includes(t)) return false;
+      const matchName = (a.hoTen || '').toLowerCase().includes(t);
+      const matchCccd = (a.cccd || '').toLowerCase().includes(t);
+      const matchChiBo = (a.chiBoDangBo || '').toLowerCase().includes(t);
+      const matchSdt = (a.soDienThoai || '').toLowerCase().includes(t);
+      const matchEmail = (a.email || '').toLowerCase().includes(t);
+      if (!matchName && !matchCccd && !matchChiBo && !matchSdt && !matchEmail) return false;
     }
     // Status filter
     if (selectedStatuses.length > 0) {
@@ -139,27 +153,53 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
   // ---- CRUD ----
   const openAdd = () => {
     setEditingApplicant(null);
-    setFormData({ cccd: '', hoTen: '', ngaySinh: '', soDienThoai: '', email: '', chiBoDangBo: isThanhVien ? currentUser.chiBoDangBo : '' });
+    setFormData({
+      cccd: '',
+      hoTen: '',
+      ngaySinh: '',
+      soDienThoai: '',
+      email: '',
+      chiBoDangBo: isThanhVien ? currentUser.chiBoDangBo : '',
+      thoiGianHocNhanThucDang: '',
+      vietLyLich: '',
+      thamTraXacMinh: '',
+    });
     setChiBoSearch(isThanhVien ? currentUser.chiBoDangBo : '');
     setShowApplicantModal(true);
   };
 
   const openEdit = (a) => {
     setEditingApplicant(a);
-    setFormData({ cccd: a.cccd, hoTen: a.hoTen, ngaySinh: a.ngaySinh, soDienThoai: a.soDienThoai, email: a.email, chiBoDangBo: a.chiBoDangBo });
-    setChiBoSearch(a.chiBoDangBo);
+    setFormData({
+      cccd: a.cccd || '',
+      hoTen: a.hoTen || '',
+      ngaySinh: a.ngaySinh || '',
+      soDienThoai: a.soDienThoai || '',
+      email: a.email || '',
+      chiBoDangBo: a.chiBoDangBo || '',
+      thoiGianHocNhanThucDang: a.thoiGianHocNhanThucDang || '',
+      vietLyLich: a.vietLyLich || '',
+      thamTraXacMinh: a.thamTraXacMinh || '',
+    });
+    setChiBoSearch(a.chiBoDangBo || '');
     setShowApplicantModal(true);
   };
 
   const handleSave = async (e) => {
     e.preventDefault();
+    const trimmedCccd = (formData.cccd || '').trim();
+    if (trimmedCccd && !/^\d{12}$/.test(trimmedCccd)) {
+      onAlert({ type: 'error', message: 'Số Căn cước phải gồm đúng 12 chữ số (hoặc để trống)!' });
+      return;
+    }
     try {
+      const payload = { ...formData, cccd: trimmedCccd };
       if (editingApplicant) {
-        await updateApplicantAPI(editingApplicant.id, formData);
+        await updateApplicantAPI(editingApplicant.id, payload);
         onAlert({ type: 'success', message: 'Cập nhật thông tin thành công!' });
       } else {
         await createApplicant({
-          ...formData,
+          ...payload,
           nguoiTaoEmail: currentUser?.email || '',
           role: currentUser?.role || ''
         });
@@ -271,14 +311,15 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
     let success = 0;
     const failed = [];
     for (const row of importPreview) {
-      if (isThanhVien) row.chiBoDangBo = currentUser.chiBoDangBo;
-      try { 
-        await createApplicant({
-          ...row,
-          nguoiTaoEmail: currentUser?.email || '',
-          role: currentUser?.role || ''
-        }); 
-        success++; 
+      const payload = {
+        ...row,
+        chiBoDangBo: isThanhVien ? currentUser.chiBoDangBo : row.chiBoDangBo,
+        nguoiTaoEmail: currentUser?.email || '',
+        role: currentUser?.role || ''
+      };
+      try {
+        await createApplicant(payload);
+        success++;
       }
       catch (err) { failed.push(`${row.hoTen}: ${err.message}`); }
     }
@@ -405,12 +446,16 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>#</th>
-                  <th>Họ tên</th>
-                  <th>CCCD</th>
-                  <th>Ngày sinh</th>
-                  <th>SĐT</th>
-                  <th>Chi bộ/Đảng bộ</th>
+                  <th>STT</th>
+                  <th>Họ và Tên</th>
+                  <th>Số Căn cước</th>
+                  <th>Ngày Sinh</th>
+                  <th>Số Điện Thoại</th>
+                  <th>Email</th>
+                  <th>Chi bộ / Đảng bộ</th>
+                  <th>Thời gian học lớp nhận thức Đảng</th>
+                  <th>Viết lý lịch người xin vào Đảng</th>
+                  <th>Thẩm tra, xác minh</th>
                   <th>Tiến độ</th>
                   <th>Thao tác</th>
                 </tr>
@@ -424,11 +469,15 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
                   return (
                     <tr key={a.id}>
                       <td>{(page - 1) * PAGE_SIZE + i + 1}</td>
-                      <td style={{ fontWeight: 600 }}>{a.hoTen}</td>
-                      <td style={{ fontSize: 'var(--text-xs)' }}>{a.cccd}</td>
-                      <td style={{ fontSize: 'var(--text-xs)' }}>{new Date(a.ngaySinh).toLocaleDateString('vi-VN')}</td>
-                      <td style={{ fontSize: 'var(--text-xs)' }}>{a.soDienThoai}</td>
-                      <td style={{ fontSize: 'var(--text-xs)' }}>{a.chiBoDangBo}</td>
+                      <td style={{ fontWeight: 600, minWidth: '150px' }}>{a.hoTen}</td>
+                      <td style={{ fontSize: 'var(--text-xs)', whiteSpace: 'nowrap' }}>{a.cccd || '—'}</td>
+                      <td style={{ fontSize: 'var(--text-xs)', whiteSpace: 'nowrap' }}>{formatNgaySinh(a.ngaySinh)}</td>
+                      <td style={{ fontSize: 'var(--text-xs)', whiteSpace: 'nowrap' }}>{a.soDienThoai || '—'}</td>
+                      <td style={{ fontSize: 'var(--text-xs)' }}>{a.email || '—'}</td>
+                      <td style={{ fontSize: 'var(--text-xs)', minWidth: '150px' }}>{a.chiBoDangBo}</td>
+                      <td style={{ fontSize: 'var(--text-xs)', whiteSpace: 'nowrap' }}>{a.thoiGianHocNhanThucDang || '—'}</td>
+                      <td style={{ fontSize: 'var(--text-xs)', whiteSpace: 'nowrap' }}>{a.vietLyLich || '—'}</td>
+                      <td style={{ fontSize: 'var(--text-xs)', whiteSpace: 'nowrap' }}>{a.thamTraXacMinh || '—'}</td>
                       <td>
                         {a.trangThaiDuyet === 'cho_duyet' ? (
                           <span className="status-badge" style={{ backgroundColor: '#fff3cd', color: '#856404' }}>⏳ Chờ duyệt</span>
@@ -492,31 +541,33 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
             <form onSubmit={handleSave}>
               <div className="modal-body">
                 <div className="form-group">
-                  <label>Số CCCD *</label>
-                  <input type="text" className="form-input" required maxLength={12}
-                    value={formData.cccd} onChange={e => setFormData({ ...formData, cccd: e.target.value })} placeholder="12 số" />
-                </div>
-                <div className="form-group">
-                  <label>Họ tên *</label>
+                  <label>Họ và Tên *</label>
                   <input type="text" className="form-input" required
                     value={formData.hoTen} onChange={e => setFormData({ ...formData, hoTen: e.target.value })} placeholder="Nguyễn Văn A" />
                 </div>
                 <div className="form-row">
                   <div className="form-group">
-                    <label>Ngày sinh *</label>
-                    <input type="date" className="form-input" required
-                      value={formData.ngaySinh} onChange={e => setFormData({ ...formData, ngaySinh: e.target.value })} />
+                    <label>Số Căn cước</label>
+                    <input type="text" className="form-input" maxLength={12}
+                      value={formData.cccd} onChange={e => setFormData({ ...formData, cccd: e.target.value })} placeholder="12 số (có thể để trống)" />
                   </div>
                   <div className="form-group">
-                    <label>Số điện thoại</label>
+                    <label>Ngày Sinh</label>
+                    <input type="text" className="form-input"
+                      value={formData.ngaySinh} onChange={e => setFormData({ ...formData, ngaySinh: e.target.value })} placeholder="VD: 2007 hoặc 1998-05-15" />
+                  </div>
+                </div>
+                <div className="form-row">
+                  <div className="form-group">
+                    <label>Số Điện Thoại</label>
                     <input type="tel" className="form-input"
                       value={formData.soDienThoai} onChange={e => setFormData({ ...formData, soDienThoai: e.target.value })} placeholder="0901234567" />
                   </div>
-                </div>
-                <div className="form-group">
-                  <label>Email</label>
-                  <input type="email" className="form-input"
-                    value={formData.email} onChange={e => setFormData({ ...formData, email: e.target.value })} placeholder="email@example.com" />
+                  <div className="form-group">
+                    <label>Email</label>
+                    <input type="email" className="form-input"
+                      value={formData.email} onChange={e => setFormData({ ...formData, email: e.target.value })} placeholder="email@example.com" />
+                  </div>
                 </div>
                 <div className="form-group" style={{ position: 'relative' }}>
                   <label>Chi bộ / Đảng bộ *</label>
@@ -584,6 +635,40 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
                     </ul>
                   )}
                 </div>
+                <div className="form-group">
+                  <label>Thời gian học lớp nhận thức Đảng</label>
+                  <input type="text" className="form-input"
+                    value={formData.thoiGianHocNhanThucDang}
+                    onChange={e => setFormData({ ...formData, thoiGianHocNhanThucDang: e.target.value })}
+                    placeholder="VD: 2026-04-01, Đã học, Đã có..." />
+                </div>
+                <div className="form-row">
+                  <div className="form-group">
+                    <label>Viết lý lịch người xin vào Đảng</label>
+                    <input type="text" className="form-input" list="viet-ly-lich-options"
+                      value={formData.vietLyLich}
+                      onChange={e => setFormData({ ...formData, vietLyLich: e.target.value })}
+                      placeholder="VD: Đã viết, /..." />
+                    <datalist id="viet-ly-lich-options">
+                      <option value="Đã viết" />
+                      <option value="Chưa viết" />
+                      <option value="/" />
+                    </datalist>
+                  </div>
+                  <div className="form-group">
+                    <label>Thẩm tra, xác minh</label>
+                    <input type="text" className="form-input" list="tham-tra-options"
+                      value={formData.thamTraXacMinh}
+                      onChange={e => setFormData({ ...formData, thamTraXacMinh: e.target.value })}
+                      placeholder="VD: Đang xác minh, Đã thẩm tra, /..." />
+                    <datalist id="tham-tra-options">
+                      <option value="Đang xác minh" />
+                      <option value="Đang thẩm tra" />
+                      <option value="Đã thẩm tra" />
+                      <option value="/" />
+                    </datalist>
+                  </div>
+                </div>
               </div>
               <div className="modal-footer">
                 <button type="button" className="btn btn-secondary" onClick={() => setShowApplicantModal(false)}>Hủy</button>
@@ -602,7 +687,7 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
               <div>
                 <h3 style={{ margin: 0 }}>📋 Quy trình — {selectedApplicant.hoTen}</h3>
                 <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', marginTop: '4px' }}>
-                  CCCD: {selectedApplicant.cccd} &nbsp;|&nbsp; {selectedApplicant.chiBoDangBo}
+                  Số Căn cước: {selectedApplicant.cccd || 'Chưa cập nhật'} &nbsp;|&nbsp; {selectedApplicant.chiBoDangBo}
                 </div>
               </div>
               <button className="modal-close" onClick={() => setShowProcessModal(false)}>✕</button>
@@ -696,10 +781,10 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
             <div className="modal-body">
               <div className="import-step">
                 <div className="import-step-title">
-                  <span className="import-step-num">1</span> Chọn file Excel (.xlsx)
+                  <span className="import-step-num">1</span> Chọn file Excel / CSV (.xlsx, .xls, .csv)
                 </div>
                 <div className="import-file-zone">
-                  <input type="file" accept=".xlsx,.xls" id="import-file-input" style={{ display: 'none' }} onChange={handleFileSelect} />
+                  <input type="file" accept=".xlsx,.xls,.csv" id="import-file-input" style={{ display: 'none' }} onChange={handleFileSelect} />
                   <label htmlFor="import-file-input" className="import-file-label">
                     {importFile ? (
                       <><span style={{ fontSize: '1.5rem' }}>📄</span><span style={{ fontWeight: 600 }}>{importFile.name}</span></>
@@ -725,12 +810,32 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
                   <div className="import-step-title">
                     <span className="import-step-num">2</span> Xem trước — {importPreview.length} hồ sơ hợp lệ
                   </div>
-                  <div className="data-table-wrapper" style={{ maxHeight: '250px', overflowY: 'auto' }}>
+                  <div className="data-table-wrapper" style={{ maxHeight: '280px', overflowY: 'auto' }}>
                     <table className="data-table">
-                      <thead><tr><th>#</th><th>CCCD</th><th>Họ tên</th><th>Chi bộ/Đảng bộ</th></tr></thead>
+                      <thead>
+                        <tr>
+                          <th>STT</th>
+                          <th>Họ và Tên</th>
+                          <th>Số Căn cước</th>
+                          <th>Ngày Sinh</th>
+                          <th>Chi bộ / Đảng bộ</th>
+                          <th>Học nhận thức Đảng</th>
+                          <th>Viết lý lịch</th>
+                          <th>Thẩm tra, xác minh</th>
+                        </tr>
+                      </thead>
                       <tbody>
                         {importPreview.map((row, i) => (
-                          <tr key={i}><td>{i+1}</td><td>{row.cccd}</td><td style={{ fontWeight: 600 }}>{row.hoTen}</td><td style={{ fontSize: 'var(--text-xs)' }}>{row.chiBoDangBo}</td></tr>
+                          <tr key={i}>
+                            <td>{i + 1}</td>
+                            <td style={{ fontWeight: 600 }}>{row.hoTen}</td>
+                            <td style={{ fontSize: 'var(--text-xs)' }}>{row.cccd || '—'}</td>
+                            <td style={{ fontSize: 'var(--text-xs)' }}>{formatNgaySinh(row.ngaySinh)}</td>
+                            <td style={{ fontSize: 'var(--text-xs)' }}>{row.chiBoDangBo}</td>
+                            <td style={{ fontSize: 'var(--text-xs)' }}>{row.thoiGianHocNhanThucDang || '—'}</td>
+                            <td style={{ fontSize: 'var(--text-xs)' }}>{row.vietLyLich || '—'}</td>
+                            <td style={{ fontSize: 'var(--text-xs)' }}>{row.thamTraXacMinh || '—'}</td>
+                          </tr>
                         ))}
                       </tbody>
                     </table>

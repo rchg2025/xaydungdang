@@ -5,7 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import ProcessTimeline from './components/ProcessTimeline';
 import ThemeToggle from './components/ThemeToggle';
-import { searchApplicantsAPI, fetchStats, getCurrentStep } from './lib/apiClient';
+import { searchApplicantsAPI, fetchStats, getCurrentStep, formatNgaySinh } from './lib/apiClient';
 
 export default function HomePage() {
   const [cccd, setCccd] = useState('');
@@ -287,13 +287,13 @@ export default function HomePage() {
                   {/* Info grid */}
                   <div className="applicant-info">
                     <div className="applicant-info-item">
-                      <span className="applicant-info-label">Số CCCD</span>
-                      <span className="applicant-info-value">{applicant.cccd}</span>
+                      <span className="applicant-info-label">Số Căn cước</span>
+                      <span className="applicant-info-value">{applicant.cccd || 'Chưa cập nhật'}</span>
                     </div>
                     <div className="applicant-info-item">
                       <span className="applicant-info-label">Ngày sinh</span>
                       <span className="applicant-info-value">
-                        {new Date(applicant.ngaySinh).toLocaleDateString('vi-VN')}
+                        {formatNgaySinh(applicant.ngaySinh)}
                       </span>
                     </div>
                     <div className="applicant-info-item">

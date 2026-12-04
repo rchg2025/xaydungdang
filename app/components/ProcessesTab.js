@@ -34,7 +34,7 @@ export default function ProcessesTab({ applicants, userIsAdmin, currentUser, onA
   const filtered = sorted.filter(a => {
     if (!searchTerm) return true;
     const t = searchTerm.toLowerCase();
-    return a.hoTen.toLowerCase().includes(t) || a.cccd.includes(t);
+    return (a.hoTen || '').toLowerCase().includes(t) || (a.cccd || '').includes(t);
   });
 
   const handleUpdateStep = async (applicantId, soThuTu, trangThai, lyDo = '') => {
@@ -120,7 +120,7 @@ export default function ProcessesTab({ applicants, userIsAdmin, currentUser, onA
                 <div className="process-card-info">
                   <div className="process-card-name">{a.hoTen}</div>
                   <div className="process-card-meta">
-                    <span>🪪 {a.cccd}</span>
+                    <span>🪪 {a.cccd || 'Chưa có CCCD'}</span>
                     <span>🏛️ {a.chiBoDangBo}</span>
                     {isCancelled ? (
                       <span className="status-badge status-huy_ho_so">✕ Hồ sơ bị từ chối</span>
