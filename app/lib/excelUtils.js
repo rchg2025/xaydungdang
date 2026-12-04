@@ -232,6 +232,8 @@ const HEADER_ALIASES = {
     'thẩm tra xác minh',
     'tham tra, xac minh',
     'tham tra xac minh',
+    'tiến độ hồ sơ',
+    'tien do ho so',
   ],
 };
 
