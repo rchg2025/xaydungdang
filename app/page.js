@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import ProcessTimeline from './components/ProcessTimeline';
 import ThemeToggle from './components/ThemeToggle';
+import SmartCombobox from './components/SmartCombobox';
 import Pagination, { DEFAULT_PAGE_SIZE } from './components/Pagination';
 import { searchApplicantsAPI, fetchStats, fetchChiBoList, getCurrentStep, formatNgaySinh } from './lib/apiClient';
 import { formatDateDDMMYYYY } from './lib/dateUtils';
@@ -179,32 +180,15 @@ export default function HomePage() {
             </div>
             <div className="search-field">
               <label htmlFor="search-chibo">Chi bộ / Đảng bộ</label>
-              <div className="search-input-wrap">
-                <span className="search-input-icon">🏛️</span>
-                <input
-                  id="search-chibo"
-                  list="public-chibo-options"
-                  type="text"
-                  placeholder="Nhập tên chi bộ (có dấu / không dấu)..."
-                  value={chiBo}
-                  onChange={(e) => setChiBo(e.target.value)}
-                />
-                <datalist id="public-chibo-options">
-                  {chiBoList.map((cb) => (
-                    <option key={cb.ten} value={cb.ten} />
-                  ))}
-                </datalist>
-                {chiBo && (
-                  <button
-                    type="button"
-                    className="search-clear-field-btn"
-                    onClick={() => setChiBo('')}
-                    title="Xóa"
-                  >
-                    ✕
-                  </button>
-                )}
-              </div>
+              <SmartCombobox
+                id="search-chibo"
+                allowCustom
+                prefixIcon="🏛️"
+                options={chiBoList.map((cb) => cb.ten)}
+                value={chiBo}
+                onChange={setChiBo}
+                placeholder="Nhập hoặc chọn chi bộ (có dấu / không dấu)..."
+              />
             </div>
           </div>
 

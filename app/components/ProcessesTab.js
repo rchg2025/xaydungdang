@@ -6,6 +6,7 @@ import { sendChiBoStatusNotification } from '../lib/emailService';
 import { STATUS_LABELS, STATUSES } from '../lib/constants';
 import { DEFAULT_SMART_FILTERS, filterApplicants, getApplicantStatus } from '../lib/applicantFilters';
 import SmartFilterBar from './SmartFilterBar';
+import SmartCombobox from './SmartCombobox';
 import Pagination, { DEFAULT_PAGE_SIZE } from './Pagination';
 
 // =============================================
@@ -161,16 +162,14 @@ export default function ProcessesTab({ applicants, chiBoList = [], userIsAdmin, 
                         {/* Status badge or editable select */}
                         {isEditing ? (
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', minWidth: '240px' }}>
-                            <select
-                              className="process-step-select"
+                            <SmartCombobox
+                              compact
+                              allowCustom={false}
+                              options={Object.entries(STATUS_LABELS).map(([k, v]) => ({ value: k, label: v }))}
                               value={editingStep.value}
-                              onChange={e => setEditingStep({ ...editingStep, value: e.target.value, lyDo: e.target.value !== STATUSES.HUY_HO_SO ? '' : (editingStep.lyDo || '') })}
-                              autoFocus
-                            >
-                              {Object.entries(STATUS_LABELS).map(([k, v]) => (
-                                <option key={k} value={k}>{v}</option>
-                              ))}
-                            </select>
+                              onChange={val => setEditingStep({ ...editingStep, value: val, lyDo: val !== STATUSES.HUY_HO_SO ? '' : (editingStep.lyDo || '') })}
+                              placeholder="Chọn trạng thái"
+                            />
                             {editingStep.value === STATUSES.HUY_HO_SO && (
                               <input
                                 type="text"

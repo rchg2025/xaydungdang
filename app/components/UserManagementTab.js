@@ -11,6 +11,7 @@ import {
   SUPERADMIN_USERNAME,
 } from '../lib/apiClient';
 import { exportUsersToXlsx, exportImportTemplateUser, parseXlsxFileUser } from '../lib/excelUtils';
+import SmartCombobox from './SmartCombobox';
 
 // =============================================
 // User Management Tab Component (Admin only)
@@ -495,30 +496,31 @@ Quản trị viên Hệ thống`
                   </div>
                   <div className="form-group">
                     <label>Vai trò *</label>
-                    <select
-                      className="form-select"
+                    <SmartCombobox
+                      allowCustom={false}
+                      options={[
+                        { value: ROLES.BIEN_TAP_VIEN, label: ROLE_LABELS.bien_tap_vien, icon: '✏️' },
+                        { value: ROLES.THANH_VIEN, label: ROLE_LABELS.thanh_vien, icon: '👤' },
+                        { value: ROLES.ADMIN, label: ROLE_LABELS.admin, icon: '👑' },
+                      ]}
                       value={formData.role}
-                      onChange={(e) => setFormData({ ...formData, role: e.target.value })}
-                    >
-                      <option value={ROLES.BIEN_TAP_VIEN}>✏️ {ROLE_LABELS.bien_tap_vien}</option>
-                      <option value={ROLES.THANH_VIEN}>👤 {ROLE_LABELS.thanh_vien}</option>
-                      <option value={ROLES.ADMIN}>👑 {ROLE_LABELS.admin}</option>
-                    </select>
+                      onChange={(val) => setFormData({ ...formData, role: val })}
+                      placeholder="Chọn vai trò"
+                    />
                   </div>
                 </div>
                 {formData.role === ROLES.THANH_VIEN && (
                   <div className="form-group">
                     <label>Chi bộ / Đảng bộ quản lý *</label>
-                    <select
-                      className="form-select" required
+                    <SmartCombobox
+                      allowCustom={false}
+                      required
+                      emptyOptionLabel="-- Chọn Chi bộ / Đảng bộ --"
+                      options={chiBoList.map(cb => cb.ten)}
                       value={formData.chiBoDangBo}
-                      onChange={(e) => setFormData({ ...formData, chiBoDangBo: e.target.value })}
-                    >
-                      <option value="">-- Chọn Chi bộ / Đảng bộ --</option>
-                      {chiBoList.map(cb => (
-                        <option key={cb.ten} value={cb.ten}>{cb.ten}</option>
-                      ))}
-                    </select>
+                      onChange={(val) => setFormData({ ...formData, chiBoDangBo: val })}
+                      placeholder="Tìm và chọn Chi bộ / Đảng bộ..."
+                    />
                   </div>
                 )}
                 <div className="form-group">
@@ -619,30 +621,31 @@ Quản trị viên Hệ thống`
                 <div className="form-row">
                   <div className="form-group">
                     <label>Vai trò</label>
-                    <select
-                      className="form-select"
+                    <SmartCombobox
+                      allowCustom={false}
+                      options={[
+                        { value: ROLES.BIEN_TAP_VIEN, label: ROLE_LABELS.bien_tap_vien, icon: '✏️' },
+                        { value: ROLES.THANH_VIEN, label: ROLE_LABELS.thanh_vien, icon: '👤' },
+                        { value: ROLES.ADMIN, label: ROLE_LABELS.admin, icon: '👑' },
+                      ]}
                       value={formData.role}
-                      onChange={(e) => setFormData({ ...formData, role: e.target.value })}
-                    >
-                      <option value={ROLES.BIEN_TAP_VIEN}>✏️ {ROLE_LABELS.bien_tap_vien}</option>
-                      <option value={ROLES.THANH_VIEN}>👤 {ROLE_LABELS.thanh_vien}</option>
-                      <option value={ROLES.ADMIN}>👑 {ROLE_LABELS.admin}</option>
-                    </select>
+                      onChange={(val) => setFormData({ ...formData, role: val })}
+                      placeholder="Chọn vai trò"
+                    />
                   </div>
                 </div>
                 {formData.role === ROLES.THANH_VIEN && (
                   <div className="form-group">
                     <label>Chi bộ / Đảng bộ quản lý *</label>
-                    <select
-                      className="form-select" required
+                    <SmartCombobox
+                      allowCustom={false}
+                      required
+                      emptyOptionLabel="-- Chọn Chi bộ / Đảng bộ --"
+                      options={chiBoList.map(cb => cb.ten)}
                       value={formData.chiBoDangBo}
-                      onChange={(e) => setFormData({ ...formData, chiBoDangBo: e.target.value })}
-                    >
-                      <option value="">-- Chọn Chi bộ / Đảng bộ --</option>
-                      {chiBoList.map(cb => (
-                        <option key={cb.ten} value={cb.ten}>{cb.ten}</option>
-                      ))}
-                    </select>
+                      onChange={(val) => setFormData({ ...formData, chiBoDangBo: val })}
+                      placeholder="Tìm và chọn Chi bộ / Đảng bộ..."
+                    />
                   </div>
                 )}
               </div>

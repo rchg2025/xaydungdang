@@ -3,8 +3,10 @@ import { useState, useMemo } from 'react';
 import { ROLES, getCurrentStep } from '../lib/apiClient';
 import { formatDateDDMMYYYY } from '../lib/dateUtils';
 import { getApplicantStatus } from '../lib/applicantFilters';
+import { matchesSmartVietnamese } from '../lib/textUtils';
 import { exportApplicantsToXlsx } from '../lib/excelUtils';
 import Pagination, { DEFAULT_PAGE_SIZE } from './Pagination';
+import SmartCombobox from './SmartCombobox';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, CartesianGrid, LabelList } from 'recharts';
 
 const STATUS_FILTER_OPTIONS = [
@@ -31,7 +33,7 @@ export default function ReportTab({ applicants, chiBoList, currentUser }) {
   const filteredData = useMemo(() => {
     return applicants.filter(a => {
       // 1. Lọc theo Chi bộ
-      if (filterChiBo && a.chiBoDangBo !== filterChiBo) return false;
+      if (filterChiBo && !matchesSmartVietnamese(a.chiBoDangBo, filterChiBo)) return false;
       
       // 2. Lọc theo Trạng thái
       if (filterStatus) {
@@ -180,36 +182,30 @@ export default function ReportTab({ applicants, chiBoList, currentUser }) {
             />
           </div>
 
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
             {!isThanhVien && (
-              <div style={{ position: 'relative' }}>
-                <input 
-                  list="chibo-options"
-                  className="form-input" 
-                  style={{ width: '220px', padding: '0.375rem 0.75rem' }}
-                  placeholder="Tất cả đơn vị (Nhập để tìm...)"
-                  value={filterChiBo} 
-                  onChange={e => { setFilterChiBo(e.target.value); setPage(1); }}
+              <div style={{ width: '240px' }}>
+                <SmartCombobox
+                  compact
+                  allowCustom
+                  options={chiBoList.map(cb => cb.ten)}
+                  value={filterChiBo}
+                  onChange={val => { setFilterChiBo(val); setPage(1); }}
+                  placeholder="Tất cả đơn vị (gõ để tìm...)"
                 />
-                <datalist id="chibo-options">
-                  <option value="">Tất cả đơn vị</option>
-                  {chiBoList.map(cb => (
-                    <option key={cb.ten} value={cb.ten} />
-                  ))}
-                </datalist>
               </div>
             )}
 
-            <select 
-              className="form-input" 
-              style={{ width: 'auto', padding: '0.375rem 0.75rem' }}
-              value={filterStatus} 
-              onChange={e => { setFilterStatus(e.target.value); setPage(1); }}
-            >
-              {STATUS_FILTER_OPTIONS.map(opt => (
-                <option key={opt.value} value={opt.value}>{opt.label}</option>
-              ))}
-            </select>
+            <div style={{ width: '190px' }}>
+              <SmartCombobox
+                compact
+                allowCustom={false}
+                options={STATUS_FILTER_OPTIONS}
+                value={filterStatus}
+                onChange={val => { setFilterStatus(val); setPage(1); }}
+                placeholder="Tất cả trạng thái"
+              />
+            </div>
 
             <div className="date-filter-group" style={{ display: 'flex', gap: '10px', flexWrap: 'nowrap', alignItems: 'center' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>

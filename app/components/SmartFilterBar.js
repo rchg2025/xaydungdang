@@ -1,11 +1,12 @@
 'use client';
 
-import { useState, useMemo, useId } from 'react';
+import { useState, useMemo } from 'react';
 import {
   DEFAULT_SMART_FILTERS,
   STATUS_FILTER_OPTIONS,
   countActiveSmartFilters,
 } from '../lib/applicantFilters';
+import SmartCombobox from './SmartCombobox';
 
 export default function SmartFilterBar({
   filters,
@@ -19,7 +20,6 @@ export default function SmartFilterBar({
   rightActions = null,
 }) {
   const [expanded, setExpanded] = useState(false);
-  const datalistId = useId();
   const activeCount = countActiveSmartFilters(filters);
 
   // Extract unique process steps from applicants
@@ -113,75 +113,65 @@ export default function SmartFilterBar({
             {!hideChiBoFilter && (
               <div className="filter-bar-section">
                 <label className="filter-bar-label">🏛️ Chi bộ / Đảng bộ</label>
-                <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                  <input
-                    list={datalistId}
-                    className="form-input smart-filter-control"
-                    placeholder="Tất cả đơn vị (nhập để tìm)..."
-                    value={filters.chiBo}
-                    onChange={(e) => updateField('chiBo', e.target.value)}
-                  />
-                  {filters.chiBo && (
-                    <button
-                      type="button"
-                      className="smart-input-clear"
-                      onClick={() => updateField('chiBo', '')}
-                      title="Xóa lọc đơn vị"
-                    >
-                      ✕
-                    </button>
-                  )}
-                </div>
-                <datalist id={datalistId}>
-                  {uniqueChiBoNames.map((ten) => (
-                    <option key={ten} value={ten} />
-                  ))}
-                </datalist>
+                <SmartCombobox
+                  compact
+                  allowCustom
+                  options={uniqueChiBoNames}
+                  value={filters.chiBo}
+                  onChange={(val) => updateField('chiBo', val)}
+                  placeholder="Tất cả đơn vị (gõ để tìm)..."
+                />
               </div>
             )}
 
             <div className="filter-bar-section">
               <label className="filter-bar-label">📌 Bước quy trình</label>
-              <select
-                className="form-input smart-filter-control"
+              <SmartCombobox
+                compact
+                allowCustom={false}
+                emptyOptionLabel="Tất cả bước"
+                options={stepOptions.map(([num, name]) => ({
+                  value: String(num),
+                  label: `Bước ${num}: ${name}`,
+                }))}
                 value={filters.step}
-                onChange={(e) => updateField('step', e.target.value)}
-              >
-                <option value="">Tất cả bước</option>
-                {stepOptions.map(([num, name]) => (
-                  <option key={num} value={String(num)}>
-                    Bước {num}: {name}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => updateField('step', val)}
+                placeholder="Tất cả bước"
+              />
             </div>
 
             <div className="filter-bar-section">
               <label className="filter-bar-label">🎓 Lớp nhận thức Đảng</label>
-              <select
-                className="form-input smart-filter-control"
+              <SmartCombobox
+                compact
+                allowCustom={false}
+                emptyOptionLabel="Tất cả"
+                options={[
+                  { value: 'da_hoc', label: 'Đã học / Có thời gian' },
+                  { value: 'chua_hoc', label: 'Chưa học / Trống' },
+                ]}
                 value={filters.hocNhanThuc}
-                onChange={(e) => updateField('hocNhanThuc', e.target.value)}
-              >
-                <option value="">Tất cả</option>
-                <option value="da_hoc">Đã học / Có thời gian</option>
-                <option value="chua_hoc">Chưa học / Trống</option>
-              </select>
+                onChange={(val) => updateField('hocNhanThuc', val)}
+                placeholder="Tất cả"
+              />
             </div>
 
             <div className="filter-bar-section">
               <label className="filter-bar-label">⏳ Thời hạn nhận thức Đảng</label>
-              <select
-                className="form-input smart-filter-control"
+              <SmartCombobox
+                compact
+                allowCustom={false}
+                emptyOptionLabel="Tất cả"
+                options={[
+                  { value: 'valid', label: 'Còn hạn' },
+                  { value: 'expiring_soon', label: 'Sắp hết hạn (≤ 6 tháng)' },
+                  { value: 'expired', label: 'Đã hết hạn' },
+                  { value: 'none', label: 'Chưa có ngày hết hạn' },
+                ]}
                 value={filters.hanNhanThuc}
-                onChange={(e) => updateField('hanNhanThuc', e.target.value)}
-              >
-                <option value="">Tất cả</option>
-                <option value="valid">Còn hạn</option>
-                <option value="expiring_soon">Sắp hết hạn (≤ 6 tháng)</option>
-                <option value="expired">Đã hết hạn</option>
-                <option value="none">Chưa có ngày hết hạn</option>
-              </select>
+                onChange={(val) => updateField('hanNhanThuc', val)}
+                placeholder="Tất cả"
+              />
             </div>
           </div>
 

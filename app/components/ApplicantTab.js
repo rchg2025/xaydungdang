@@ -21,14 +21,13 @@ import {
 import { exportApplicantsToXlsx, exportImportTemplate, parseXlsxFile } from '../lib/excelUtils';
 import { sendChiBoStatusNotification } from '../lib/emailService';
 import SmartFilterBar from './SmartFilterBar';
+import SmartCombobox from './SmartCombobox';
 import Pagination, { DEFAULT_PAGE_SIZE } from './Pagination';
 
 // =============================================
 // Applicant Tab
 // =============================================
 export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, currentUser, onAlert, onReload }) {
-  const [chiBoSearch, setChiBoSearch] = useState('');
-  const [showChiBoDropdown, setShowChiBoDropdown] = useState(false);
   const [page, setPage] = useState(1);
   const isThanhVien = currentUser?.role === 'thanh_vien';
   const canManageExcel = true; // Cho phép cả admin, biên tập viên, thành viên import/export
@@ -96,7 +95,6 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
       thoiGianHocNhanThucDang: '',
       thoiGianHetHanNhanThucDang: '',
     });
-    setChiBoSearch(isThanhVien ? currentUser.chiBoDangBo : '');
     setShowApplicantModal(true);
   };
 
@@ -112,7 +110,6 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
       thoiGianHocNhanThucDang: normalizeDateInput(a.thoiGianHocNhanThucDang),
       thoiGianHetHanNhanThucDang: getEffectiveExpiryDate(a),
     });
-    setChiBoSearch(a.chiBoDangBo || '');
     setShowApplicantModal(true);
   };
 
@@ -457,71 +454,17 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
                       value={formData.email} onChange={e => setFormData({ ...formData, email: e.target.value })} placeholder="email@example.com" />
                   </div>
                 </div>
-                <div className="form-group" style={{ position: 'relative' }}>
+                <div className="form-group">
                   <label>Chi bộ / Đảng bộ *</label>
-                  <input
-                    type="text"
-                    className="form-input"
-                    placeholder="-- Nhập hoặc chọn chi bộ/đảng bộ --"
+                  <SmartCombobox
+                    allowCustom
                     required
                     disabled={isThanhVien}
-                    value={chiBoSearch}
-                    onFocus={() => !isThanhVien && setShowChiBoDropdown(true)}
-                    onBlur={() => !isThanhVien && setTimeout(() => setShowChiBoDropdown(false), 200)}
-                    onChange={e => {
-                      if (isThanhVien) return;
-                      setChiBoSearch(e.target.value);
-                      setFormData({ ...formData, chiBoDangBo: e.target.value });
-                      setShowChiBoDropdown(true);
-                    }}
+                    options={chiBoList.map((cb) => cb.ten)}
+                    value={formData.chiBoDangBo}
+                    onChange={(val) => setFormData({ ...formData, chiBoDangBo: val })}
+                    placeholder="-- Nhập hoặc chọn chi bộ/đảng bộ --"
                   />
-                  {showChiBoDropdown && !isThanhVien && (
-                    <ul style={{
-                      position: 'absolute',
-                      top: '100%',
-                      left: 0,
-                      right: 0,
-                      maxHeight: '200px',
-                      overflowY: 'auto',
-                      background: 'var(--color-surface)',
-                      border: '1px solid var(--color-border)',
-                      borderRadius: 'var(--radius-sm)',
-                      boxShadow: 'var(--shadow-md)',
-                      zIndex: 99,
-                      listStyle: 'none',
-                      margin: '4px 0 0 0',
-                      padding: 0
-                    }}>
-                      {chiBoList
-                        .filter(cb => cb.ten.toLowerCase().includes(chiBoSearch.toLowerCase()))
-                        .map(cb => (
-                          <li
-                            key={cb.ten}
-                            style={{
-                              padding: '10px 14px',
-                              cursor: 'pointer',
-                              borderBottom: '1px solid rgba(255,255,255,0.05)',
-                              fontSize: 'var(--text-base)',
-                              color: 'var(--color-text-primary)'
-                            }}
-                            onMouseDown={(e) => {
-                              // Prevent onBlur from firing before click
-                              e.preventDefault(); 
-                              setChiBoSearch(cb.ten);
-                              setFormData({ ...formData, chiBoDangBo: cb.ten });
-                              setShowChiBoDropdown(false);
-                            }}
-                            onMouseEnter={e => e.target.style.background = 'var(--color-surface-hover)'}
-                            onMouseLeave={e => e.target.style.background = 'transparent'}
-                          >
-                            {cb.ten}
-                          </li>
-                        ))}
-                      {chiBoList.filter(cb => cb.ten.toLowerCase().includes(chiBoSearch.toLowerCase())).length === 0 && (
-                        <li style={{ padding: '10px 14px', color: 'var(--color-text-muted)' }}>Không tìm thấy...</li>
-                      )}
-                    </ul>
-                  )}
                 </div>
                 <div className="form-row">
                   <div className="form-group">
@@ -588,13 +531,16 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
                       </div>
                     )}
                   </div>
-                  <select
-                    className="process-step-select"
-                    value={step.trangThai}
-                    onChange={e => handleUpdateStep(step.soThuTu, e.target.value)}
-                  >
-                    {Object.entries(STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                  </select>
+                  <div style={{ minWidth: '175px' }}>
+                    <SmartCombobox
+                      compact
+                      allowCustom={false}
+                      options={Object.entries(STATUS_LABELS).map(([k, v]) => ({ value: k, label: v }))}
+                      value={step.trangThai}
+                      onChange={(val) => handleUpdateStep(step.soThuTu, val)}
+                      placeholder="Chọn trạng thái"
+                    />
+                  </div>
                   <span className={`status-badge status-${step.trangThai}`}>{STATUS_LABELS[step.trangThai]}</span>
                 </div>
               ))}
