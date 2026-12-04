@@ -5,6 +5,9 @@ import {
   createApplicant,
   updateApplicantAPI,
   deleteApplicantAPI,
+  bulkDeleteApplicantsAPI,
+  bulkUpdateStepAPI,
+  fetchProcessTemplates,
   updateProcessStepAPI,
   getCurrentStep,
   formatNgaySinh,
@@ -34,6 +37,8 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const isThanhVien = currentUser?.role === 'thanh_vien';
   const canEditProcess = currentUser?.role === 'admin' || currentUser?.role === 'bien_tap_vien';
+  const canBulkDelete = userIsAdmin; // Chỉ Admin được xóa đồng loạt, Biên tập viên không được phép
+  const canSelectRows = canEditProcess || canBulkDelete;
   const canManageExcel = true; // Cho phép cả admin, biên tập viên, thành viên import/export
 
   // ---- Bộ lọc thông minh ----
@@ -51,6 +56,17 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
   const [showProcessModal, setShowProcessModal] = useState(false);
   const [selectedApplicant, setSelectedApplicant] = useState(null);
   const [historyTarget, setHistoryTarget] = useState(null);
+
+  // Bulk selection & actions
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [showBulkStepModal, setShowBulkStepModal] = useState(false);
+  const [showBulkDeleteConfirm, setShowBulkDeleteConfirm] = useState(false);
+  const [processStepsList, setProcessStepsList] = useState([]);
+  const [bulkStepNum, setBulkStepNum] = useState('');
+  const [bulkStepStatus, setBulkStepStatus] = useState(STATUSES.DA_NHAN_PHAN_HOI);
+  const [bulkStepNote, setBulkStepNote] = useState('');
+  const [bulkSendEmail, setBulkSendEmail] = useState(false);
+  const [bulkLoading, setBulkLoading] = useState(false);
 
   // Import
   const [showImportModal, setShowImportModal] = useState(false);
@@ -93,6 +109,131 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const safePage = Math.min(page, totalPages);
   const pageItems = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
+
+  // Keep selected IDs synchronized with visible filtered applicants
+  const filteredIdSet = useMemo(() => new Set(filtered.map((a) => a.id)), [filtered]);
+  const validSelectedIds = useMemo(
+    () => selectedIds.filter((id) => filteredIdSet.has(id)),
+    [selectedIds, filteredIdSet]
+  );
+  const selectedIdSet = useMemo(() => new Set(validSelectedIds), [validSelectedIds]);
+  const selectedApplicants = useMemo(
+    () => filtered.filter((a) => selectedIdSet.has(a.id)),
+    [filtered, selectedIdSet]
+  );
+  const isAllPageSelected = pageItems.length > 0 && pageItems.every((a) => selectedIdSet.has(a.id));
+
+  const toggleSelectOne = (id) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const toggleSelectPage = () => {
+    const pageIds = pageItems.map((a) => a.id);
+    if (isAllPageSelected) {
+      const pageSet = new Set(pageIds);
+      setSelectedIds((prev) => prev.filter((id) => !pageSet.has(id)));
+    } else {
+      setSelectedIds((prev) => [...new Set([...prev, ...pageIds])]);
+    }
+  };
+
+  const selectAllFiltered = () => {
+    setSelectedIds(filtered.map((a) => a.id));
+  };
+
+  const clearSelection = () => {
+    setSelectedIds([]);
+  };
+
+  const openBulkStepModal = async () => {
+    setBulkStepStatus(STATUSES.DA_NHAN_PHAN_HOI);
+    setBulkStepNote('');
+    setBulkSendEmail(false);
+    setShowBulkStepModal(true);
+    try {
+      const templates = await fetchProcessTemplates();
+      const list = Array.isArray(templates) ? templates : [];
+      setProcessStepsList(list);
+      if (list.length > 0) {
+        setBulkStepNum(String(list[0].soThuTu));
+      }
+    } catch {
+      const fallback = selectedApplicants[0]?.quyTrinh || [];
+      setProcessStepsList(fallback);
+      if (fallback.length > 0) {
+        setBulkStepNum(String(fallback[0].soThuTu));
+      }
+    }
+  };
+
+  const handleBulkUpdateStep = async (e) => {
+    e.preventDefault();
+    if (!canEditProcess || validSelectedIds.length === 0) return;
+    const stepNum = Number(bulkStepNum);
+    if (!stepNum) {
+      onAlert({ type: 'error', message: 'Vui lòng chọn bước quy trình cần cập nhật!' });
+      return;
+    }
+    if (bulkStepStatus === STATUSES.HUY_HO_SO && !bulkStepNote.trim()) {
+      onAlert({ type: 'error', message: 'Vui lòng nhập lý do từ chối khi chọn Hủy hồ sơ!' });
+      return;
+    }
+
+    setBulkLoading(true);
+    try {
+      const lyDo = bulkStepStatus === STATUSES.HUY_HO_SO ? bulkStepNote.trim() : '';
+      const ghiChu = bulkStepNote.trim();
+      const res = await bulkUpdateStepAPI(validSelectedIds, stepNum, bulkStepStatus, ghiChu, lyDo);
+
+      setShowBulkStepModal(false);
+      onReload();
+
+      const skippedMsg = res.skippedCount > 0 ? ` (bỏ qua ${res.skippedCount} hồ sơ chưa được duyệt)` : '';
+      onAlert({
+        type: 'success',
+        message: `Đã cập nhật đồng loạt Bước ${stepNum} (${STATUS_LABELS[bulkStepStatus] || bulkStepStatus}) cho ${res.updatedCount} hồ sơ${skippedMsg}!`,
+      });
+
+      if (bulkSendEmail && Array.isArray(res.updatedApplicants) && res.updatedApplicants.length > 0) {
+        Promise.allSettled(
+          res.updatedApplicants.map((app) => {
+            const stepObj = (app.quyTrinh || []).find((s) => s.soThuTu === stepNum);
+            if (!stepObj) return Promise.resolve(false);
+            const overallStatus = getApplicantStatus(app);
+            return sendChiBoStatusNotification(
+              app,
+              stepObj,
+              STATUS_LABELS[bulkStepStatus] || bulkStepStatus,
+              currentUser?.hoTen || '',
+              overallStatus
+            );
+          })
+        ).catch((err) => console.warn('Bulk email failed:', err));
+      }
+    } catch (err) {
+      onAlert({ type: 'error', message: err.message });
+    } finally {
+      setBulkLoading(false);
+    }
+  };
+
+  const handleBulkDelete = async () => {
+    if (!canBulkDelete || validSelectedIds.length === 0) return;
+    setBulkLoading(true);
+    try {
+      const res = await bulkDeleteApplicantsAPI(validSelectedIds);
+      setShowBulkDeleteConfirm(false);
+      setSelectedIds([]);
+      onReload();
+      onAlert({ type: 'success', message: `Đã xóa đồng loạt ${res.deletedCount} hồ sơ thành công!` });
+    } catch (err) {
+      onAlert({ type: 'error', message: err.message });
+    } finally {
+      setBulkLoading(false);
+    }
+  };
 
   // ---- CRUD ----
   const openAdd = () => {
@@ -323,6 +464,58 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
         }
       />
 
+      {/* Bulk Action Bar */}
+      {canSelectRows && validSelectedIds.length > 0 && (
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '10px',
+            padding: '10px 14px',
+            marginBottom: '12px',
+            borderRadius: '10px',
+            background: 'rgba(59, 130, 246, 0.1)',
+            border: '1px solid rgba(59, 130, 246, 0.35)',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', fontSize: 'var(--text-sm)' }}>
+            <span>☑️ Đã chọn <strong>{validSelectedIds.length}</strong> quần chúng</span>
+            {validSelectedIds.length < filtered.length && (
+              <button type="button" className="btn btn-sm btn-secondary" onClick={selectAllFiltered}>
+                Chọn tất cả {filtered.length} hồ sơ đang lọc
+              </button>
+            )}
+            <button type="button" className="btn btn-sm btn-secondary" onClick={clearSelection}>
+              ✕ Bỏ chọn
+            </button>
+          </div>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            {canEditProcess && (
+              <button
+                type="button"
+                className="btn btn-sm btn-primary"
+                onClick={openBulkStepModal}
+                id="btn-bulk-update-step"
+              >
+                ⚙️ Cập nhật bước đồng loạt ({validSelectedIds.length})
+              </button>
+            )}
+            {canBulkDelete && (
+              <button
+                type="button"
+                className="btn btn-sm btn-danger"
+                onClick={() => setShowBulkDeleteConfirm(true)}
+                id="btn-bulk-delete"
+              >
+                🗑️ Xóa đồng loạt ({validSelectedIds.length})
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Table */}
       {filtered.length === 0 ? (
         <div className="empty-state">
@@ -336,6 +529,18 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
             <table className="data-table">
               <thead>
                 <tr>
+                  {canSelectRows && (
+                    <th style={{ width: '38px', textAlign: 'center' }}>
+                      <input
+                        type="checkbox"
+                        checked={isAllPageSelected}
+                        onChange={toggleSelectPage}
+                        title="Chọn tất cả hồ sơ trên trang này"
+                        aria-label="Chọn tất cả trên trang"
+                        style={{ cursor: 'pointer', width: '16px', height: '16px' }}
+                      />
+                    </th>
+                  )}
                   <th>STT</th>
                   <th>Họ và Tên</th>
                   <th>Số Căn cước</th>
@@ -357,8 +562,21 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
                   const expiryDate = getEffectiveExpiryDate(a);
                   const expiryStatus = getExpiryStatus(expiryDate);
 
+                  const isSelected = selectedIdSet.has(a.id);
+
                   return (
-                    <tr key={a.id}>
+                    <tr key={a.id} style={isSelected ? { backgroundColor: 'rgba(59, 130, 246, 0.08)' } : undefined}>
+                      {canSelectRows && (
+                        <td style={{ textAlign: 'center' }}>
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={() => toggleSelectOne(a.id)}
+                            aria-label={`Chọn ${a.hoTen}`}
+                            style={{ cursor: 'pointer', width: '16px', height: '16px' }}
+                          />
+                        </td>
+                      )}
                       <td>{(safePage - 1) * pageSize + i + 1}</td>
                       <td style={{ fontWeight: 600, minWidth: '150px' }}>{a.hoTen}</td>
                       <td style={{ fontSize: 'var(--text-xs)', whiteSpace: 'nowrap' }}>{a.cccd || '—'}</td>
@@ -739,6 +957,122 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
         currentUser={currentUser}
         chiBoList={chiBoList}
       />
+
+      {/* ====== BULK UPDATE STEP MODAL (Admin & Biên tập viên) ====== */}
+      {showBulkStepModal && canEditProcess && (
+        <div className="modal-overlay" onClick={() => !bulkLoading && setShowBulkStepModal(false)}>
+          <div className="modal" style={{ maxWidth: '520px' }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3>⚙️ Cập nhật bước đồng loạt ({validSelectedIds.length} hồ sơ)</h3>
+              <button className="modal-close" onClick={() => !bulkLoading && setShowBulkStepModal(false)}>✕</button>
+            </div>
+            <form onSubmit={handleBulkUpdateStep}>
+              <div className="modal-body">
+                <div className="alert alert-info" style={{ marginBottom: '12px', fontSize: 'var(--text-xs)' }}>
+                  ℹ️ Áp dụng cho các hồ sơ <strong>đã duyệt</strong> trong danh sách đã chọn; các hồ sơ đang chờ duyệt hoặc bị từ chối sẽ tự động bỏ qua.
+                </div>
+                <div className="form-group">
+                  <label>Chọn bước quy trình *</label>
+                  <SmartCombobox
+                    allowCustom={false}
+                    options={processStepsList.map((s) => ({
+                      value: String(s.soThuTu),
+                      label: `Bước ${s.soThuTu}: ${s.tenQuyTrinh}`,
+                    }))}
+                    value={bulkStepNum}
+                    onChange={(val) => setBulkStepNum(val)}
+                    placeholder="Chọn bước quy trình..."
+                  />
+                </div>
+                <div className="form-group">
+                  <label>Trạng thái mới *</label>
+                  <SmartCombobox
+                    allowCustom={false}
+                    options={Object.entries(STATUS_LABELS).map(([k, v]) => ({ value: k, label: v }))}
+                    value={bulkStepStatus}
+                    onChange={(val) => setBulkStepStatus(val)}
+                    placeholder="Chọn trạng thái..."
+                  />
+                </div>
+                <div className="form-group">
+                  <label>{bulkStepStatus === STATUSES.HUY_HO_SO ? 'Lý do từ chối *' : 'Ghi chú (tùy chọn)'}</label>
+                  <textarea
+                    className="form-input"
+                    rows={3}
+                    value={bulkStepNote}
+                    onChange={(e) => setBulkStepNote(e.target.value)}
+                    placeholder={bulkStepStatus === STATUSES.HUY_HO_SO ? 'Nhập lý do từ chối hồ sơ...' : 'Nhập ghi chú cập nhật đồng loạt nếu có...'}
+                    required={bulkStepStatus === STATUSES.HUY_HO_SO}
+                  />
+                </div>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: 'var(--text-sm)', marginTop: '6px' }}>
+                  <input
+                    type="checkbox"
+                    checked={bulkSendEmail}
+                    onChange={(e) => setBulkSendEmail(e.target.checked)}
+                  />
+                  📧 Gửi email thông báo cho các Chi bộ/Đảng bộ tương ứng
+                </label>
+              </div>
+              <div className="modal-footer">
+                <button type="button" className="btn btn-secondary" onClick={() => setShowBulkStepModal(false)} disabled={bulkLoading}>
+                  Hủy
+                </button>
+                <button type="submit" className="btn btn-primary" disabled={bulkLoading || !bulkStepNum}>
+                  {bulkLoading ? '⏳ Đang cập nhật...' : `✓ Cập nhật ${validSelectedIds.length} hồ sơ`}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ====== BULK DELETE CONFIRM MODAL (Admin only) ====== */}
+      {showBulkDeleteConfirm && canBulkDelete && (
+        <div className="modal-overlay" onClick={() => !bulkLoading && setShowBulkDeleteConfirm(false)}>
+          <div className="modal" style={{ maxWidth: '480px' }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3>⚠️ Xác nhận xóa đồng loạt</h3>
+              <button className="modal-close" onClick={() => !bulkLoading && setShowBulkDeleteConfirm(false)}>✕</button>
+            </div>
+            <div className="modal-body">
+              <p style={{ marginBottom: '10px' }}>
+                Bạn có chắc chắn muốn xóa vĩnh viễn <strong>{validSelectedIds.length}</strong> hồ sơ quần chúng đã chọn? Hành động này không thể hoàn tác.
+              </p>
+              <div
+                style={{
+                  maxHeight: '160px',
+                  overflowY: 'auto',
+                  padding: '8px 12px',
+                  borderRadius: '8px',
+                  background: 'var(--color-surface)',
+                  border: '1px solid var(--color-border)',
+                  fontSize: 'var(--text-xs)',
+                }}
+              >
+                {selectedApplicants.slice(0, 15).map((a, idx) => (
+                  <div key={a.id} style={{ padding: '2px 0' }}>
+                    {idx + 1}. <strong>{a.hoTen}</strong> — {a.chiBoDangBo}
+                  </div>
+                ))}
+                {selectedApplicants.length > 15 && (
+                  <div style={{ paddingTop: '4px', color: 'var(--color-text-muted)' }}>
+                    ... và {selectedApplicants.length - 15} hồ sơ khác
+                  </div>
+                )}
+              </div>
+            </div>
+            <div className="modal-footer">
+              <button type="button" className="btn btn-secondary" onClick={() => setShowBulkDeleteConfirm(false)} disabled={bulkLoading}>
+                Hủy
+              </button>
+              <button type="button" className="btn btn-danger" onClick={handleBulkDelete} disabled={bulkLoading}>
+                {bulkLoading ? '⏳ Đang xóa...' : `🗑️ Xóa ${validSelectedIds.length} hồ sơ`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

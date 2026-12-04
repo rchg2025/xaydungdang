@@ -60,6 +60,20 @@ export async function deleteApplicantAPI(id) {
   return apiFetch(`${API}/applicants/${id}`, { method: 'DELETE' });
 }
 
+export async function bulkDeleteApplicantsAPI(ids) {
+  return apiFetch(`${API}/applicants/bulk`, {
+    method: 'POST',
+    body: JSON.stringify({ action: 'delete', ids }),
+  });
+}
+
+export async function bulkUpdateStepAPI(ids, soThuTu, trangThai, ghiChu = '', lyDoTuChoi = '') {
+  return apiFetch(`${API}/applicants/bulk`, {
+    method: 'POST',
+    body: JSON.stringify({ action: 'update_step', ids, soThuTu, trangThai, ghiChu, lyDoTuChoi }),
+  });
+}
+
 export async function updateProcessStepAPI(id, soThuTu, trangThai, ghiChu = '', nguoiCapNhat = '', lyDoTuChoi = '') {
   return apiFetch(`${API}/applicants/${id}/process`, {
     method: 'PUT',
