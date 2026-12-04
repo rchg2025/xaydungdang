@@ -4,6 +4,7 @@
 
 import { STATUSES } from './constants';
 import { getCurrentStep } from './apiClient';
+import { getEffectiveExpiryDate, getExpiryStatus } from './dateUtils';
 
 export const DEFAULT_SMART_FILTERS = {
   searchTerm: '',
@@ -11,8 +12,7 @@ export const DEFAULT_SMART_FILTERS = {
   statuses: [],
   step: '',
   hocNhanThuc: '',
-  vietLyLich: '',
-  thamTra: '',
+  hanNhanThuc: '',
   dateFrom: '',
   dateTo: '',
 };
@@ -50,8 +50,7 @@ export function filterApplicants(applicants, filters = DEFAULT_SMART_FILTERS) {
     statuses = [],
     step = '',
     hocNhanThuc = '',
-    vietLyLich = '',
-    thamTra = '',
+    hanNhanThuc = '',
     dateFrom = '',
     dateTo = '',
   } = filters;
@@ -84,18 +83,9 @@ export function filterApplicants(applicants, filters = DEFAULT_SMART_FILTERS) {
     if (hocNhanThuc === 'da_hoc' && !isFilledValue(a.thoiGianHocNhanThucDang)) return false;
     if (hocNhanThuc === 'chua_hoc' && isFilledValue(a.thoiGianHocNhanThucDang)) return false;
 
-    if (vietLyLich) {
-      const val = String(a.vietLyLich || '').trim().toLowerCase();
-      if (vietLyLich === 'da_viet' && !val.includes('đã viết')) return false;
-      if (vietLyLich === 'chua_viet' && val.includes('đã viết')) return false;
-    }
-
-    if (thamTra) {
-      const val = String(a.thamTraXacMinh || '').trim().toLowerCase();
-      if (thamTra === 'dang_xac_minh' && !val.includes('đang xác minh')) return false;
-      if (thamTra === 'dang_tham_tra' && !val.includes('đang thẩm tra')) return false;
-      if (thamTra === 'da_tham_tra' && !val.includes('đã thẩm tra')) return false;
-      if (thamTra === 'chua_co' && isFilledValue(val)) return false;
+    if (hanNhanThuc) {
+      const expStatus = getExpiryStatus(getEffectiveExpiryDate(a));
+      if (expStatus !== hanNhanThuc) return false;
     }
 
     if (dateFrom && (a.ngayTao || '') < dateFrom) return false;
@@ -111,8 +101,7 @@ export function countActiveSmartFilters(filters = DEFAULT_SMART_FILTERS) {
     (filters.chiBo ? 1 : 0) +
     (filters.step ? 1 : 0) +
     (filters.hocNhanThuc ? 1 : 0) +
-    (filters.vietLyLich ? 1 : 0) +
-    (filters.thamTra ? 1 : 0) +
+    (filters.hanNhanThuc ? 1 : 0) +
     (filters.dateFrom ? 1 : 0) +
     (filters.dateTo ? 1 : 0)
   );

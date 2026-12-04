@@ -10,7 +10,14 @@ import {
   formatNgaySinh,
 } from '../lib/apiClient';
 import { STATUS_LABELS, STATUSES } from '../lib/constants';
-import { DEFAULT_SMART_FILTERS, filterApplicants, countActiveSmartFilters } from '../lib/applicantFilters';
+import { DEFAULT_SMART_FILTERS, filterApplicants, countActiveSmartFilters, getApplicantStatus } from '../lib/applicantFilters';
+import {
+  formatDateDDMMYYYY,
+  normalizeDateInput,
+  calculateExpiryDate,
+  getEffectiveExpiryDate,
+  getExpiryStatus,
+} from '../lib/dateUtils';
 import { exportApplicantsToXlsx, exportImportTemplate, parseXlsxFile } from '../lib/excelUtils';
 import { sendChiBoStatusNotification } from '../lib/emailService';
 import SmartFilterBar from './SmartFilterBar';
@@ -61,8 +68,7 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
     email: '',
     chiBoDangBo: '',
     thoiGianHocNhanThucDang: '',
-    vietLyLich: '',
-    thamTraXacMinh: '',
+    thoiGianHetHanNhanThucDang: '',
   });
 
   const hasActiveFilter = countActiveSmartFilters(filters) > 0;
@@ -88,8 +94,7 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
       email: '',
       chiBoDangBo: isThanhVien ? currentUser.chiBoDangBo : '',
       thoiGianHocNhanThucDang: '',
-      vietLyLich: '',
-      thamTraXacMinh: '',
+      thoiGianHetHanNhanThucDang: '',
     });
     setChiBoSearch(isThanhVien ? currentUser.chiBoDangBo : '');
     setShowApplicantModal(true);
@@ -100,13 +105,12 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
     setFormData({
       cccd: a.cccd || '',
       hoTen: a.hoTen || '',
-      ngaySinh: a.ngaySinh || '',
+      ngaySinh: normalizeDateInput(a.ngaySinh),
       soDienThoai: a.soDienThoai || '',
       email: a.email || '',
       chiBoDangBo: a.chiBoDangBo || '',
-      thoiGianHocNhanThucDang: a.thoiGianHocNhanThucDang || '',
-      vietLyLich: a.vietLyLich || '',
-      thamTraXacMinh: a.thamTraXacMinh || '',
+      thoiGianHocNhanThucDang: normalizeDateInput(a.thoiGianHocNhanThucDang),
+      thoiGianHetHanNhanThucDang: getEffectiveExpiryDate(a),
     });
     setChiBoSearch(a.chiBoDangBo || '');
     setShowApplicantModal(true);
@@ -323,8 +327,7 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
                   <th>Email</th>
                   <th>Chi bộ / Đảng bộ</th>
                   <th>Thời gian học lớp nhận thức Đảng</th>
-                  <th>Viết lý lịch người xin vào Đảng</th>
-                  <th>Thẩm tra, xác minh</th>
+                  <th>Thời gian hết hạn</th>
                   <th>Tiến độ</th>
                   <th>Thao tác</th>
                 </tr>
@@ -334,6 +337,8 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
                   const step = getCurrentStep(a);
                   const isCancelled = step === -1;
                   const stepInfo = getStepName(a);
+                  const expiryDate = getEffectiveExpiryDate(a);
+                  const expiryStatus = getExpiryStatus(expiryDate);
 
                   return (
                     <tr key={a.id}>
@@ -344,9 +349,18 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
                       <td style={{ fontSize: 'var(--text-xs)', whiteSpace: 'nowrap' }}>{a.soDienThoai || '—'}</td>
                       <td style={{ fontSize: 'var(--text-xs)' }}>{a.email || '—'}</td>
                       <td style={{ fontSize: 'var(--text-xs)', minWidth: '150px' }}>{a.chiBoDangBo}</td>
-                      <td style={{ fontSize: 'var(--text-xs)', whiteSpace: 'nowrap' }}>{a.thoiGianHocNhanThucDang || '—'}</td>
-                      <td style={{ fontSize: 'var(--text-xs)', whiteSpace: 'nowrap' }}>{a.vietLyLich || '—'}</td>
-                      <td style={{ fontSize: 'var(--text-xs)', whiteSpace: 'nowrap' }}>{a.thamTraXacMinh || '—'}</td>
+                      <td style={{ fontSize: 'var(--text-xs)', whiteSpace: 'nowrap' }}>{formatDateDDMMYYYY(a.thoiGianHocNhanThucDang)}</td>
+                      <td style={{ fontSize: 'var(--text-xs)', whiteSpace: 'nowrap' }}>
+                        {!expiryDate ? (
+                          '—'
+                        ) : expiryStatus === 'expired' ? (
+                          <span className="status-badge status-huy_ho_so" title="Đã hết hạn 5 năm">{expiryDate} (Hết hạn)</span>
+                        ) : expiryStatus === 'expiring_soon' ? (
+                          <span className="status-badge" style={{ backgroundColor: 'var(--color-warning-bg)', color: 'var(--color-warning)' }} title="Sắp hết hạn">{expiryDate}</span>
+                        ) : (
+                          <span>{expiryDate}</span>
+                        )}
+                      </td>
                       <td>
                         {a.trangThaiDuyet === 'cho_duyet' ? (
                           <span className="status-badge" style={{ backgroundColor: '#fff3cd', color: '#856404' }}>⏳ Chờ duyệt</span>
@@ -428,7 +442,7 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
                   <div className="form-group">
                     <label>Ngày Sinh</label>
                     <input type="text" className="form-input"
-                      value={formData.ngaySinh} onChange={e => setFormData({ ...formData, ngaySinh: e.target.value })} placeholder="VD: 2007 hoặc 1998-05-15" />
+                      value={formData.ngaySinh} onChange={e => setFormData({ ...formData, ngaySinh: e.target.value })} placeholder="VD: 1999 hoặc 15/05/1998" />
                   </div>
                 </div>
                 <div className="form-row">
@@ -509,38 +523,34 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
                     </ul>
                   )}
                 </div>
-                <div className="form-group">
-                  <label>Thời gian học lớp nhận thức Đảng</label>
-                  <input type="text" className="form-input"
-                    value={formData.thoiGianHocNhanThucDang}
-                    onChange={e => setFormData({ ...formData, thoiGianHocNhanThucDang: e.target.value })}
-                    placeholder="VD: 2026-04-01, Đã học, Đã có..." />
-                </div>
                 <div className="form-row">
                   <div className="form-group">
-                    <label>Viết lý lịch người xin vào Đảng</label>
-                    <input type="text" className="form-input" list="viet-ly-lich-options"
-                      value={formData.vietLyLich}
-                      onChange={e => setFormData({ ...formData, vietLyLich: e.target.value })}
-                      placeholder="VD: Đã viết, /..." />
-                    <datalist id="viet-ly-lich-options">
-                      <option value="Đã viết" />
-                      <option value="Chưa viết" />
-                      <option value="/" />
-                    </datalist>
+                    <label>Thời gian học lớp nhận thức Đảng</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      value={formData.thoiGianHocNhanThucDang}
+                      onChange={e => {
+                        const val = e.target.value;
+                        const autoExp = calculateExpiryDate(val);
+                        setFormData({
+                          ...formData,
+                          thoiGianHocNhanThucDang: val,
+                          thoiGianHetHanNhanThucDang: autoExp,
+                        });
+                      }}
+                      placeholder="VD: 01/04/2026, Đã học..."
+                    />
                   </div>
                   <div className="form-group">
-                    <label>Thẩm tra, xác minh</label>
-                    <input type="text" className="form-input" list="tham-tra-options"
-                      value={formData.thamTraXacMinh}
-                      onChange={e => setFormData({ ...formData, thamTraXacMinh: e.target.value })}
-                      placeholder="VD: Đang xác minh, Đã thẩm tra, /..." />
-                    <datalist id="tham-tra-options">
-                      <option value="Đang xác minh" />
-                      <option value="Đang thẩm tra" />
-                      <option value="Đã thẩm tra" />
-                      <option value="/" />
-                    </datalist>
+                    <label>Thời gian hết hạn (tự động +5 năm)</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      value={formData.thoiGianHetHanNhanThucDang}
+                      onChange={e => setFormData({ ...formData, thoiGianHetHanNhanThucDang: e.target.value })}
+                      placeholder="dd/mm/yyyy (tự động tính)"
+                    />
                   </div>
                 </div>
               </div>
@@ -694,8 +704,7 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
                           <th>Ngày Sinh</th>
                           <th>Chi bộ / Đảng bộ</th>
                           <th>Học nhận thức Đảng</th>
-                          <th>Viết lý lịch</th>
-                          <th>Thẩm tra, xác minh</th>
+                          <th>Thời gian hết hạn</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -706,9 +715,8 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
                             <td style={{ fontSize: 'var(--text-xs)' }}>{row.cccd || '—'}</td>
                             <td style={{ fontSize: 'var(--text-xs)' }}>{formatNgaySinh(row.ngaySinh)}</td>
                             <td style={{ fontSize: 'var(--text-xs)' }}>{row.chiBoDangBo}</td>
-                            <td style={{ fontSize: 'var(--text-xs)' }}>{row.thoiGianHocNhanThucDang || '—'}</td>
-                            <td style={{ fontSize: 'var(--text-xs)' }}>{row.vietLyLich || '—'}</td>
-                            <td style={{ fontSize: 'var(--text-xs)' }}>{row.thamTraXacMinh || '—'}</td>
+                            <td style={{ fontSize: 'var(--text-xs)' }}>{formatDateDDMMYYYY(row.thoiGianHocNhanThucDang)}</td>
+                            <td style={{ fontSize: 'var(--text-xs)' }}>{formatDateDDMMYYYY(row.thoiGianHetHanNhanThucDang)}</td>
                           </tr>
                         ))}
                       </tbody>

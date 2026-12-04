@@ -1,6 +1,7 @@
 'use client';
 
 import { STATUS_LABELS, STATUS_ICONS, STATUSES } from '../lib/constants';
+import { formatDateDDMMYYYY } from '../lib/dateUtils';
 
 function getStepClass(trangThai) {
   switch (trangThai) {
@@ -108,7 +109,7 @@ export default function ProcessTimeline({ quyTrinh, compact = false }) {
                   <div className="timeline-item-date">
                     📅 {step.gioCapNhat
                       ? step.gioCapNhat
-                      : new Date(step.ngayCapNhat).toLocaleDateString('vi-VN')}
+                      : formatDateDDMMYYYY(step.ngayCapNhat)}
                     {step.nguoiCapNhat && (
                       <span className="timeline-updater"> — 👤 <strong>{step.nguoiCapNhat}</strong></span>
                     )}

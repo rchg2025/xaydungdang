@@ -6,6 +6,7 @@ import Image from 'next/image';
 import ProcessTimeline from './components/ProcessTimeline';
 import ThemeToggle from './components/ThemeToggle';
 import { searchApplicantsAPI, fetchStats, getCurrentStep, formatNgaySinh } from './lib/apiClient';
+import { formatDateDDMMYYYY } from './lib/dateUtils';
 
 export default function HomePage() {
   const [cccd, setCccd] = useState('');
@@ -309,7 +310,7 @@ export default function HomePage() {
                     <div className="applicant-info-item">
                       <span className="applicant-info-label">Ngày tạo hồ sơ</span>
                       <span className="applicant-info-value">
-                        {new Date(applicant.ngayTao).toLocaleDateString('vi-VN')}
+                        {formatDateDDMMYYYY(applicant.ngayTao)}
                       </span>
                     </div>
                   </div>

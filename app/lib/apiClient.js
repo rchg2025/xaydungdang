@@ -189,16 +189,10 @@ export function getCurrentStep(applicant) {
   return nextStep.soThuTu;
 }
 
+import { formatDateDDMMYYYY } from './dateUtils';
+
 export function formatNgaySinh(val) {
-  if (!val) return '—';
-  const s = String(val).trim();
-  if (!s) return '—';
-  if (/^\d{4}$/.test(s)) return s;
-  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
-    const [y, m, d] = s.split('-');
-    return `${d}/${m}/${y}`;
-  }
-  return s;
+  return formatDateDDMMYYYY(val);
 }
 
 // SuperAdmin constant

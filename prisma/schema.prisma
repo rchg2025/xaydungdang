@@ -53,23 +53,24 @@ model ChiBo {
 }
 
 model Applicant {
-  id                      String        @id @default(cuid())
-  cccd                    String?       @unique
-  hoTen                   String
-  ngaySinh                String?       @default("")
-  soDienThoai             String?       @default("")
-  email                   String?       @default("")
-  chiBoDangBo             String
-  thoiGianHocNhanThucDang String?       @default("")
-  vietLyLich              String?       @default("")
-  thamTraXacMinh          String?       @default("")
-  ngayTao                 String
-  trangThaiDuyet          String        @default("da_duyet") // cho_duyet, da_duyet, tu_choi
-  lyDoTuChoi              String?       @default("")
-  nguoiTaoEmail           String?       @default("")
-  quyTrinh                ProcessStep[]
-  createdAt               DateTime      @default(now())
-  updatedAt               DateTime      @updatedAt
+  id                         String        @id @default(cuid())
+  cccd                       String?       @unique
+  hoTen                      String
+  ngaySinh                   String?       @default("")
+  soDienThoai                String?       @default("")
+  email                      String?       @default("")
+  chiBoDangBo                String
+  thoiGianHocNhanThucDang    String?       @default("")
+  thoiGianHetHanNhanThucDang String?       @default("")
+  vietLyLich                 String?       @default("") // Legacy column kept for non-destructive db push
+  thamTraXacMinh             String?       @default("") // Legacy column kept for non-destructive db push
+  ngayTao                    String
+  trangThaiDuyet             String        @default("da_duyet") // cho_duyet, da_duyet, tu_choi
+  lyDoTuChoi                 String?       @default("")
+  nguoiTaoEmail              String?       @default("")
+  quyTrinh                   ProcessStep[]
+  createdAt                  DateTime      @default(now())
+  updatedAt                  DateTime      @updatedAt
 }
 
 model ProcessStep {

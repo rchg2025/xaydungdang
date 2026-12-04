@@ -1,5 +1,6 @@
 // API: /api/db/applicants/[id] — GET, PUT, DELETE
 import prisma from '../../../../lib/prisma';
+import { normalizeDateInput, calculateExpiryDate } from '../../../../lib/dateUtils';
 
 export async function GET(request, { params }) {
   try {
@@ -61,11 +62,24 @@ export async function PUT(request, { params }) {
       updateData.cccd = normalizedCccd;
     }
 
-    ['hoTen', 'ngaySinh', 'soDienThoai', 'email', 'chiBoDangBo', 'thoiGianHocNhanThucDang', 'vietLyLich', 'thamTraXacMinh', 'lyDoTuChoi'].forEach((field) => {
+    ['hoTen', 'soDienThoai', 'email', 'chiBoDangBo', 'lyDoTuChoi'].forEach((field) => {
       if (field in updateData && updateData[field] !== undefined && updateData[field] !== null) {
         updateData[field] = String(updateData[field]).trim();
       }
     });
+
+    if ('ngaySinh' in updateData) {
+      updateData.ngaySinh = normalizeDateInput(updateData.ngaySinh);
+    }
+    if ('thoiGianHocNhanThucDang' in updateData) {
+      updateData.thoiGianHocNhanThucDang = normalizeDateInput(updateData.thoiGianHocNhanThucDang);
+    }
+    if ('thoiGianHetHanNhanThucDang' in updateData) {
+      updateData.thoiGianHetHanNhanThucDang = normalizeDateInput(updateData.thoiGianHetHanNhanThucDang);
+    }
+    if ('thoiGianHocNhanThucDang' in updateData && !updateData.thoiGianHetHanNhanThucDang) {
+      updateData.thoiGianHetHanNhanThucDang = calculateExpiryDate(updateData.thoiGianHocNhanThucDang);
+    }
     
     const applicant = await prisma.applicant.update({
       where: { id },

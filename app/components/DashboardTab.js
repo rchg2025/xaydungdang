@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from 'react';
 import { getCurrentStep, ROLES } from '../lib/apiClient';
+import { formatDateDDMMYYYY } from '../lib/dateUtils';
 import { DEFAULT_SMART_FILTERS, filterApplicants } from '../lib/applicantFilters';
 import ProcessTimeline from './ProcessTimeline';
 import SmartFilterBar from './SmartFilterBar';
@@ -182,7 +183,7 @@ export default function DashboardTab({ applicants, stats, chiBoList = [], curren
                         )}
                       </td>
                       <td style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)' }}>
-                        {new Date(a.ngayTao).toLocaleDateString('vi-VN')}
+                        {formatDateDDMMYYYY(a.ngayTao)}
                       </td>
                     </tr>
                   );

@@ -1,6 +1,7 @@
 // API: /api/db/applicants — GET all, POST new
 import prisma from '../../../lib/prisma';
 import { seedDatabase } from '../../../lib/seed';
+import { normalizeDateInput, calculateExpiryDate } from '../../../lib/dateUtils';
 
 export async function GET(request) {
   try {
@@ -51,8 +52,7 @@ export async function POST(request) {
       email,
       chiBoDangBo,
       thoiGianHocNhanThucDang,
-      vietLyLich,
-      thamTraXacMinh,
+      thoiGianHetHanNhanThucDang,
       nguoiTaoEmail,
       role,
     } = body;
@@ -60,6 +60,9 @@ export async function POST(request) {
     const cleanHoTen = hoTen ? String(hoTen).trim() : '';
     const cleanChiBo = chiBoDangBo ? String(chiBoDangBo).trim() : '';
     const normalizedCccd = cccd && String(cccd).trim() ? String(cccd).trim() : null;
+    const cleanNgaySinh = normalizeDateInput(ngaySinh);
+    const cleanHocNhanThuc = normalizeDateInput(thoiGianHocNhanThucDang);
+    const cleanHetHanNhanThuc = normalizeDateInput(thoiGianHetHanNhanThucDang) || calculateExpiryDate(cleanHocNhanThuc);
 
     if (!cleanHoTen || !cleanChiBo) {
       return Response.json({ error: 'Thiếu thông tin bắt buộc (Họ và Tên, Chi bộ / Đảng bộ)' }, { status: 400 });
@@ -96,13 +99,12 @@ export async function POST(request) {
       data: {
         cccd: normalizedCccd,
         hoTen: cleanHoTen,
-        ngaySinh: ngaySinh ? String(ngaySinh).trim() : '',
+        ngaySinh: cleanNgaySinh,
         soDienThoai: soDienThoai ? String(soDienThoai).trim() : '',
         email: email ? String(email).trim() : '',
         chiBoDangBo: cleanChiBo,
-        thoiGianHocNhanThucDang: thoiGianHocNhanThucDang ? String(thoiGianHocNhanThucDang).trim() : '',
-        vietLyLich: vietLyLich ? String(vietLyLich).trim() : '',
-        thamTraXacMinh: thamTraXacMinh ? String(thamTraXacMinh).trim() : '',
+        thoiGianHocNhanThucDang: cleanHocNhanThuc,
+        thoiGianHetHanNhanThucDang: cleanHetHanNhanThuc,
         ngayTao: new Date().toISOString().slice(0, 10),
         trangThaiDuyet: initialTrangThaiDuyet,
         nguoiTaoEmail: nguoiTaoEmail || '',

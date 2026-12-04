@@ -170,30 +170,17 @@ export default function SmartFilterBar({
             </div>
 
             <div className="filter-bar-section">
-              <label className="filter-bar-label">✍️ Viết lý lịch</label>
+              <label className="filter-bar-label">⏳ Thời hạn nhận thức Đảng</label>
               <select
                 className="form-input smart-filter-control"
-                value={filters.vietLyLich}
-                onChange={(e) => updateField('vietLyLich', e.target.value)}
+                value={filters.hanNhanThuc}
+                onChange={(e) => updateField('hanNhanThuc', e.target.value)}
               >
                 <option value="">Tất cả</option>
-                <option value="da_viet">Đã viết</option>
-                <option value="chua_viet">Chưa viết / Trống</option>
-              </select>
-            </div>
-
-            <div className="filter-bar-section">
-              <label className="filter-bar-label">🔍 Thẩm tra, xác minh</label>
-              <select
-                className="form-input smart-filter-control"
-                value={filters.thamTra}
-                onChange={(e) => updateField('thamTra', e.target.value)}
-              >
-                <option value="">Tất cả</option>
-                <option value="dang_xac_minh">Đang xác minh</option>
-                <option value="dang_tham_tra">Đang thẩm tra</option>
-                <option value="da_tham_tra">Đã thẩm tra</option>
-                <option value="chua_co">Chưa thực hiện / Trống</option>
+                <option value="valid">Còn hạn</option>
+                <option value="expiring_soon">Sắp hết hạn (≤ 6 tháng)</option>
+                <option value="expired">Đã hết hạn</option>
+                <option value="none">Chưa có ngày hết hạn</option>
               </select>
             </div>
           </div>

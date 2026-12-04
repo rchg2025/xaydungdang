@@ -1,6 +1,7 @@
 'use client';
 import { useState, useMemo } from 'react';
 import { ROLES, getCurrentStep } from '../lib/apiClient';
+import { formatDateDDMMYYYY } from '../lib/dateUtils';
 import { getApplicantStatus } from '../lib/applicantFilters';
 import { exportApplicantsToXlsx } from '../lib/excelUtils';
 import Pagination, { DEFAULT_PAGE_SIZE } from './Pagination';
@@ -274,7 +275,7 @@ export default function ReportTab({ applicants, chiBoList, currentUser }) {
                               <td style={{ fontWeight: '600' }}>{a.hoTen}</td>
                               <td style={{ fontSize: 'var(--text-xs)' }}>{a.cccd || '—'}</td>
                               <td style={{ fontSize: 'var(--text-xs)' }}>{a.chiBoDangBo}</td>
-                              <td style={{ fontSize: 'var(--text-xs)' }}>{new Date(a.ngayTao).toLocaleDateString('vi-VN')}</td>
+                              <td style={{ fontSize: 'var(--text-xs)' }}>{formatDateDDMMYYYY(a.ngayTao)}</td>
                               <td>
                                 {st === 'huy_ho_so' ? (
                                   <span className="status-badge status-huy_ho_so">✕ Bị từ chối</span>

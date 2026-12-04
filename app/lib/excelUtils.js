@@ -3,6 +3,7 @@
 // =============================================
 
 import { STATUSES } from './constants';
+import { normalizeDateInput, calculateExpiryDate, getEffectiveExpiryDate } from './dateUtils';
 
 // ---- Tiêu đề cột xuất file ----
 const EXPORT_HEADERS = [
@@ -14,8 +15,7 @@ const EXPORT_HEADERS = [
   'Email',
   'Chi bộ / Đảng bộ',
   'Thời gian học lớp nhận thức Đảng',
-  'Viết lý lịch người xin vào Đảng',
-  'Thẩm tra, xác minh',
+  'Thời gian hết hạn',
   'Ngày Tạo Hồ Sơ',
   'Tiến Độ (%)',
   'Bước Hiện Tại',
@@ -32,8 +32,7 @@ export const IMPORT_TEMPLATE_HEADERS = [
   'Email',
   'Chi bộ / Đảng bộ',
   'Thời gian học lớp nhận thức Đảng',
-  'Viết lý lịch người xin vào Đảng',
-  'Thẩm tra, xác minh',
+  'Thời gian hết hạn',
 ];
 
 // ---- Lấy trạng thái tổng thể ----
@@ -80,14 +79,13 @@ export async function exportApplicantsToXlsx(applicants, label) {
     STT: i + 1,
     'Họ và Tên': a.hoTen || '',
     'Số Căn cước': a.cccd || '',
-    'Ngày Sinh': a.ngaySinh || '',
+    'Ngày Sinh': normalizeDateInput(a.ngaySinh),
     'Số Điện Thoại': a.soDienThoai || '',
     Email: a.email || '',
     'Chi bộ / Đảng bộ': a.chiBoDangBo || '',
-    'Thời gian học lớp nhận thức Đảng': a.thoiGianHocNhanThucDang || '',
-    'Viết lý lịch người xin vào Đảng': a.vietLyLich || '',
-    'Thẩm tra, xác minh': a.thamTraXacMinh || '',
-    'Ngày Tạo Hồ Sơ': a.ngayTao || '',
+    'Thời gian học lớp nhận thức Đảng': normalizeDateInput(a.thoiGianHocNhanThucDang),
+    'Thời gian hết hạn': getEffectiveExpiryDate(a),
+    'Ngày Tạo Hồ Sơ': normalizeDateInput(a.ngayTao),
     'Tiến Độ (%)': getProgress(a),
     'Bước Hiện Tại': getCurrentStepLabel(a),
     'Trạng Thái': getOverallStatus(a),
@@ -105,8 +103,7 @@ export async function exportApplicantsToXlsx(applicants, label) {
     { wch: 28 },  // Email
     { wch: 36 },  // Chi bộ / Đảng bộ
     { wch: 30 },  // Thời gian học lớp nhận thức Đảng
-    { wch: 28 },  // Viết lý lịch người xin vào Đảng
-    { wch: 22 },  // Thẩm tra, xác minh
+    { wch: 18 },  // Thời gian hết hạn
     { wch: 16 },  // Ngày Tạo Hồ Sơ
     { wch: 12 },  // Tiến Độ (%)
     { wch: 14 },  // Bước Hiện Tại
@@ -142,19 +139,18 @@ export async function exportApplicantsToXlsx(applicants, label) {
       STT: 1,
       'Họ và Tên': 'Nguyễn Văn A',
       'Số Căn cước': '079201001234',
-      'Ngày Sinh': '1998-05-15',
+      'Ngày Sinh': '15/05/1998',
       'Số Điện Thoại': '0901234567',
       Email: 'example@email.com',
       'Chi bộ / Đảng bộ': 'Chi bộ khu phố 2',
-      'Thời gian học lớp nhận thức Đảng': '2026-04-01',
-      'Viết lý lịch người xin vào Đảng': 'Đã viết',
-      'Thẩm tra, xác minh': 'Đang xác minh',
+      'Thời gian học lớp nhận thức Đảng': '01/04/2026',
+      'Thời gian hết hạn': '01/04/2031',
     },
   ];
   const ws3 = XLSX.utils.json_to_sheet(templateRows, { header: IMPORT_TEMPLATE_HEADERS });
   ws3['!cols'] = [
     { wch: 6 }, { wch: 25 }, { wch: 16 }, { wch: 14 }, { wch: 15 },
-    { wch: 28 }, { wch: 36 }, { wch: 30 }, { wch: 28 }, { wch: 22 },
+    { wch: 28 }, { wch: 36 }, { wch: 30 }, { wch: 18 },
   ];
 
   // --- Workbook ---
@@ -174,11 +170,11 @@ export async function exportApplicantsToXlsx(applicants, label) {
 export async function exportImportTemplate(chiBoDangBo = '') {
   const XLSX = await import('xlsx');
   const rows = [
-    ['LƯU Ý: Điền từ hàng 3 trở đi. Họ và Tên và Chi bộ / Đảng bộ là bắt buộc. Số Căn cước (12 số) và Ngày Sinh (YYYY-MM-DD hoặc năm sinh) có thể để trống.'],
+    ['LƯU Ý: Điền từ hàng 3 trở đi. Họ và Tên, Chi bộ / Đảng bộ là bắt buộc. Định dạng ngày dd/mm/yyyy (VD: 01/04/2026). Thời gian hết hạn tự động +5 năm nếu để trống.'],
     IMPORT_TEMPLATE_HEADERS,
   ];
   if (chiBoDangBo) {
-    rows.push([1, '', '', '', '', '', chiBoDangBo, '', '', '']);
+    rows.push([1, '', '', '', '', '', chiBoDangBo, '', '']);
   }
 
   const note = XLSX.utils.aoa_to_sheet(rows);
@@ -191,10 +187,9 @@ export async function exportImportTemplate(chiBoDangBo = '') {
     { wch: 28 }, // Email
     { wch: 36 }, // Chi bộ / Đảng bộ
     { wch: 30 }, // Thời gian học lớp nhận thức Đảng
-    { wch: 28 }, // Viết lý lịch người xin vào Đảng
-    { wch: 22 }, // Thẩm tra, xác minh
+    { wch: 18 }, // Thời gian hết hạn
   ];
-  note['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 9 } }];
+  note['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 8 } }];
 
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, note, 'Mẫu Nhập Liệu');
@@ -213,7 +208,7 @@ const normalizeHeader = (h) =>
 const HEADER_ALIASES = {
   hoTen: ['họ và tên', 'họ tên', 'ho va ten', 'ho ten'],
   cccd: ['số căn cước', 'căn cước', 'số cccd', 'cccd', 'so cccd', 'so can cuoc'],
-  ngaySinh: ['ngày sinh', 'ngày sinh (yyyy-mm-dd)', 'ngay sinh', 'năm sinh'],
+  ngaySinh: ['ngày sinh', 'ngày sinh (yyyy-mm-dd)', 'ngày sinh (dd/mm/yyyy)', 'ngay sinh', 'năm sinh'],
   soDienThoai: ['số điện thoại', 'so dien thoai', 'sđt', 'sdt', 'điện thoại'],
   email: ['email'],
   chiBoDangBo: ['chi bộ / đảng bộ', 'chi bộ/đảng bộ', 'chi bộ', 'chi bo / dang bo', 'chi bo'],
@@ -222,18 +217,13 @@ const HEADER_ALIASES = {
     'thoi gian hoc lop nhan thuc dang',
     'học lớp nhận thức đảng',
   ],
-  vietLyLich: [
-    'viết lý lịch người xin vào đảng',
-    'viet ly lich nguoi xin vao dang',
-    'viết lý lịch',
-  ],
-  thamTraXacMinh: [
-    'thẩm tra, xác minh',
-    'thẩm tra xác minh',
-    'tham tra, xac minh',
-    'tham tra xac minh',
-    'tiến độ hồ sơ',
-    'tien do ho so',
+  thoiGianHetHanNhanThucDang: [
+    'thời gian hết hạn',
+    'thời gian hết hạn nhận thức đảng',
+    'ngày hết hạn',
+    'hết hạn',
+    'thoi gian het han',
+    'ngay het han',
   ],
 };
 
@@ -318,18 +308,18 @@ export async function parseXlsxFile(file) {
 
       const hoTen = getVal('hoTen');
       const cccd = getVal('cccd');
-      const ngaySinh = getVal('ngaySinh');
+      const ngaySinh = normalizeDateInput(getVal('ngaySinh'));
       const soDienThoai = getVal('soDienThoai');
       const email = getVal('email');
       const chiBoDangBo = getVal('chiBoDangBo');
-      const thoiGianHocNhanThucDang = getVal('thoiGianHocNhanThucDang');
-      const vietLyLich = getVal('vietLyLich');
-      const thamTraXacMinh = getVal('thamTraXacMinh');
+      const thoiGianHocNhanThucDang = normalizeDateInput(getVal('thoiGianHocNhanThucDang'));
+      const rawHetHan = normalizeDateInput(getVal('thoiGianHetHanNhanThucDang'));
+      const thoiGianHetHanNhanThucDang = rawHetHan || calculateExpiryDate(thoiGianHocNhanThucDang);
 
       // Bỏ qua dòng hoàn toàn trống
       const hasAnyData = [
         hoTen, cccd, ngaySinh, soDienThoai, email, chiBoDangBo,
-        thoiGianHocNhanThucDang, vietLyLich, thamTraXacMinh,
+        thoiGianHocNhanThucDang, thoiGianHetHanNhanThucDang,
       ].some(Boolean);
       if (!hasAnyData) continue;
 
@@ -356,8 +346,7 @@ export async function parseXlsxFile(file) {
         email,
         chiBoDangBo,
         thoiGianHocNhanThucDang,
-        vietLyLich,
-        thamTraXacMinh,
+        thoiGianHetHanNhanThucDang,
       });
     }
 
