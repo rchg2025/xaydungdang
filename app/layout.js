@@ -24,8 +24,12 @@ export const metadata = {
     google: 'Cx6XkiddX1vPfqrc1j8f4lbTWOGqkMrwFYMFngZ2jpg',
   },
   icons: {
-    icon: 'https://dangbo.phuongchanhhung.vn/wp-content/uploads/2026/02/cropped-dangbo-phuongchanhhung-vn.webp',
-    apple: 'https://dangbo.phuongchanhhung.vn/wp-content/uploads/2026/02/cropped-dangbo-phuongchanhhung-vn.webp',
+    icon: [
+      { url: '/icon-flag.png?v=2', type: 'image/png' },
+      { url: '/favicon.ico?v=2', sizes: 'any' },
+    ],
+    shortcut: '/favicon.ico?v=2',
+    apple: '/apple-icon.png?v=2',
   },
 };
 
