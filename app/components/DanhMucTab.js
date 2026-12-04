@@ -19,11 +19,35 @@ import {
   parseXlsxFileChiBo
 } from '../lib/excelUtils';
 
+const PAGE_SIZE = 10;
+
+function DanhMucPaginator({ page, totalPages, totalItems, unitLabel, onPage }) {
+  if (totalItems <= PAGE_SIZE) return null;
+  const start = (page - 1) * PAGE_SIZE + 1;
+  const end = Math.min(page * PAGE_SIZE, totalItems);
+  return (
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginTop: '12px' }}>
+      <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)' }}>
+        Hiển thị {start}–{end} / {totalItems} {unitLabel}
+      </span>
+      <div className="pagination" style={{ padding: '0' }}>
+        <button className="page-btn" onClick={() => onPage(Math.max(1, page - 1))} disabled={page === 1}>← Trước</button>
+        {Array.from({ length: totalPages }, (_, i) => i + 1).map(p => (
+          <button key={p} className={`page-btn ${page === p ? 'active' : ''}`} onClick={() => onPage(p)}>{p}</button>
+        ))}
+        <button className="page-btn" onClick={() => onPage(Math.min(totalPages, page + 1))} disabled={page === totalPages}>Tiếp →</button>
+      </div>
+    </div>
+  );
+}
+
 // =============================================
 // Danh Mục Tab Component
 // =============================================
 export default function DanhMucTab({ onAlert, onChiBoChanged, onReload }) {
   const [subTab, setSubTab] = useState('quyTrinh');
+  const [stepPage, setStepPage] = useState(1);
+  const [chiBoPage, setChiBoPage] = useState(1);
 
   // ---- Quy trình state ----
   const [steps, setSteps] = useState([]);
@@ -257,6 +281,9 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload }) {
   const filteredSteps = steps.filter(s =>
     s.tenQuyTrinh.toLowerCase().includes(stepSearch.toLowerCase())
   );
+  const totalStepPages = Math.max(1, Math.ceil(filteredSteps.length / PAGE_SIZE));
+  const safeStepPage = Math.min(stepPage, totalStepPages);
+  const pagedSteps = filteredSteps.slice((safeStepPage - 1) * PAGE_SIZE, safeStepPage * PAGE_SIZE);
 
   const filteredChiBo = [...chiBoList]
     .reverse() // Mới nhất lên đầu
@@ -264,6 +291,9 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload }) {
       (cb.ten || '').toLowerCase().includes(chiBoSearch.toLowerCase()) ||
       (cb.biThu || '').toLowerCase().includes(chiBoSearch.toLowerCase())
     );
+  const totalChiBoPages = Math.max(1, Math.ceil(filteredChiBo.length / PAGE_SIZE));
+  const safeChiBoPage = Math.min(chiBoPage, totalChiBoPages);
+  const pagedChiBo = filteredChiBo.slice((safeChiBoPage - 1) * PAGE_SIZE, safeChiBoPage * PAGE_SIZE);
 
   return (
     <div className="danhmuc-container">
@@ -362,7 +392,7 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload }) {
                 type="text"
                 placeholder="Tìm kiếm bước quy trình..."
                 value={stepSearch}
-                onChange={(e) => setStepSearch(e.target.value)}
+                onChange={(e) => { setStepSearch(e.target.value); setStepPage(1); }}
               />
             </div>
             <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)' }}>
@@ -378,77 +408,89 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload }) {
               <p>Thêm bước quy trình đầu tiên ở trên</p>
             </div>
           ) : (
-            <div className="danhmuc-list">
-              {filteredSteps.map((step, idx) => (
-                <div
-                  key={step.id || step.soThuTu}
-                  className={`danhmuc-item ${draggedItemIdx === idx ? 'dragging' : ''} ${dragOverItemIdx === idx ? 'drag-over' : ''}`}
-                  draggable={stepSearch === ''}
-                  onDragStart={(e) => handleDragStart(e, idx)}
-                  onDragEnter={(e) => handleDragEnter(e, idx)}
-                  onDragEnd={handleDragEnd}
-                  onDragOver={(e) => e.preventDefault()}
-                  style={{ opacity: draggedItemIdx === idx ? 0.5 : 1 }}
-                >
-                  {/* Drag Handle */}
+            <>
+              <div className="danhmuc-list">
+                {pagedSteps.map((step, idx) => {
+                  const actualIdx = (safeStepPage - 1) * PAGE_SIZE + idx;
+                  return (
                   <div
-                    className="danhmuc-drag-handle"
-                    style={{ padding: '0 8px', color: '#999', cursor: stepSearch === '' ? 'grab' : 'default', fontSize: '1.2rem' }}
-                    title={stepSearch === '' ? "Kéo thả để đổi vị trí" : "Không thể kéo thả khi đang tìm kiếm"}
+                    key={step.id || step.soThuTu}
+                    className={`danhmuc-item ${draggedItemIdx === actualIdx ? 'dragging' : ''} ${dragOverItemIdx === actualIdx ? 'drag-over' : ''}`}
+                    draggable={stepSearch === ''}
+                    onDragStart={(e) => handleDragStart(e, actualIdx)}
+                    onDragEnter={(e) => handleDragEnter(e, actualIdx)}
+                    onDragEnd={handleDragEnd}
+                    onDragOver={(e) => e.preventDefault()}
+                    style={{ opacity: draggedItemIdx === actualIdx ? 0.5 : 1 }}
                   >
-                    ☰
-                  </div>
+                    {/* Drag Handle */}
+                    <div
+                      className="danhmuc-drag-handle"
+                      style={{ padding: '0 8px', color: '#999', cursor: stepSearch === '' ? 'grab' : 'default', fontSize: '1.2rem' }}
+                      title={stepSearch === '' ? "Kéo thả để đổi vị trí" : "Không thể kéo thả khi đang tìm kiếm"}
+                    >
+                      ☰
+                    </div>
 
-                  {/* Step number */}
-                  <div className="danhmuc-item-number">{step.soThuTu}</div>
+                    {/* Step number */}
+                    <div className="danhmuc-item-number">{step.soThuTu}</div>
 
-                  {/* Inline edit or display */}
-                  {editingStep?.soThuTu === step.soThuTu ? (
-                    <form onSubmit={handleSaveStep} className="danhmuc-inline-edit">
-                      <input
-                        type="text"
-                        className="form-input"
-                        value={editStepName}
-                        onChange={(e) => setEditStepName(e.target.value)}
-                        autoFocus
-                        required
-                        id={`edit-step-${step.soThuTu}`}
-                      />
-                      <button type="submit" className="btn btn-sm btn-primary">Lưu</button>
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-secondary"
-                        onClick={() => setEditingStep(null)}
-                      >
-                        Hủy
-                      </button>
-                    </form>
-                  ) : (
-                    <>
-                      <div className="danhmuc-item-name">{step.tenQuyTrinh}</div>
-                      <div className="danhmuc-item-actions">
+                    {/* Inline edit or display */}
+                    {editingStep?.soThuTu === step.soThuTu ? (
+                      <form onSubmit={handleSaveStep} className="danhmuc-inline-edit">
+                        <input
+                          type="text"
+                          className="form-input"
+                          value={editStepName}
+                          onChange={(e) => setEditStepName(e.target.value)}
+                          autoFocus
+                          required
+                          id={`edit-step-${step.soThuTu}`}
+                        />
+                        <button type="submit" className="btn btn-sm btn-primary">Lưu</button>
                         <button
+                          type="button"
                           className="btn btn-sm btn-secondary"
-                          onClick={() => handleEditStep(step)}
-                          title="Sửa tên"
-                          id={`btn-edit-step-${step.soThuTu}`}
+                          onClick={() => setEditingStep(null)}
                         >
-                          ✏️
+                          Hủy
                         </button>
-                        <button
-                          className="btn btn-sm btn-danger"
-                          onClick={() => setDeletingStep(step)}
-                          title="Xóa bước"
-                          id={`btn-delete-step-${step.soThuTu}`}
-                        >
-                          🗑️
-                        </button>
-                      </div>
-                    </>
-                  )}
-                </div>
-              ))}
-            </div>
+                      </form>
+                    ) : (
+                      <>
+                        <div className="danhmuc-item-name">{step.tenQuyTrinh}</div>
+                        <div className="danhmuc-item-actions">
+                          <button
+                            className="btn btn-sm btn-secondary"
+                            onClick={() => handleEditStep(step)}
+                            title="Sửa tên"
+                            id={`btn-edit-step-${step.soThuTu}`}
+                          >
+                            ✏️
+                          </button>
+                          <button
+                            className="btn btn-sm btn-danger"
+                            onClick={() => setDeletingStep(step)}
+                            title="Xóa bước"
+                            id={`btn-delete-step-${step.soThuTu}`}
+                          >
+                            🗑️
+                          </button>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                  );
+                })}
+              </div>
+              <DanhMucPaginator
+                page={safeStepPage}
+                totalPages={totalStepPages}
+                totalItems={filteredSteps.length}
+                unitLabel="bước"
+                onPage={setStepPage}
+              />
+            </>
           )}
 
           {/* Info note */}
@@ -593,7 +635,7 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload }) {
                 type="text"
                 placeholder="Tìm kiếm chi bộ, bí thư..."
                 value={chiBoSearch}
-                onChange={(e) => setChiBoSearch(e.target.value)}
+                onChange={(e) => { setChiBoSearch(e.target.value); setChiBoPage(1); }}
               />
             </div>
             <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)' }}>
@@ -609,65 +651,77 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload }) {
               <p>Thêm chi bộ/đảng bộ đầu tiên ở trên</p>
             </div>
           ) : (
-            <div className="danhmuc-list">
-              {filteredChiBo.map((cb, idx) => (
-                <div key={cb.ten} className="danhmuc-item chibo-item-rich">
-                  {/* Index */}
-                  <div className="danhmuc-item-number">{idx + 1}</div>
+            <>
+              <div className="danhmuc-list">
+                {pagedChiBo.map((cb, idx) => {
+                  const rowNum = (safeChiBoPage - 1) * PAGE_SIZE + idx + 1;
+                  return (
+                  <div key={cb.ten} className="danhmuc-item chibo-item-rich">
+                    {/* Index */}
+                    <div className="danhmuc-item-number">{rowNum}</div>
 
-                  {/* Type badge */}
-                  <div className="danhmuc-chibo-type-badge">
-                    {(cb.ten || '').startsWith('Đảng bộ') ? (
-                      <span className="danhmuc-type-tag danhmuc-type-dangbo">Đảng bộ</span>
-                    ) : (
-                      <span className="danhmuc-type-tag danhmuc-type-chibo">Chi bộ</span>
-                    )}
-                  </div>
-
-                  {/* Info */}
-                  <div className="chibo-info">
-                    <div className="danhmuc-item-name">{cb.ten}</div>
-                    <div className="chibo-meta">
-                      {cb.biThu && (
-                        <span className="chibo-meta-chip">👤 Bí thư: <strong>{cb.biThu}</strong></span>
-                      )}
-                      {cb.chanhVanPhong && (
-                        <span className="chibo-meta-chip">💼 CVP: <strong>{cb.chanhVanPhong}</strong></span>
-                      )}
-                      {cb.soDienThoai && (
-                        <span className="chibo-meta-chip">📞 <a href={`tel:${cb.soDienThoai}`}>{cb.soDienThoai}</a></span>
-                      )}
-                      {cb.email && (
-                        <span className="chibo-meta-chip">📧 <a href={`mailto:${cb.email}`}>{cb.email}</a></span>
-                      )}
-                      {!cb.biThu && !cb.chanhVanPhong && !cb.soDienThoai && !cb.email && (
-                        <span className="chibo-meta-empty">Chưa có thông tin liên hệ</span>
+                    {/* Type badge */}
+                    <div className="danhmuc-chibo-type-badge">
+                      {(cb.ten || '').startsWith('Đảng bộ') ? (
+                        <span className="danhmuc-type-tag danhmuc-type-dangbo">Đảng bộ</span>
+                      ) : (
+                        <span className="danhmuc-type-tag danhmuc-type-chibo">Chi bộ</span>
                       )}
                     </div>
-                  </div>
 
-                  {/* Actions */}
-                  <div className="danhmuc-item-actions">
-                    <button
-                      className="btn btn-sm btn-secondary"
-                      onClick={() => handleEditChiBo(cb)}
-                      title="Sửa thông tin"
-                      id={`btn-edit-chibo-${idx}`}
-                    >
-                      ✏️
-                    </button>
-                    <button
-                      className="btn btn-sm btn-danger"
-                      onClick={() => setDeletingChiBo(cb.ten)}
-                      title="Xóa"
-                      id={`btn-delete-chibo-${idx}`}
-                    >
-                      🗑️
-                    </button>
+                    {/* Info */}
+                    <div className="chibo-info">
+                      <div className="danhmuc-item-name">{cb.ten}</div>
+                      <div className="chibo-meta">
+                        {cb.biThu && (
+                          <span className="chibo-meta-chip">👤 Bí thư: <strong>{cb.biThu}</strong></span>
+                        )}
+                        {cb.chanhVanPhong && (
+                          <span className="chibo-meta-chip">💼 CVP: <strong>{cb.chanhVanPhong}</strong></span>
+                        )}
+                        {cb.soDienThoai && (
+                          <span className="chibo-meta-chip">📞 <a href={`tel:${cb.soDienThoai}`}>{cb.soDienThoai}</a></span>
+                        )}
+                        {cb.email && (
+                          <span className="chibo-meta-chip">📧 <a href={`mailto:${cb.email}`}>{cb.email}</a></span>
+                        )}
+                        {!cb.biThu && !cb.chanhVanPhong && !cb.soDienThoai && !cb.email && (
+                          <span className="chibo-meta-empty">Chưa có thông tin liên hệ</span>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Actions */}
+                    <div className="danhmuc-item-actions">
+                      <button
+                        className="btn btn-sm btn-secondary"
+                        onClick={() => handleEditChiBo(cb)}
+                        title="Sửa thông tin"
+                        id={`btn-edit-chibo-${rowNum - 1}`}
+                      >
+                        ✏️
+                      </button>
+                      <button
+                        className="btn btn-sm btn-danger"
+                        onClick={() => setDeletingChiBo(cb.ten)}
+                        title="Xóa"
+                        id={`btn-delete-chibo-${rowNum - 1}`}
+                      >
+                        🗑️
+                      </button>
+                    </div>
                   </div>
-                </div>
-              ))}
-            </div>
+                  );
+                })}
+              </div>
+              <DanhMucPaginator
+                page={safeChiBoPage}
+                totalPages={totalChiBoPages}
+                totalItems={filteredChiBo.length}
+                unitLabel="đơn vị"
+                onPage={setChiBoPage}
+              />
+            </>
           )}
 
           {/* Info note */}
