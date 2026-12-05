@@ -924,7 +924,12 @@ export default function AdminPage() {
           <DriveTab onAlert={setAlert} currentUser={currentUser} />
         )}
         {activeTab === 'backup' && userIsAdmin && (
-          <BackupTab onAlert={setAlert} onGoToDrive={() => changeTab('drive')} currentUser={currentUser} />
+          <BackupTab
+            onAlert={setAlert}
+            onGoToDrive={() => changeTab('drive')}
+            onReload={loadData}
+            currentUser={currentUser}
+          />
         )}
 
         {/* ====== PROFILE MODAL ====== */}

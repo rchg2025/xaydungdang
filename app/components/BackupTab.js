@@ -1,11 +1,13 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   fetchBackupStatus,
   saveBackupConfig,
   runBackupNow,
   deleteBackupFile,
+  restoreBackupFromDrive,
+  restoreBackupFromFile,
 } from '../lib/apiClient';
 import SmartCombobox from './SmartCombobox';
 import Pagination, { DEFAULT_PAGE_SIZE } from './Pagination';
@@ -24,6 +26,7 @@ const FREQUENCY_LABELS = {
   weekly: '📆 Hàng tuần',
   monthly: '🗓️ Hàng tháng',
   quarterly: '📊 Hàng quý',
+  restore: '♻️ Khôi phục',
 };
 
 const WEEKDAY_OPTIONS = [
@@ -75,12 +78,21 @@ function formatDateTimeVN(iso) {
   return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-export default function BackupTab({ onAlert, onGoToDrive, currentUser }) {
+export default function BackupTab({ onAlert, onGoToDrive, onReload, currentUser }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [running, setRunning] = useState(false);
   const [deletingId, setDeletingId] = useState('');
   const [showHistory, setShowHistory] = useState(false);
+  const [restoreTarget, setRestoreTarget] = useState(null); // { mode: 'drive'|'file', file?, driveFile? }
+  const [restoreOpts, setRestoreOpts] = useState({
+    restoreDb: true,
+    restoreCode: false,
+    createSafetyBackup: true,
+    confirmText: '',
+  });
+  const [restoring, setRestoring] = useState(false);
+  const restoreFileInputRef = useRef(null);
 
   const [form, setForm] = useState({
     BACKUP_ENABLED: 'false',
@@ -189,6 +201,93 @@ export default function BackupTab({ onAlert, onGoToDrive, currentUser }) {
       onAlert?.({ type: 'error', message: err.message });
     } finally {
       setDeletingId('');
+    }
+  };
+
+  const openDriveRestoreModal = (driveFile) => {
+    setRestoreTarget({
+      mode: 'drive',
+      name: driveFile.name,
+      size: driveFile.size,
+      createdTime: driveFile.createdTime,
+      driveFile,
+      isArchive: true,
+    });
+    setRestoreOpts({
+      restoreDb: true,
+      restoreCode: false,
+      createSafetyBackup: Boolean(form.GDRIVE_CONFIGURED),
+      confirmText: '',
+    });
+  };
+
+  const handleUploadFileSelected = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const lower = file.name.toLowerCase();
+    const isArchive = lower.endsWith('.tar.gz') || lower.endsWith('.tgz');
+    if (!isArchive && !lower.endsWith('.sql') && !lower.endsWith('.json')) {
+      onAlert?.({ type: 'error', message: 'Chỉ hỗ trợ tệp sao lưu .tar.gz, .tgz, .sql hoặc .json.' });
+      return;
+    }
+    setRestoreTarget({
+      mode: 'file',
+      name: file.name,
+      size: file.size,
+      file,
+      isArchive,
+    });
+    setRestoreOpts({
+      restoreDb: true,
+      restoreCode: false,
+      createSafetyBackup: Boolean(form.GDRIVE_CONFIGURED),
+      confirmText: '',
+    });
+  };
+
+  const handleConfirmRestore = async (e) => {
+    e.preventDefault();
+    if (!restoreTarget) return;
+    if (!restoreOpts.restoreDb && !restoreOpts.restoreCode) {
+      onAlert?.({ type: 'error', message: 'Vui lòng chọn khôi phục ít nhất Database hoặc Mã nguồn.' });
+      return;
+    }
+    if (restoreOpts.confirmText.trim().toUpperCase() !== 'KHOI PHUC') {
+      onAlert?.({ type: 'error', message: 'Vui lòng nhập chính xác "KHOI PHUC" để xác nhận.' });
+      return;
+    }
+
+    setRestoring(true);
+    try {
+      let res;
+      if (restoreTarget.mode === 'drive') {
+        res = await restoreBackupFromDrive({
+          driveFileId: restoreTarget.driveFile.id,
+          fileName: restoreTarget.name,
+          restoreDb: restoreOpts.restoreDb,
+          restoreCode: restoreOpts.restoreCode,
+          createSafetyBackup: restoreOpts.createSafetyBackup,
+        });
+      } else {
+        const fd = new FormData();
+        fd.append('file', restoreTarget.file);
+        fd.append('restoreDb', String(restoreOpts.restoreDb));
+        fd.append('restoreCode', String(restoreOpts.restoreCode));
+        fd.append('createSafetyBackup', String(restoreOpts.createSafetyBackup));
+        res = await restoreBackupFromFile(fd);
+      }
+      onAlert?.({
+        type: 'success',
+        message: res?.message || `Đã khôi phục thành công từ bản sao lưu "${restoreTarget.name}".`,
+      });
+      setRestoreTarget(null);
+      await loadData();
+      if (onReload) await onReload();
+    } catch (err) {
+      onAlert?.({ type: 'error', message: err.message });
+    } finally {
+      setRestoring(false);
     }
   };
 
@@ -450,9 +549,26 @@ export default function BackupTab({ onAlert, onGoToDrive, currentUser }) {
               Các tệp nén <code>.tar.gz</code> đang lưu trữ trên Google Drive (tự động xóa bản cũ nhất khi vượt quá giới hạn).
             </p>
           </div>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={loadData}>
-            🔄 Làm mới
-          </button>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+            <input
+              ref={restoreFileInputRef}
+              type="file"
+              accept=".tar.gz,.tgz,.sql,.json"
+              style={{ display: 'none' }}
+              onChange={handleUploadFileSelected}
+            />
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => restoreFileInputRef.current?.click()}
+              title="Tải lên tệp .tar.gz, .sql hoặc .json để khôi phục"
+            >
+              📤 Khôi phục từ tệp tải lên
+            </button>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={loadData}>
+              🔄 Làm mới
+            </button>
+          </div>
         </div>
 
         {driveError && (
@@ -495,6 +611,15 @@ export default function BackupTab({ onAlert, onGoToDrive, currentUser }) {
                     <td style={{ whiteSpace: 'nowrap', fontSize: 'var(--text-xs)' }}>{formatDateTimeVN(f.createdTime)}</td>
                     <td>
                       <div className="table-actions" style={{ justifyContent: 'flex-end' }}>
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          onClick={() => openDriveRestoreModal(f)}
+                          disabled={restoring || deletingId === f.id}
+                          title="Khôi phục dữ liệu từ bản sao lưu này"
+                        >
+                          ♻️ Khôi phục
+                        </button>
                         <a
                           href={`/api/backup/file?fileId=${encodeURIComponent(f.id)}`}
                           className="btn btn-secondary btn-sm"
@@ -607,10 +732,134 @@ export default function BackupTab({ onAlert, onGoToDrive, currentUser }) {
         open={showHistory}
         onClose={() => setShowHistory(false)}
         title="🕒 Lịch sử thao tác — Sao lưu & Phục hồi"
-        subtitle="Lịch sử cấu hình lịch sao lưu và thực hiện sao lưu lên Google Drive"
+        subtitle="Lịch sử cấu hình lịch sao lưu và thực hiện sao lưu / khôi phục dữ liệu"
         modules="backup"
         currentUser={currentUser}
       />
+
+      {/* ====== MODAL XÁC NHẬN KHÔI PHỤC DỮ LIỆU ====== */}
+      {restoreTarget && (
+        <div className="modal-overlay" onClick={() => !restoring && setRestoreTarget(null)}>
+          <div className="modal" style={{ maxWidth: '540px' }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3 style={{ margin: 0 }}>♻️ Khôi phục dữ liệu từ bản sao lưu</h3>
+              <button
+                type="button"
+                className="modal-close"
+                onClick={() => !restoring && setRestoreTarget(null)}
+                disabled={restoring}
+              >
+                ✕
+              </button>
+            </div>
+            <form onSubmit={handleConfirmRestore}>
+              <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                <div className="alert alert-error" style={{ margin: 0, fontSize: 'var(--text-xs)', lineHeight: 1.5 }}>
+                  ⚠️ <strong>Cảnh báo quan trọng:</strong> Khôi phục Database sẽ <strong>ghi đè toàn bộ dữ liệu hiện tại</strong> (hồ sơ, quy trình, chi bộ, thành viên, cấu hình) bằng dữ liệu tại thời điểm sao lưu.
+                </div>
+
+                <div
+                  style={{
+                    padding: '0.875rem 1rem',
+                    borderRadius: 'var(--radius-md)',
+                    background: 'var(--color-bg-primary)',
+                    border: '1px solid var(--color-border)',
+                    fontSize: 'var(--text-xs)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '4px',
+                  }}
+                >
+                  <div>
+                    <strong>Nguồn:</strong> {restoreTarget.mode === 'drive' ? '☁️ Google Drive' : '📤 Tệp tải lên từ máy'}
+                  </div>
+                  <div>
+                    <strong>Tên tệp:</strong> <code style={{ wordBreak: 'break-all' }}>{restoreTarget.name}</code>
+                  </div>
+                  <div>
+                    <strong>Dung lượng:</strong> {formatBytes(restoreTarget.size)}
+                    {restoreTarget.createdTime && (
+                      <> &nbsp;·&nbsp; <strong>Tạo lúc:</strong> {formatDateTimeVN(restoreTarget.createdTime)}</>
+                    )}
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: 'var(--text-sm)', fontWeight: 500 }}>
+                    <input
+                      type="checkbox"
+                      checked={restoreOpts.restoreDb}
+                      onChange={(e) => setRestoreOpts({ ...restoreOpts, restoreDb: e.target.checked })}
+                      disabled={restoring}
+                    />
+                    🗄️ Khôi phục Database PostgreSQL (hồ sơ, quy trình, danh mục, người dùng)
+                  </label>
+
+                  {restoreTarget.isArchive && (
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: 'var(--text-sm)', fontWeight: 500 }}>
+                      <input
+                        type="checkbox"
+                        checked={restoreOpts.restoreCode}
+                        onChange={(e) => setRestoreOpts({ ...restoreOpts, restoreCode: e.target.checked })}
+                        disabled={restoring}
+                      />
+                      📦 Khôi phục cả Mã nguồn hệ thống (giữ nguyên .env, cần build lại nếu code khác phiên bản)
+                    </label>
+                  )}
+
+                  {form.GDRIVE_CONFIGURED && (
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: 'var(--text-sm)', fontWeight: 500 }}>
+                      <input
+                        type="checkbox"
+                        checked={restoreOpts.createSafetyBackup}
+                        onChange={(e) => setRestoreOpts({ ...restoreOpts, createSafetyBackup: e.target.checked })}
+                        disabled={restoring}
+                      />
+                      🛡️ Tự động sao lưu an toàn dữ liệu hiện tại lên Google Drive trước khi ghi đè
+                    </label>
+                  )}
+                </div>
+
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label>
+                    Nhập <code style={{ color: 'var(--color-danger)', fontWeight: 700 }}>KHOI PHUC</code> để xác nhận thực hiện:
+                  </label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="KHOI PHUC"
+                    value={restoreOpts.confirmText}
+                    onChange={(e) => setRestoreOpts({ ...restoreOpts, confirmText: e.target.value })}
+                    disabled={restoring}
+                    autoFocus
+                  />
+                </div>
+              </div>
+              <div className="modal-footer">
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => setRestoreTarget(null)}
+                  disabled={restoring}
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  className="btn btn-danger"
+                  disabled={
+                    restoring ||
+                    (!restoreOpts.restoreDb && !restoreOpts.restoreCode) ||
+                    restoreOpts.confirmText.trim().toUpperCase() !== 'KHOI PHUC'
+                  }
+                >
+                  {restoring ? '⏳ Đang khôi phục dữ liệu...' : '♻️ Xác nhận khôi phục ngay'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

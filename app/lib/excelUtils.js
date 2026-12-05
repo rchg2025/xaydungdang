@@ -3,6 +3,7 @@
 // =============================================
 
 import { STATUSES } from './constants';
+import { getApplicantStatus } from './applicantFilters';
 import { normalizeDateInput, calculateExpiryDate, getEffectiveExpiryDate } from './dateUtils';
 
 // ---- Tiêu đề cột xuất file ----
@@ -37,15 +38,11 @@ export const IMPORT_TEMPLATE_HEADERS = [
 
 // ---- Lấy trạng thái tổng thể ----
 function getOverallStatus(applicant) {
-  const quyTrinh = applicant.quyTrinh || [];
-  const hasHuy = quyTrinh.some((s) => s.trangThai === STATUSES.HUY_HO_SO);
-  if (hasHuy) return 'Hồ sơ bị từ chối';
-  const allDone = quyTrinh.length > 0 && quyTrinh.every((s) => s.trangThai === STATUSES.DA_NHAN_PHAN_HOI);
-  if (allDone) return 'Hoàn thành';
-  const hasDang = quyTrinh.some((s) => s.trangThai === STATUSES.DANG_XU_LY);
-  if (hasDang) return 'Đang xử lý';
-  const hasGui = quyTrinh.some((s) => s.trangThai === STATUSES.DA_GUI);
-  if (hasGui) return 'Đã gửi';
+  const st = getApplicantStatus(applicant);
+  if (st === 'huy_ho_so') return 'Hồ sơ bị từ chối';
+  if (st === 'hoan_thanh') return 'Hoàn thành';
+  if (st === 'dang_xu_ly') return 'Đang xử lý';
+  if (st === 'da_gui') return 'Đã gửi';
   return 'Chờ xử lý';
 }
 
@@ -162,6 +159,72 @@ export async function exportApplicantsToXlsx(applicants, label) {
   const today = new Date().toISOString().split('T')[0];
   const suffix = label ? `_${label}` : '';
   XLSX.writeFile(wb, `DanhSachQuanChung${suffix}_${today}.xlsx`);
+}
+
+// =============================================
+// EXPORT BÁO CÁO TỔNG HỢP THEO CHI BỘ
+// =============================================
+export async function exportUnitSummaryToXlsx(unitRows = [], totals = null) {
+  const XLSX = await import('xlsx');
+  const headers = [
+    'STT',
+    'Chi bộ / Đảng bộ',
+    'Tổng hồ sơ',
+    'Chờ xử lý',
+    'Đang xử lý',
+    'Hoàn thành',
+    'Bị từ chối',
+    'Tỷ lệ hoàn thành (%)',
+    'Đã học nhận thức Đảng',
+    'Sắp hết hạn / Hết hạn',
+  ];
+
+  const rows = unitRows.map((u, idx) => ({
+    STT: idx + 1,
+    'Chi bộ / Đảng bộ': u.ten,
+    'Tổng hồ sơ': u.total,
+    'Chờ xử lý': u.choXuLy,
+    'Đang xử lý': u.dangXuLy,
+    'Hoàn thành': u.daHoanThanh,
+    'Bị từ chối': u.daHuy,
+    'Tỷ lệ hoàn thành (%)': u.completionRate,
+    'Đã học nhận thức Đảng': u.daHoc,
+    'Sắp hết hạn / Hết hạn': u.expiryWarning,
+  }));
+
+  if (totals) {
+    rows.push({
+      STT: '',
+      'Chi bộ / Đảng bộ': 'TỔNG CỘNG',
+      'Tổng hồ sơ': totals.total,
+      'Chờ xử lý': totals.choXuLy,
+      'Đang xử lý': totals.dangXuLy,
+      'Hoàn thành': totals.daHoanThanh,
+      'Bị từ chối': totals.daHuy,
+      'Tỷ lệ hoàn thành (%)': totals.completionRate,
+      'Đã học nhận thức Đảng': totals.daHoc,
+      'Sắp hết hạn / Hết hạn': totals.expiryWarning,
+    });
+  }
+
+  const ws = XLSX.utils.json_to_sheet(rows, { header: headers });
+  ws['!cols'] = [
+    { wch: 6 },
+    { wch: 38 },
+    { wch: 13 },
+    { wch: 12 },
+    { wch: 12 },
+    { wch: 13 },
+    { wch: 12 },
+    { wch: 20 },
+    { wch: 24 },
+    { wch: 22 },
+  ];
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Tổng Hợp Chi Bộ');
+  const today = new Date().toISOString().split('T')[0];
+  XLSX.writeFile(wb, `BaoCaoTongHopChiBo_${today}.xlsx`);
 }
 
 // =============================================

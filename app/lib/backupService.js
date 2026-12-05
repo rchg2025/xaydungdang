@@ -435,3 +435,338 @@ export async function performBackup({
     }
   }
 }
+
+async function assertSafeTarArchive(archivePath) {
+  const { stdout } = await execFileAsync('tar', ['-tzf', archivePath], { timeout: 60000 });
+  const entries = stdout.split(/\r?\n/).filter(Boolean);
+  for (const entry of entries) {
+    const clean = entry.replace(/^\.\//, '');
+    if (clean.startsWith('/') || clean.split('/').includes('..')) {
+      throw new Error(`Tệp nén không hợp lệ (chứa đường dẫn không an toàn: ${entry}).`);
+    }
+  }
+  return entries;
+}
+
+async function restoreDatabaseFromSql(sqlPath) {
+  const dbUrl =
+    process.env.POSTGRES_URL_NON_POOLING ||
+    process.env.POSTGRES_PRISMA_URL ||
+    process.env.DATABASE_URL ||
+    '';
+
+  if (!dbUrl) {
+    throw new Error('Không tìm thấy chuỗi kết nối PostgreSQL trong biến môi trường.');
+  }
+
+  const rawSql = fs.readFileSync(sqlPath, 'utf8');
+  if (!rawSql.trim() || !/(CREATE TABLE|INSERT INTO|COPY |PostgreSQL database dump)/i.test(rawSql)) {
+    throw new Error('Tệp database.sql không hợp lệ hoặc bị rỗng.');
+  }
+
+  // Strip PostgreSQL 17+ transaction_timeout line for PG 15/16 compatibility if present
+  const sanitizedSql = rawSql.replace(/^SET transaction_timeout = .*;\r?\n?/gm, '');
+  const sanitizedPath = `${sqlPath}.sanitized.sql`;
+  fs.writeFileSync(sanitizedPath, sanitizedSql, 'utf8');
+
+  const cleanSqlPath = `${sqlPath}.clean.sql`;
+  fs.writeFileSync(
+    cleanSqlPath,
+    `DO $$
+DECLARE r RECORD;
+BEGIN
+  FOR r IN (SELECT tablename FROM pg_tables WHERE schemaname = 'public') LOOP
+    EXECUTE 'DROP TABLE IF EXISTS public.' || quote_ident(r.tablename) || ' CASCADE';
+  END LOOP;
+  FOR r IN (SELECT sequence_name FROM information_schema.sequences WHERE sequence_schema = 'public') LOOP
+    EXECUTE 'DROP SEQUENCE IF EXISTS public.' || quote_ident(r.sequence_name) || ' CASCADE';
+  END LOOP;
+END $$;
+`,
+    'utf8'
+  );
+
+  const u = new URL(dbUrl);
+  const env = {
+    ...process.env,
+    PGHOST: u.hostname,
+    PGPORT: u.port || '5432',
+    PGUSER: decodeURIComponent(u.username || ''),
+    PGPASSWORD: decodeURIComponent(u.password || ''),
+    PGDATABASE: decodeURIComponent(u.pathname.replace(/^\//, '')),
+  };
+
+  await execFileAsync('psql', ['-v', 'ON_ERROR_STOP=1', '-f', cleanSqlPath], { env, timeout: 120000 });
+  await execFileAsync('psql', ['-v', 'ON_ERROR_STOP=1', '-f', sanitizedPath], { env, timeout: 180000 });
+
+  const [applicantsCount, chiBoCount, stepsCount] = await Promise.all([
+    prisma.applicant.count(),
+    prisma.chiBo.count(),
+    prisma.processTemplate.count(),
+  ]);
+  return { method: 'psql', applicantsCount, chiBoCount, stepsCount };
+}
+
+async function restoreDatabaseFromJson(jsonPath) {
+  const raw = fs.readFileSync(jsonPath, 'utf8');
+  const data = JSON.parse(raw);
+  if (!data || (!Array.isArray(data.applicants) && !Array.isArray(data.chiBo) && !Array.isArray(data.processTemplates))) {
+    throw new Error('Tệp snapshot JSON không đúng định dạng dữ liệu hệ thống.');
+  }
+
+  await prisma.$transaction(async (tx) => {
+    await tx.processStep.deleteMany();
+    await tx.applicant.deleteMany();
+    await tx.chiBo.deleteMany();
+    await tx.processTemplate.deleteMany();
+    await tx.emailTemplate.deleteMany();
+    await tx.seedFlag.deleteMany();
+
+    if (Array.isArray(data.chiBo) && data.chiBo.length > 0) {
+      await tx.chiBo.createMany({ data: data.chiBo, skipDuplicates: true });
+    }
+    if (Array.isArray(data.processTemplates) && data.processTemplates.length > 0) {
+      await tx.processTemplate.createMany({ data: data.processTemplates, skipDuplicates: true });
+    }
+    if (Array.isArray(data.emailTemplates) && data.emailTemplates.length > 0) {
+      await tx.emailTemplate.createMany({ data: data.emailTemplates, skipDuplicates: true });
+    }
+    if (Array.isArray(data.applicants) && data.applicants.length > 0) {
+      await tx.applicant.createMany({ data: data.applicants, skipDuplicates: true });
+    }
+    if (Array.isArray(data.processSteps) && data.processSteps.length > 0) {
+      await tx.processStep.createMany({ data: data.processSteps, skipDuplicates: true });
+    }
+    if (Array.isArray(data.systemConfigs)) {
+      for (const cfg of data.systemConfigs) {
+        if (!cfg?.key) continue;
+        await tx.systemConfig.upsert({
+          where: { key: cfg.key },
+          update: { value: String(cfg.value ?? '') },
+          create: { key: cfg.key, value: String(cfg.value ?? '') },
+        });
+      }
+    }
+    if (Array.isArray(data.users)) {
+      for (const u of data.users) {
+        if (!u?.id) continue;
+        await tx.user.updateMany({
+          where: { id: u.id },
+          data: {
+            hoTen: u.hoTen,
+            role: u.role,
+            chiBoDangBo: u.chiBoDangBo || '',
+            email: u.email || '',
+            soDienThoai: u.soDienThoai || '',
+            active: u.active !== undefined ? Boolean(u.active) : true,
+          },
+        });
+      }
+    }
+    await tx.seedFlag.create({ data: { key: 'initial_seed', seeded: true } });
+  });
+
+  return {
+    method: 'prisma_json',
+    applicantsCount: Array.isArray(data.applicants) ? data.applicants.length : 0,
+    chiBoCount: Array.isArray(data.chiBo) ? data.chiBo.length : 0,
+    stepsCount: Array.isArray(data.processTemplates) ? data.processTemplates.length : 0,
+  };
+}
+
+export async function restoreBackup({
+  driveFileId = '',
+  localArchivePath = '',
+  fileName = '',
+  restoreDb = true,
+  restoreCode = false,
+  createSafetyBackup = true,
+  actor = { actorId: '', actorName: 'Quản trị viên', actorRole: 'admin' },
+} = {}) {
+  if (!driveFileId && !localArchivePath) {
+    throw new Error('Cần chọn bản sao lưu trên Google Drive hoặc tải lên tệp sao lưu.');
+  }
+  if (!restoreDb && !restoreCode) {
+    throw new Error('Vui lòng chọn khôi phục ít nhất Database hoặc Mã nguồn.');
+  }
+
+  const configMap = await getConfigMap();
+  const settings = extractBackupSettings(configMap);
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'xdd-restore-'));
+  const stageDir = path.join(tmpRoot, 'stage');
+  fs.mkdirSync(stageDir, { recursive: true });
+
+  let resolvedName = fileName || (localArchivePath ? path.basename(localArchivePath) : `backup-${driveFileId}.tar.gz`);
+  let safetyBackupName = '';
+
+  try {
+    // 1. Download from Drive if driveFileId provided
+    let inputPath = localArchivePath;
+    if (driveFileId) {
+      const drive = createDriveClient(configMap);
+      const meta = await drive.files.get({
+        fileId: driveFileId,
+        fields: 'id, name, size',
+        supportsAllDrives: true,
+      });
+      resolvedName = meta.data?.name || resolvedName;
+      inputPath = path.join(tmpRoot, resolvedName);
+
+      const dl = await drive.files.get(
+        { fileId: driveFileId, alt: 'media', supportsAllDrives: true },
+        { responseType: 'stream' }
+      );
+      await new Promise((resolve, reject) => {
+        const dest = fs.createWriteStream(inputPath);
+        dl.data.on('error', reject);
+        dest.on('error', reject);
+        dest.on('finish', resolve);
+        dl.data.pipe(dest);
+      });
+    }
+
+    const lower = resolvedName.toLowerCase();
+    let sqlPath = '';
+    let jsonPath = '';
+    let codeTarPath = '';
+
+    if (lower.endsWith('.tar.gz') || lower.endsWith('.tgz')) {
+      await assertSafeTarArchive(inputPath);
+      await execFileAsync('tar', ['-xzf', inputPath, '-C', stageDir], { timeout: 120000 });
+
+      const candidateSql = path.join(stageDir, 'database.sql');
+      const candidateJson = path.join(stageDir, 'database-snapshot.json');
+      const candidateCode = path.join(stageDir, 'source.tar.gz');
+      if (fs.existsSync(candidateSql)) sqlPath = candidateSql;
+      if (fs.existsSync(candidateJson)) jsonPath = candidateJson;
+      if (fs.existsSync(candidateCode)) codeTarPath = candidateCode;
+    } else if (lower.endsWith('.sql')) {
+      sqlPath = inputPath;
+    } else if (lower.endsWith('.json')) {
+      jsonPath = inputPath;
+    } else {
+      throw new Error('Định dạng tệp không được hỗ trợ. Chỉ chấp nhận .tar.gz, .tgz, .sql hoặc .json.');
+    }
+
+    if (restoreDb && !sqlPath && !jsonPath) {
+      throw new Error('Bản sao lưu này không chứa dữ liệu Database (database.sql hoặc database-snapshot.json).');
+    }
+    if (restoreCode && !codeTarPath) {
+      throw new Error('Bản sao lưu này không chứa gói Mã nguồn (source.tar.gz).');
+    }
+
+    // 2. Optional safety backup on Google Drive before overwriting live data
+    if (createSafetyBackup && settings.GDRIVE_CONFIGURED) {
+      try {
+        const safety = await performBackup({
+          scheduleType: 'manual',
+          includeCode: false,
+          includeDb: true,
+          maxVersions: Number(settings.BACKUP_MAX_VERSIONS || 10),
+          actor: { ...actor, actorName: `${actor?.actorName || 'Admin'} (Safety Pre-Restore)` },
+        });
+        safetyBackupName = safety?.backup?.fileName || '';
+      } catch (err) {
+        console.warn('[Restore] Safety pre-restore backup warning:', err.message);
+      }
+    }
+
+    let dbResult = null;
+    if (restoreDb) {
+      if (sqlPath) {
+        dbResult = await restoreDatabaseFromSql(sqlPath);
+      } else if (jsonPath) {
+        dbResult = await restoreDatabaseFromJson(jsonPath);
+      }
+    }
+
+    let codeRestored = false;
+    if (restoreCode && codeTarPath) {
+      await assertSafeTarArchive(codeTarPath);
+      await execFileAsync(
+        'tar',
+        [
+          '-xzf',
+          codeTarPath,
+          '--exclude=.env*',
+          '--exclude=node_modules',
+          '--exclude=.next',
+          '--exclude=.git',
+          '-C',
+          process.cwd(),
+        ],
+        { timeout: 120000 }
+      );
+      codeRestored = true;
+    }
+
+    const msgParts = [`Khôi phục thành công từ "${resolvedName}"`];
+    if (dbResult) {
+      msgParts.push(`DB (${dbResult.method}): ${dbResult.applicantsCount} hồ sơ, ${dbResult.chiBoCount} chi bộ`);
+    }
+    if (codeRestored) {
+      msgParts.push('Đã giải nén mã nguồn (cần build/restart nếu có thay đổi code)');
+    }
+    if (safetyBackupName) {
+      msgParts.push(`Bản sao lưu an toàn: ${safetyBackupName}`);
+    }
+    const summaryMsg = msgParts.join(' · ');
+
+    const logEntry = await prisma.backupLog.create({
+      data: {
+        fileName: resolvedName,
+        driveFileId: driveFileId || '',
+        scheduleType: 'restore',
+        includeCode: codeRestored,
+        includeDb: Boolean(dbResult),
+        sizeBytes: fs.existsSync(inputPath) ? fs.statSync(inputPath).size : 0,
+        status: 'success',
+        message: summaryMsg,
+        actorName: actor?.actorName || 'Quản trị viên',
+      },
+    });
+
+    await recordAuditLog({
+      module: 'backup',
+      action: 'restore',
+      entityId: logEntry.id,
+      entityName: resolvedName,
+      actor,
+      summary: summaryMsg,
+    });
+
+    return {
+      success: true,
+      fileName: resolvedName,
+      dbResult,
+      codeRestored,
+      safetyBackupName,
+      message: summaryMsg,
+    };
+  } catch (err) {
+    try {
+      await prisma.backupLog.create({
+        data: {
+          fileName: resolvedName,
+          driveFileId: driveFileId || '',
+          scheduleType: 'restore',
+          includeCode: Boolean(restoreCode),
+          includeDb: Boolean(restoreDb),
+          sizeBytes: 0,
+          status: 'failed',
+          message: `Khôi phục thất bại: ${err.message}`,
+          actorName: actor?.actorName || 'Quản trị viên',
+        },
+      });
+    } catch {
+      // Ignore secondary DB log error
+    }
+    throw err;
+  } finally {
+    try {
+      fs.rmSync(tmpRoot, { recursive: true, force: true });
+    } catch {
+      // Ignore cleanup error
+    }
+  }
+}

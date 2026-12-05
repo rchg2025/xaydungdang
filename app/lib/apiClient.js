@@ -239,6 +239,24 @@ export async function deleteBackupFile(fileId, fileName = '') {
   return apiFetch(`/api/backup/file?${params.toString()}`, { method: 'DELETE' });
 }
 
+export async function restoreBackupFromDrive(payload) {
+  return apiFetch('/api/backup/restore', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function restoreBackupFromFile(formData) {
+  const res = await fetch('/api/backup/restore', {
+    method: 'POST',
+    headers: getActorHeaders(),
+    body: formData,
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Khôi phục thất bại');
+  return data;
+}
+
 // =============================================
 // SESSION (localStorage only — per browser)
 // =============================================
