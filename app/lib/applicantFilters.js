@@ -16,6 +16,8 @@ export const DEFAULT_SMART_FILTERS = {
   hanNhanThuc: '',
   dateFrom: '',
   dateTo: '',
+  completedFrom: '',
+  completedTo: '',
 };
 
 export const STATUS_FILTER_OPTIONS = [
@@ -47,6 +49,66 @@ const isFilledValue = (val) => {
   return s !== '' && s !== '/';
 };
 
+function toComparableISODate(val) {
+  const s = String(val || '').trim();
+  if (!s) return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const dmy = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+  if (dmy) {
+    return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
+  }
+  return '';
+}
+
+/**
+ * Return completion (party admission) timestamp info from the final process step
+ * when an applicant has completed every step in their workflow.
+ */
+export function getCompletionInfo(applicant) {
+  const quyTrinh = applicant?.quyTrinh || [];
+  if (quyTrinh.length === 0) {
+    return { isCompleted: false, date: '', time: '', stepNumber: null, stepName: '', updater: '' };
+  }
+  const allDone = quyTrinh.every((s) => s.trangThai === STATUSES.DA_NHAN_PHAN_HOI);
+  if (!allDone) {
+    return { isCompleted: false, date: '', time: '', stepNumber: null, stepName: '', updater: '' };
+  }
+
+  const ordered = [...quyTrinh].sort((a, b) => (a.soThuTu || 0) - (b.soThuTu || 0));
+  const finalStep = ordered[ordered.length - 1];
+  let date = toComparableISODate(finalStep?.ngayCapNhat);
+  let time = String(finalStep?.gioCapNhat || '').trim();
+  let updater = String(finalStep?.nguoiCapNhat || '').trim();
+
+  if (!date) {
+    let best = null;
+    ordered.forEach((s) => {
+      const iso = toComparableISODate(s?.ngayCapNhat);
+      if (iso && (!best || iso > best.date)) {
+        best = {
+          date: iso,
+          time: String(s?.gioCapNhat || '').trim(),
+          updater: String(s?.nguoiCapNhat || '').trim(),
+        };
+      }
+    });
+    if (best) {
+      date = best.date;
+      if (!time) time = best.time;
+      if (!updater) updater = best.updater;
+    }
+  }
+
+  return {
+    isCompleted: true,
+    date,
+    time,
+    stepNumber: finalStep?.soThuTu ?? ordered.length,
+    stepName: finalStep?.tenQuyTrinh || '',
+    updater,
+  };
+}
+
 export function filterApplicants(applicants, filters = DEFAULT_SMART_FILTERS) {
   const {
     searchTerm = '',
@@ -57,6 +119,8 @@ export function filterApplicants(applicants, filters = DEFAULT_SMART_FILTERS) {
     hanNhanThuc = '',
     dateFrom = '',
     dateTo = '',
+    completedFrom = '',
+    completedTo = '',
   } = filters;
 
   return (applicants || []).filter((a) => {
@@ -94,6 +158,13 @@ export function filterApplicants(applicants, filters = DEFAULT_SMART_FILTERS) {
     if (dateFrom && (a.ngayTao || '') < dateFrom) return false;
     if (dateTo && (a.ngayTao || '') > dateTo) return false;
 
+    if (completedFrom || completedTo) {
+      const completion = getCompletionInfo(a);
+      if (!completion.isCompleted || !completion.date) return false;
+      if (completedFrom && completion.date < completedFrom) return false;
+      if (completedTo && completion.date > completedTo) return false;
+    }
+
     return true;
   });
 }
@@ -106,7 +177,9 @@ export function countActiveSmartFilters(filters = DEFAULT_SMART_FILTERS) {
     (filters.hocNhanThuc ? 1 : 0) +
     (filters.hanNhanThuc ? 1 : 0) +
     (filters.dateFrom ? 1 : 0) +
-    (filters.dateTo ? 1 : 0)
+    (filters.dateTo ? 1 : 0) +
+    (filters.completedFrom ? 1 : 0) +
+    (filters.completedTo ? 1 : 0)
   );
 }
 

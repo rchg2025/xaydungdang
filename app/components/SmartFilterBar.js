@@ -18,6 +18,7 @@ export default function SmartFilterBar({
   processTemplates = [],
   hideChiBoFilter = false,
   defaultExpanded = false,
+  showCompletedDateFilter = false,
   searchPlaceholder = 'Tìm theo họ tên, CCCD, chi bộ, SĐT, email...',
   rightActions = null,
 }) {
@@ -182,29 +183,58 @@ export default function SmartFilterBar({
             </div>
           </div>
 
-          <div className="filter-bar-section">
-            <div className="filter-bar-label">📅 Thời gian tạo hồ sơ</div>
-            <div className="filter-date-range">
-              <div className="filter-date-field">
-                <span className="filter-date-label">Từ ngày</span>
-                <input
-                  type="date"
-                  className="form-input filter-date-input"
-                  value={filters.dateFrom}
-                  onChange={(e) => updateField('dateFrom', e.target.value)}
-                />
-              </div>
-              <span className="filter-date-sep">→</span>
-              <div className="filter-date-field">
-                <span className="filter-date-label">Đến ngày</span>
-                <input
-                  type="date"
-                  className="form-input filter-date-input"
-                  value={filters.dateTo}
-                  onChange={(e) => updateField('dateTo', e.target.value)}
-                />
+          <div className={showCompletedDateFilter ? 'smart-filter-grid' : undefined}>
+            <div className="filter-bar-section">
+              <div className="filter-bar-label">📅 Thời gian tạo hồ sơ</div>
+              <div className="filter-date-range">
+                <div className="filter-date-field">
+                  <span className="filter-date-label">Từ ngày</span>
+                  <input
+                    type="date"
+                    className="form-input filter-date-input"
+                    value={filters.dateFrom}
+                    onChange={(e) => updateField('dateFrom', e.target.value)}
+                  />
+                </div>
+                <span className="filter-date-sep">→</span>
+                <div className="filter-date-field">
+                  <span className="filter-date-label">Đến ngày</span>
+                  <input
+                    type="date"
+                    className="form-input filter-date-input"
+                    value={filters.dateTo}
+                    onChange={(e) => updateField('dateTo', e.target.value)}
+                  />
+                </div>
               </div>
             </div>
+
+            {showCompletedDateFilter && (
+              <div className="filter-bar-section">
+                <div className="filter-bar-label">🎉 Thời gian hoàn thành / Kết nạp (Bước cuối)</div>
+                <div className="filter-date-range">
+                  <div className="filter-date-field">
+                    <span className="filter-date-label">Từ ngày</span>
+                    <input
+                      type="date"
+                      className="form-input filter-date-input"
+                      value={filters.completedFrom || ''}
+                      onChange={(e) => updateField('completedFrom', e.target.value)}
+                    />
+                  </div>
+                  <span className="filter-date-sep">→</span>
+                  <div className="filter-date-field">
+                    <span className="filter-date-label">Đến ngày</span>
+                    <input
+                      type="date"
+                      className="form-input filter-date-input"
+                      value={filters.completedTo || ''}
+                      onChange={(e) => updateField('completedTo', e.target.value)}
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
 
           {(activeCount > 0 || filters.searchTerm) && (

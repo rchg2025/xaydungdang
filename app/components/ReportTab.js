@@ -11,6 +11,7 @@ import {
 import {
   DEFAULT_SMART_FILTERS,
   getApplicantStatus,
+  getCompletionInfo,
   filterApplicants,
   computeApplicantDashboardStats,
 } from '../lib/applicantFilters';
@@ -25,6 +26,8 @@ import ProcessTimeline from './ProcessTimeline';
 
 const SORT_OPTIONS = [
   { value: 'newest', label: '🕒 Mới nhất (Ngày nộp)' },
+  { value: 'completed_desc', label: '🎉 Mới kết nạp / Hoàn thành' },
+  { value: 'completed_asc', label: '📅 Kết nạp / Hoàn thành (Cũ → Mới)' },
   { value: 'name_asc', label: '🔤 Họ và tên (A → Z)' },
   { value: 'chibo_asc', label: '🏛️ Chi bộ / Đảng bộ (A → Z)' },
   { value: 'progress_desc', label: '📈 Tiến độ (Cao → Thấp)' },
@@ -82,6 +85,21 @@ export default function ReportTab({
   const sortedData = useMemo(() => {
     const arr = [...filteredData];
     arr.sort((a, b) => {
+      if (sortBy === 'completed_desc' || sortBy === 'completed_asc') {
+        const ca = getCompletionInfo(a);
+        const cb = getCompletionInfo(b);
+        if (ca.isCompleted !== cb.isCompleted) return ca.isCompleted ? -1 : 1;
+        if (ca.isCompleted && cb.isCompleted) {
+          const ka = `${ca.date || ''} ${ca.time || ''}`.trim();
+          const kb = `${cb.date || ''} ${cb.time || ''}`.trim();
+          if (ka !== kb) {
+            if (!ka) return 1;
+            if (!kb) return -1;
+            return sortBy === 'completed_desc' ? kb.localeCompare(ka) : ka.localeCompare(kb);
+          }
+        }
+        return new Date(b.ngayTao || b.createdAt || 0) - new Date(a.ngayTao || a.createdAt || 0);
+      }
       if (sortBy === 'name_asc') {
         return (a.hoTen || '').localeCompare(b.hoTen || '', 'vi');
       }
@@ -186,7 +204,11 @@ export default function ReportTab({
   const handleExportList = async () => {
     setExporting(true);
     try {
-      await exportApplicantsToXlsx(sortedData, filters.chiBo ? 'TheoChiBo' : 'BaoCao');
+      const isOnlyCompleted =
+        (filters.statuses?.length === 1 && filters.statuses[0] === 'hoan_thanh') ||
+        Boolean(filters.completedFrom || filters.completedTo);
+      const label = filters.chiBo ? 'TheoChiBo' : isOnlyCompleted ? 'DaKetNap' : 'BaoCao';
+      await exportApplicantsToXlsx(sortedData, label);
     } finally {
       setExporting(false);
     }
@@ -326,6 +348,7 @@ export default function ReportTab({
         processTemplates={processTemplates}
         hideChiBoFilter={isThanhVien}
         defaultExpanded
+        showCompletedDateFilter
         rightActions={
           <div style={{ minWidth: '215px' }}>
             <SmartCombobox
@@ -391,19 +414,21 @@ export default function ReportTab({
                     <th>Lớp NTĐ &amp; Hạn 5 năm</th>
                     <th>Tiến độ</th>
                     <th>Tình trạng</th>
+                    <th>Ngày kết nạp / HT</th>
                     <th>Ngày nộp</th>
                   </tr>
                 </thead>
                 <tbody>
                   {pagedData.length === 0 ? (
                     <tr>
-                      <td colSpan="10" style={{ textAlign: 'center', padding: '24px', color: 'var(--color-text-muted)' }}>
+                      <td colSpan="11" style={{ textAlign: 'center', padding: '24px', color: 'var(--color-text-muted)' }}>
                         Không có hồ sơ nào phù hợp với bộ lọc báo cáo.
                       </td>
                     </tr>
                   ) : (
                     pagedData.map((a, i) => {
                       const st = getApplicantStatus(a);
+                      const completion = getCompletionInfo(a);
                       const currentStep = getCurrentStep(a);
                       const totalSteps = a.quyTrinh?.length || 9;
                       const pct = getApplicantProgressPct(a);
@@ -467,6 +492,26 @@ export default function ReportTab({
                             {(st === 'dang_xu_ly' || st === 'da_gui') && <span className="status-badge status-dang_xu_ly">Đang xử lý</span>}
                             {st === 'huy_ho_so' && <span className="status-badge status-huy_ho_so">Bị từ chối</span>}
                             {st === 'cho_xu_ly' && <span className="status-badge status-chua_bat_dau">Chờ xử lý</span>}
+                          </td>
+                          <td style={{ fontSize: 'var(--text-xs)', whiteSpace: 'nowrap' }}>
+                            {completion.isCompleted ? (
+                              completion.date ? (
+                                <div>
+                                  <div style={{ fontWeight: 600, color: '#10b981' }}>
+                                    {formatDateDDMMYYYY(completion.date)}
+                                  </div>
+                                  {completion.time && (
+                                    <div style={{ color: 'var(--color-text-muted)', fontSize: '11px' }}>
+                                      {completion.time}
+                                    </div>
+                                  )}
+                                </div>
+                              ) : (
+                                <span style={{ color: '#10b981' }}>Đã xong</span>
+                              )
+                            ) : (
+                              <span style={{ color: 'var(--color-text-muted)' }}>—</span>
+                            )}
                           </td>
                           <td style={{ fontSize: 'var(--text-xs)', whiteSpace: 'nowrap', color: 'var(--color-text-muted)' }}>
                             {formatDateDDMMYYYY(a.ngayTao)}

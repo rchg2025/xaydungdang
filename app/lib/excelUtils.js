@@ -3,7 +3,7 @@
 // =============================================
 
 import { STATUSES } from './constants';
-import { getApplicantStatus } from './applicantFilters';
+import { getApplicantStatus, getCompletionInfo } from './applicantFilters';
 import { normalizeDateInput, calculateExpiryDate, getEffectiveExpiryDate, getVNTodayISO, getVNDateString } from './dateUtils';
 
 // ---- Tiêu đề cột xuất file ----
@@ -21,6 +21,8 @@ const EXPORT_HEADERS = [
   'Tiến Độ (%)',
   'Bước Hiện Tại',
   'Trạng Thái',
+  'Ngày Hoàn Thành / Kết Nạp',
+  'Giờ Cập Nhật Bước Cuối',
 ];
 
 // Tiêu đề cột import (khớp mẫu mới)
@@ -72,21 +74,26 @@ function getCurrentStepLabel(applicant) {
 export async function exportApplicantsToXlsx(applicants, label) {
   const XLSX = await import('xlsx');
   // --- Sheet 1: Danh sách quần chúng ---
-  const rows = applicants.map((a, i) => ({
-    STT: i + 1,
-    'Họ và Tên': a.hoTen || '',
-    'Số Căn cước': a.cccd || '',
-    'Ngày Sinh': normalizeDateInput(a.ngaySinh),
-    'Số Điện Thoại': a.soDienThoai || '',
-    Email: a.email || '',
-    'Chi bộ / Đảng bộ': a.chiBoDangBo || '',
-    'Thời gian học lớp nhận thức Đảng': normalizeDateInput(a.thoiGianHocNhanThucDang),
-    'Thời gian hết hạn': getEffectiveExpiryDate(a),
-    'Ngày Tạo Hồ Sơ': normalizeDateInput(a.ngayTao),
-    'Tiến Độ (%)': getProgress(a),
-    'Bước Hiện Tại': getCurrentStepLabel(a),
-    'Trạng Thái': getOverallStatus(a),
-  }));
+  const rows = applicants.map((a, i) => {
+    const completion = getCompletionInfo(a);
+    return {
+      STT: i + 1,
+      'Họ và Tên': a.hoTen || '',
+      'Số Căn cước': a.cccd || '',
+      'Ngày Sinh': normalizeDateInput(a.ngaySinh),
+      'Số Điện Thoại': a.soDienThoai || '',
+      Email: a.email || '',
+      'Chi bộ / Đảng bộ': a.chiBoDangBo || '',
+      'Thời gian học lớp nhận thức Đảng': normalizeDateInput(a.thoiGianHocNhanThucDang),
+      'Thời gian hết hạn': getEffectiveExpiryDate(a),
+      'Ngày Tạo Hồ Sơ': normalizeDateInput(a.ngayTao),
+      'Tiến Độ (%)': getProgress(a),
+      'Bước Hiện Tại': getCurrentStepLabel(a),
+      'Trạng Thái': getOverallStatus(a),
+      'Ngày Hoàn Thành / Kết Nạp': completion.isCompleted ? normalizeDateInput(completion.date) : '',
+      'Giờ Cập Nhật Bước Cuối': completion.isCompleted ? completion.time : '',
+    };
+  });
 
   const ws1 = XLSX.utils.json_to_sheet(rows, { header: EXPORT_HEADERS });
 
@@ -105,6 +112,8 @@ export async function exportApplicantsToXlsx(applicants, label) {
     { wch: 12 },  // Tiến Độ (%)
     { wch: 14 },  // Bước Hiện Tại
     { wch: 16 },  // Trạng Thái
+    { wch: 24 },  // Ngày Hoàn Thành / Kết Nạp
+    { wch: 20 },  // Giờ Cập Nhật Bước Cuối
   ];
 
   // --- Sheet 2: Chi tiết quy trình ---
@@ -118,7 +127,9 @@ export async function exportApplicantsToXlsx(applicants, label) {
         'STT Bước': step.soThuTu,
         'Tên Bước': step.tenQuyTrinh,
         'Trạng Thái': step.trangThai,
-        'Ngày Cập Nhật': step.ngayCapNhat || '',
+        'Ngày Cập Nhật': normalizeDateInput(step.ngayCapNhat) || '',
+        'Giờ Cập Nhật': step.gioCapNhat || '',
+        'Người Cập Nhật': step.nguoiCapNhat || '',
         'Ghi Chú': step.ghiChu || '',
       });
     });
@@ -127,7 +138,7 @@ export async function exportApplicantsToXlsx(applicants, label) {
   const ws2 = XLSX.utils.json_to_sheet(processRows);
   ws2['!cols'] = [
     { wch: 25 }, { wch: 16 }, { wch: 36 },
-    { wch: 10 }, { wch: 55 }, { wch: 20 }, { wch: 14 }, { wch: 30 },
+    { wch: 10 }, { wch: 55 }, { wch: 20 }, { wch: 14 }, { wch: 14 }, { wch: 22 }, { wch: 30 },
   ];
 
   // --- Sheet 3: Mẫu nhập liệu ---
