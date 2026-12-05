@@ -391,7 +391,7 @@ Quản trị viên Hệ thống`
                       <th>Vai trò</th>
                       <th>Trạng thái</th>
                       <th>Ngày tạo</th>
-                      <th>Thao tác</th>
+                      <th className="col-actions">Thao tác</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -429,10 +429,10 @@ Quản trị viên Hệ thống`
                         {u.active ? '✅ Hoạt động' : '⛔ Vô hiệu'}
                       </span>
                     </td>
-                    <td style={{ fontSize: 'var(--text-xs)' }}>
+                    <td style={{ fontSize: 'var(--text-xs)', whiteSpace: 'nowrap' }}>
                       {formatDateDDMMYYYY(u.ngayTao)}
                     </td>
-                    <td>
+                    <td className="col-actions">
                       <div className="table-actions">
                         <button
                           className="btn btn-sm btn-secondary"

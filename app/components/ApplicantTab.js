@@ -551,7 +551,7 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
                   <th>Thời gian học lớp nhận thức Đảng</th>
                   <th>Thời gian hết hạn</th>
                   <th>Tiến độ</th>
-                  <th>Thao tác</th>
+                  <th className="col-actions">Thao tác</th>
                 </tr>
               </thead>
               <tbody>
@@ -578,12 +578,12 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
                         </td>
                       )}
                       <td>{(safePage - 1) * pageSize + i + 1}</td>
-                      <td style={{ fontWeight: 600, minWidth: '150px' }}>{a.hoTen}</td>
+                      <td style={{ fontWeight: 600, minWidth: '130px' }}>{a.hoTen}</td>
                       <td style={{ fontSize: 'var(--text-xs)', whiteSpace: 'nowrap' }}>{a.cccd || '—'}</td>
                       <td style={{ fontSize: 'var(--text-xs)', whiteSpace: 'nowrap' }}>{formatNgaySinh(a.ngaySinh)}</td>
                       <td style={{ fontSize: 'var(--text-xs)', whiteSpace: 'nowrap' }}>{a.soDienThoai || '—'}</td>
-                      <td style={{ fontSize: 'var(--text-xs)' }}>{a.email || '—'}</td>
-                      <td style={{ fontSize: 'var(--text-xs)', minWidth: '150px' }}>{a.chiBoDangBo}</td>
+                      <td style={{ fontSize: 'var(--text-xs)', maxWidth: '180px', wordBreak: 'break-word' }}>{a.email || '—'}</td>
+                      <td style={{ fontSize: 'var(--text-xs)', minWidth: '135px' }}>{a.chiBoDangBo}</td>
                       <td style={{ fontSize: 'var(--text-xs)', whiteSpace: 'nowrap' }}>{formatDateDDMMYYYY(a.thoiGianHocNhanThucDang)}</td>
                       <td style={{ fontSize: 'var(--text-xs)', whiteSpace: 'nowrap' }}>
                         {!expiryDate ? (
@@ -619,7 +619,7 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
                           </div>
                         )}
                       </td>
-                      <td>
+                      <td className="col-actions">
                         <div className="table-actions">
                           {(!isThanhVien && a.trangThaiDuyet === 'cho_duyet') && (
                             <>

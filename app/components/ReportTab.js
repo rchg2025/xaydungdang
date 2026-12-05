@@ -505,7 +505,7 @@ export default function ReportTab({
                   <th style={{ textAlign: 'right' }}>Tỷ lệ HT</th>
                   <th style={{ textAlign: 'right' }}>Đã học NTĐ</th>
                   <th style={{ textAlign: 'right' }}>Sắp hết / Hết hạn</th>
-                  <th style={{ textAlign: 'right' }}>Thao tác</th>
+                  <th className="col-actions">Thao tác</th>
                 </tr>
               </thead>
               <tbody>
@@ -531,17 +531,20 @@ export default function ReportTab({
                         <td style={{ textAlign: 'right', color: u.expiryWarning > 0 ? '#f59e0b' : 'var(--color-text-muted)' }}>
                           {u.expiryWarning}
                         </td>
-                        <td style={{ textAlign: 'right' }}>
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-secondary"
-                            onClick={() => {
-                              handleFiltersChange({ ...filters, chiBo: u.ten });
-                              setReportView('list');
-                            }}
-                          >
-                            👁️ Xem DS
-                          </button>
+                        <td className="col-actions">
+                          <div className="table-actions">
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-secondary"
+                              onClick={() => {
+                                handleFiltersChange({ ...filters, chiBo: u.ten });
+                                setReportView('list');
+                              }}
+                              title="Xem danh sách đơn vị này"
+                            >
+                              👁️ <span className="btn-label-desktop">Xem DS</span>
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -556,7 +559,7 @@ export default function ReportTab({
                       <td style={{ textAlign: 'right' }}><strong>{unitTotals.completionRate}%</strong></td>
                       <td style={{ textAlign: 'right' }}><strong>{unitTotals.daHoc}</strong></td>
                       <td style={{ textAlign: 'right' }}><strong>{unitTotals.expiryWarning}</strong></td>
-                      <td></td>
+                      <td className="col-actions"></td>
                     </tr>
                   </>
                 )}

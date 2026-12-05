@@ -592,7 +592,7 @@ export default function BackupTab({ onAlert, onGoToDrive, onReload, currentUser 
                   <th>Tên tệp sao lưu</th>
                   <th>Dung lượng</th>
                   <th>Thời gian tạo</th>
-                  <th style={{ textAlign: 'right' }}>Thao tác</th>
+                  <th className="col-actions">Thao tác</th>
                 </tr>
               </thead>
               <tbody>
@@ -609,8 +609,8 @@ export default function BackupTab({ onAlert, onGoToDrive, onReload, currentUser 
                     </td>
                     <td style={{ whiteSpace: 'nowrap', fontSize: 'var(--text-xs)' }}>{formatBytes(f.size)}</td>
                     <td style={{ whiteSpace: 'nowrap', fontSize: 'var(--text-xs)' }}>{formatDateTimeVN(f.createdTime)}</td>
-                    <td>
-                      <div className="table-actions" style={{ justifyContent: 'flex-end' }}>
+                    <td className="col-actions">
+                      <div className="table-actions">
                         <button
                           type="button"
                           className="btn btn-primary btn-sm"
@@ -618,14 +618,14 @@ export default function BackupTab({ onAlert, onGoToDrive, onReload, currentUser 
                           disabled={restoring || deletingId === f.id}
                           title="Khôi phục dữ liệu từ bản sao lưu này"
                         >
-                          ♻️ Khôi phục
+                          ♻️ <span className="btn-label-desktop">Khôi phục</span>
                         </button>
                         <a
                           href={`/api/backup/file?fileId=${encodeURIComponent(f.id)}`}
                           className="btn btn-secondary btn-sm"
                           title="Tải tệp sao lưu về máy"
                         >
-                          ⬇️ Tải về
+                          ⬇️ <span className="btn-label-desktop">Tải về</span>
                         </a>
                         {f.webViewLink && (
                           <a
@@ -635,7 +635,7 @@ export default function BackupTab({ onAlert, onGoToDrive, onReload, currentUser 
                             className="btn btn-secondary btn-sm"
                             title="Mở trên Google Drive"
                           >
-                            🔗 Drive
+                            🔗 <span className="btn-label-desktop">Drive</span>
                           </a>
                         )}
                         <button
