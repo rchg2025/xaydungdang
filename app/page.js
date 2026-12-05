@@ -8,6 +8,7 @@ import ThemeToggle from './components/ThemeToggle';
 import SmartCombobox from './components/SmartCombobox';
 import PublicDashboard from './components/PublicDashboard';
 import Pagination, { DEFAULT_PAGE_SIZE } from './components/Pagination';
+import { BuildingIcon, LockIcon, SearchIcon, UserIcon } from './components/Icons';
 import { searchApplicantsAPI, fetchStats, fetchChiBoList, getCurrentStep, formatNgaySinh } from './lib/apiClient';
 import { DEFAULT_SMART_FILTERS } from './lib/applicantFilters';
 import { formatDateDDMMYYYY, getVNYear } from './lib/dateUtils';
@@ -144,26 +145,31 @@ export default function HomePage() {
             </div>
           </Link>
           <nav className="header-nav">
-            <Link href="/" className="header-nav-link active">🔍 <span className="header-nav-text">Tra cứu</span></Link>
-            <Link href="/admin" className="header-nav-link">🔐 <span className="header-nav-text">Quản trị</span></Link>
+            <Link href="/" className="header-nav-link active">
+              <SearchIcon size={15} />
+              <span className="header-nav-text">Tra cứu</span>
+            </Link>
+            <Link href="/admin" className="header-nav-link">
+              <LockIcon size={15} />
+              <span className="header-nav-text">Quản trị</span>
+            </Link>
             <ThemeToggle />
           </nav>
         </div>
       </header>
 
-      {/* Hero */}
+      {/* Editorial Institutional Masthead */}
       <section className="hero">
-        <div className="hero-badge">
-          <span className="hero-badge-dot"></span>
-          Hệ thống tra cứu trực tuyến
+        <div className="hero-inner">
+          <div className="hero-eyebrow">
+            <span className="hero-eyebrow-rule" />
+            <span>Đảng bộ Phường Chánh Hưng · TP. Hồ Chí Minh</span>
+          </div>
+          <h1>Tra cứu Quy trình tiếp nhận hồ sơ Kết nạp Đảng</h1>
+          <p>
+            Theo dõi nhanh tiến độ xử lý hồ sơ kết nạp Đảng viên bằng số CCCD, họ và tên (hỗ trợ không dấu) hoặc đơn vị Chi bộ / Đảng bộ cơ sở.
+          </p>
         </div>
-        <h1>
-          Tra cứu<br />
-          <span className="gradient-text">Quy trình tiếp nhận hồ sơ Kết nạp Đảng</span>
-        </h1>
-        <p>
-          Tra cứu nhanh tiến độ xử lý hồ sơ kết nạp Đảng viên bằng số CCCD, họ và tên (hỗ trợ không dấu) hoặc Chi bộ/Đảng bộ cơ sở
-        </p>
       </section>
 
       {/* Public Overview Dashboard & Smart Filters */}
@@ -185,7 +191,9 @@ export default function HomePage() {
             <div className="search-field">
               <label htmlFor="search-cccd">Số CCCD hoặc Họ và Tên</label>
               <div className="search-input-wrap">
-                <span className="search-input-icon">🪪</span>
+                <span className="search-input-icon" style={{ color: 'var(--color-text-muted)' }}>
+                  <UserIcon size={16} />
+                </span>
                 <input
                   id="search-cccd"
                   type="text"
@@ -210,7 +218,7 @@ export default function HomePage() {
               <SmartCombobox
                 id="search-chibo"
                 allowCustom
-                prefixIcon="🏛️"
+                prefixIcon={<BuildingIcon size={16} />}
                 options={chiBoList.map((cb) => cb.ten)}
                 value={chiBo}
                 onChange={setChiBo}
@@ -234,8 +242,8 @@ export default function HomePage() {
                 </>
               ) : (
                 <>
-                  <span className="search-btn-icon">🔍</span>
-                  Tra cứu
+                  <SearchIcon size={16} />
+                  Tra cứu hồ sơ
                 </>
               )}
             </button>
@@ -277,13 +285,13 @@ export default function HomePage() {
 
           {results.length === 0 ? (
             <div className="no-results">
-              <div className="no-results-icon">🔍</div>
+              <div className="no-results-icon"><SearchIcon size={36} /></div>
               <h3>Không tìm thấy kết quả</h3>
               <p className="text-muted">
                 Vui lòng kiểm tra lại thông tin tra cứu hoặc liên hệ Chi bộ/Đảng bộ cơ sở
               </p>
               <button className="btn btn-secondary" onClick={handleReset} style={{ marginTop: '1rem' }}>
-                ↩ Tra cứu lại
+                Tra cứu lại
               </button>
             </div>
           ) : (
@@ -306,7 +314,8 @@ export default function HomePage() {
                       <div style={{ marginBottom: '1rem' }}>
                         <div className="applicant-name">{applicant.hoTen}</div>
                         <div className="applicant-chibo">
-                          🏛️ {applicant.chiBoDangBo}
+                          <BuildingIcon size={13} />
+                          <span>{applicant.chiBoDangBo}</span>
                         </div>
                       </div>
 

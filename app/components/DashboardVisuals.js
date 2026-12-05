@@ -14,6 +14,14 @@ import {
   PieChart,
   Pie,
 } from 'recharts';
+import {
+  CheckCircleIcon,
+  ClockIcon,
+  ExpandIcon,
+  FolderIcon,
+  RefreshIcon,
+  XCircleIcon,
+} from './Icons';
 
 const emptySubscribe = () => () => {};
 function useIsClient() {
@@ -39,23 +47,24 @@ function useIsCompactViewport() {
   );
 }
 
+// Cohesive institutional editorial palette (slate, blue, forest green, ochre, crimson)
 const STEP_COLORS = [
-  '#3b82f6',
-  '#6366f1',
-  '#8b5cf6',
-  '#a855f7',
-  '#ec4899',
-  '#f43f5e',
-  '#f59e0b',
-  '#10b981',
-  '#14b8a6',
+  '#1e3a5f',
+  '#25527a',
+  '#2c6b96',
+  '#287886',
+  '#1f8a6e',
+  '#157347',
+  '#9a6510',
+  '#b45309',
+  '#a61c24',
 ];
 
 const STATUS_DONUT_CONFIG = [
-  { key: 'dangXuLy', filterValues: ['dang_xu_ly', 'da_gui'], label: 'Đang xử lý', color: '#6366f1' },
-  { key: 'choXuLy', filterValues: ['cho_xu_ly'], label: 'Chờ xử lý', color: '#f59e0b' },
-  { key: 'daHoanThanh', filterValues: ['hoan_thanh'], label: 'Hoàn thành', color: '#10b981' },
-  { key: 'daHuy', filterValues: ['huy_ho_so'], label: 'Hồ sơ bị từ chối', color: '#ef4444' },
+  { key: 'dangXuLy', filterValues: ['dang_xu_ly', 'da_gui'], label: 'Đang xử lý', color: '#2563eb' },
+  { key: 'choXuLy', filterValues: ['cho_xu_ly'], label: 'Chờ xử lý', color: '#d97706' },
+  { key: 'daHoanThanh', filterValues: ['hoan_thanh'], label: 'Hoàn thành', color: '#15803d' },
+  { key: 'daHuy', filterValues: ['huy_ho_so'], label: 'Hồ sơ bị từ chối', color: '#dc2626' },
 ];
 
 function StepTooltip({ active, payload, mode }) {
@@ -123,15 +132,15 @@ function ChiBoTooltip({ active, payload }) {
           <strong>{row.total}</strong>
         </div>
         <div className="dashboard-tooltip-row">
-          <span style={{ color: '#6366f1' }}>● Đang xử lý</span>
+          <span style={{ color: '#2563eb' }}>● Đang xử lý</span>
           <strong>{row.dangXuLy}</strong>
         </div>
         <div className="dashboard-tooltip-row">
-          <span style={{ color: '#f59e0b' }}>● Chờ xử lý</span>
+          <span style={{ color: '#d97706' }}>● Chờ xử lý</span>
           <strong>{row.choXuLy}</strong>
         </div>
         <div className="dashboard-tooltip-row">
-          <span style={{ color: '#10b981' }}>● Hoàn thành</span>
+          <span style={{ color: '#15803d' }}>● Hoàn thành</span>
           <strong>{row.daHoanThanh}</strong>
         </div>
         {row.daHuy > 0 && (
@@ -222,9 +231,9 @@ export default function DashboardVisuals({
   const daHocPct = hocTotal > 0 ? Math.round((daHoc / hocTotal) * 100) : 0;
 
   const expiryItems = [
-    { key: 'valid', label: 'Còn hạn', color: '#10b981', count: stats.hanNhanThuc?.valid || 0 },
-    { key: 'expiring_soon', label: 'Sắp hết hạn (≤ 6 tháng)', color: '#f59e0b', count: stats.hanNhanThuc?.expiring_soon || 0 },
-    { key: 'expired', label: 'Đã hết hạn', color: '#ef4444', count: stats.hanNhanThuc?.expired || 0 },
+    { key: 'valid', label: 'Còn hạn', color: '#15803d', count: stats.hanNhanThuc?.valid || 0 },
+    { key: 'expiring_soon', label: 'Sắp hết hạn (≤ 6 tháng)', color: '#d97706', count: stats.hanNhanThuc?.expiring_soon || 0 },
+    { key: 'expired', label: 'Đã hết hạn', color: '#dc2626', count: stats.hanNhanThuc?.expired || 0 },
     { key: 'none', label: 'Chưa có ngày hết hạn', color: '#64748b', count: stats.hanNhanThuc?.none || 0 },
   ];
 
@@ -260,7 +269,7 @@ export default function DashboardVisuals({
                 axisLine={false}
               />
               <Tooltip
-                cursor={{ fill: 'rgba(255,255,255,0.04)' }}
+                cursor={{ fill: 'rgba(120, 113, 108, 0.08)' }}
                 content={<StepTooltip mode="current" />}
               />
               <Bar
@@ -315,14 +324,14 @@ export default function DashboardVisuals({
                 axisLine={false}
               />
               <Tooltip
-                cursor={{ fill: 'rgba(255,255,255,0.04)' }}
+                cursor={{ fill: 'rgba(120, 113, 108, 0.08)' }}
                 content={<StepTooltip mode="breakdown" />}
               />
-              <Bar dataKey="daXong" stackId="s" name="Đã xong" fill="#10b981" maxBarSize={56} style={{ cursor: 'pointer' }} />
-              <Bar dataKey="dangXuLy" stackId="s" name="Đang xử lý" fill="#3b82f6" maxBarSize={56} style={{ cursor: 'pointer' }} />
-              <Bar dataKey="daGui" stackId="s" name="Đã gửi" fill="#f59e0b" maxBarSize={56} style={{ cursor: 'pointer' }} />
-              <Bar dataKey="chuaBatDau" stackId="s" name="Chưa bắt đầu" fill="#64748b" fillOpacity={0.45} maxBarSize={56} style={{ cursor: 'pointer' }} />
-              <Bar dataKey="tuChoi" stackId="s" name="Từ chối" fill="#ef4444" radius={[6, 6, 0, 0]} maxBarSize={56} style={{ cursor: 'pointer' }} />
+              <Bar dataKey="daXong" stackId="s" name="Đã xong" fill="#15803d" maxBarSize={56} style={{ cursor: 'pointer' }} />
+              <Bar dataKey="dangXuLy" stackId="s" name="Đang xử lý" fill="#2563eb" maxBarSize={56} style={{ cursor: 'pointer' }} />
+              <Bar dataKey="daGui" stackId="s" name="Đã gửi" fill="#d97706" maxBarSize={56} style={{ cursor: 'pointer' }} />
+              <Bar dataKey="chuaBatDau" stackId="s" name="Chưa bắt đầu" fill="#78716c" fillOpacity={0.4} maxBarSize={56} style={{ cursor: 'pointer' }} />
+              <Bar dataKey="tuChoi" stackId="s" name="Từ chối" fill="#dc2626" radius={[4, 4, 0, 0]} maxBarSize={56} style={{ cursor: 'pointer' }} />
             </BarChart>
           )}
         </ResponsiveContainer>
@@ -366,13 +375,13 @@ export default function DashboardVisuals({
               axisLine={false}
             />
             <Tooltip
-              cursor={{ fill: 'rgba(255,255,255,0.04)' }}
+              cursor={{ fill: 'rgba(120, 113, 108, 0.08)' }}
               content={<ChiBoTooltip />}
             />
-            <Bar dataKey="daHoanThanh" stackId="cb" name="Hoàn thành" fill="#10b981" barSize={18} style={{ cursor: 'pointer' }} />
-            <Bar dataKey="dangXuLy" stackId="cb" name="Đang xử lý" fill="#6366f1" barSize={18} style={{ cursor: 'pointer' }} />
-            <Bar dataKey="choXuLy" stackId="cb" name="Chờ xử lý" fill="#f59e0b" barSize={18} style={{ cursor: 'pointer' }} />
-            <Bar dataKey="daHuy" stackId="cb" name="Bị từ chối" fill="#ef4444" radius={[0, 5, 5, 0]} barSize={18} style={{ cursor: 'pointer' }}>
+            <Bar dataKey="daHoanThanh" stackId="cb" name="Hoàn thành" fill="#15803d" barSize={18} style={{ cursor: 'pointer' }} />
+            <Bar dataKey="dangXuLy" stackId="cb" name="Đang xử lý" fill="#2563eb" barSize={18} style={{ cursor: 'pointer' }} />
+            <Bar dataKey="choXuLy" stackId="cb" name="Chờ xử lý" fill="#d97706" barSize={18} style={{ cursor: 'pointer' }} />
+            <Bar dataKey="daHuy" stackId="cb" name="Bị từ chối" fill="#dc2626" radius={[0, 4, 4, 0]} barSize={18} style={{ cursor: 'pointer' }}>
               <LabelList
                 dataKey="total"
                 position="right"
@@ -397,9 +406,11 @@ export default function DashboardVisuals({
           onClick={() => updateField('statuses', [])}
           title="Hiển thị tất cả trạng thái"
         >
-          <div className="stat-card-icon" style={{ background: 'rgba(59,130,246,0.12)', color: '#60a5fa', boxShadow: '0 0 0 1px rgba(59,130,246,0.2)' }}>📁</div>
+          <div className="stat-card-icon" style={{ background: 'var(--color-neutral-bg)', color: 'var(--color-text-primary)', border: '1px solid var(--color-border)' }}>
+            <FolderIcon size={18} />
+          </div>
           <div className="stat-card-body">
-            <div className="stat-card-value" style={{ color: '#60a5fa' }}>{stats.tongSo}</div>
+            <div className="stat-card-value" style={{ color: 'var(--color-text-primary)' }}>{stats.tongSo}</div>
             <div className="stat-card-label">Tổng hồ sơ</div>
             <div className="stat-card-sub">{stats.tongSo > 0 ? '100% phạm vi lọc' : '0 hồ sơ'}</div>
           </div>
@@ -411,9 +422,11 @@ export default function DashboardVisuals({
           onClick={() => toggleStatusList(['dang_xu_ly', 'da_gui'])}
           title="Lọc nhanh hồ sơ đang xử lý"
         >
-          <div className="stat-card-icon" style={{ background: 'rgba(99,102,241,0.12)', color: '#818cf8', boxShadow: '0 0 0 1px rgba(99,102,241,0.2)' }}>🔄</div>
+          <div className="stat-card-icon" style={{ background: 'var(--color-info-bg)', color: 'var(--color-info)' }}>
+            <RefreshIcon size={18} />
+          </div>
           <div className="stat-card-body">
-            <div className="stat-card-value" style={{ color: '#818cf8' }}>{stats.dangXuLy}</div>
+            <div className="stat-card-value" style={{ color: 'var(--color-info)' }}>{stats.dangXuLy}</div>
             <div className="stat-card-label">Đang xử lý</div>
             <div className="stat-card-sub">{pctOf(stats.dangXuLy)}% hồ sơ</div>
           </div>
@@ -425,9 +438,11 @@ export default function DashboardVisuals({
           onClick={() => toggleStatusList(['hoan_thanh'])}
           title="Lọc nhanh hồ sơ hoàn thành"
         >
-          <div className="stat-card-icon" style={{ background: 'rgba(16,185,129,0.12)', color: '#34d399', boxShadow: '0 0 0 1px rgba(16,185,129,0.2)' }}>✅</div>
+          <div className="stat-card-icon" style={{ background: 'var(--color-success-bg)', color: 'var(--color-success)' }}>
+            <CheckCircleIcon size={18} />
+          </div>
           <div className="stat-card-body">
-            <div className="stat-card-value" style={{ color: '#10b981' }}>{stats.daHoanThanh}</div>
+            <div className="stat-card-value" style={{ color: 'var(--color-success)' }}>{stats.daHoanThanh}</div>
             <div className="stat-card-label">Hoàn thành</div>
             <div className="stat-card-sub">{pctOf(stats.daHoanThanh)}% hồ sơ</div>
           </div>
@@ -439,9 +454,11 @@ export default function DashboardVisuals({
           onClick={() => toggleStatusList(['cho_xu_ly'])}
           title="Lọc nhanh hồ sơ chờ xử lý"
         >
-          <div className="stat-card-icon" style={{ background: 'rgba(245,158,11,0.12)', color: '#fbbf24', boxShadow: '0 0 0 1px rgba(245,158,11,0.2)' }}>⏳</div>
+          <div className="stat-card-icon" style={{ background: 'var(--color-warning-bg)', color: 'var(--color-warning)' }}>
+            <ClockIcon size={18} />
+          </div>
           <div className="stat-card-body">
-            <div className="stat-card-value" style={{ color: '#f59e0b' }}>{stats.choXuLy}</div>
+            <div className="stat-card-value" style={{ color: 'var(--color-warning)' }}>{stats.choXuLy}</div>
             <div className="stat-card-label">Chờ xử lý</div>
             <div className="stat-card-sub">{pctOf(stats.choXuLy)}% hồ sơ</div>
           </div>
@@ -453,9 +470,11 @@ export default function DashboardVisuals({
           onClick={() => toggleStatusList(['huy_ho_so'])}
           title="Lọc nhanh hồ sơ bị từ chối"
         >
-          <div className="stat-card-icon" style={{ background: 'rgba(239,68,68,0.12)', color: '#f87171', boxShadow: '0 0 0 1px rgba(239,68,68,0.2)' }}>❌</div>
+          <div className="stat-card-icon" style={{ background: 'var(--color-danger-bg)', color: 'var(--color-danger)' }}>
+            <XCircleIcon size={18} />
+          </div>
           <div className="stat-card-body">
-            <div className="stat-card-value" style={{ color: '#ef4444' }}>{stats.daHuy}</div>
+            <div className="stat-card-value" style={{ color: 'var(--color-danger)' }}>{stats.daHuy}</div>
             <div className="stat-card-label">Hồ sơ bị từ chối</div>
             <div className="stat-card-sub">{pctOf(stats.daHuy)}% hồ sơ</div>
           </div>
@@ -466,7 +485,7 @@ export default function DashboardVisuals({
       <div className="dashboard-chart-card dashboard-chart-full">
         <div className="dashboard-chart-header">
           <div>
-            <h3 className="dashboard-chart-title">🪜 Thống kê theo từng bước quy trình</h3>
+            <h3 className="dashboard-chart-title">Thống kê theo từng bước quy trình</h3>
             <p className="dashboard-chart-desc">
               {stepChartMode === 'current'
                 ? 'Số lượng hồ sơ đang dừng hoặc đang thực hiện tại mỗi bước (nhấp vào cột hoặc thẻ bước để lọc)'
@@ -482,7 +501,7 @@ export default function DashboardVisuals({
                 className={`dashboard-seg-btn ${stepChartMode === 'current' ? 'active' : ''}`}
                 onClick={() => setStepChartMode('current')}
               >
-                📍 Bước hiện tại
+                Bước hiện tại
               </button>
               <button
                 type="button"
@@ -491,7 +510,7 @@ export default function DashboardVisuals({
                 className={`dashboard-seg-btn ${stepChartMode === 'breakdown' ? 'active' : ''}`}
                 onClick={() => setStepChartMode('breakdown')}
               >
-                📊 Trạng thái từng bước
+                Trạng thái từng bước
               </button>
             </div>
             <button
@@ -500,7 +519,8 @@ export default function DashboardVisuals({
               onClick={() => setFullscreenChart('steps')}
               title="Mở biểu đồ toàn màn hình"
             >
-              ⛶ <span className="btn-label-desktop">Toàn màn hình</span>
+              <ExpandIcon size={14} />
+              <span className="btn-label-desktop">Toàn màn hình</span>
             </button>
           </div>
         </div>
@@ -509,11 +529,11 @@ export default function DashboardVisuals({
 
         {stepChartMode === 'breakdown' && (
           <div className="dashboard-inline-legend">
-            <span><i style={{ background: '#10b981' }} /> Đã xong</span>
-            <span><i style={{ background: '#3b82f6' }} /> Đang xử lý</span>
-            <span><i style={{ background: '#f59e0b' }} /> Đã gửi</span>
-            <span><i style={{ background: 'rgba(100,116,139,0.55)' }} /> Chưa bắt đầu</span>
-            <span><i style={{ background: '#ef4444' }} /> Từ chối</span>
+            <span><i style={{ background: '#15803d' }} /> Đã xong</span>
+            <span><i style={{ background: '#2563eb' }} /> Đang xử lý</span>
+            <span><i style={{ background: '#d97706' }} /> Đã gửi</span>
+            <span><i style={{ background: 'rgba(120,113,108,0.45)' }} /> Chưa bắt đầu</span>
+            <span><i style={{ background: '#dc2626' }} /> Từ chối</span>
           </div>
         )}
 
@@ -555,7 +575,7 @@ export default function DashboardVisuals({
         <div className="dashboard-chart-card">
           <div className="dashboard-chart-header">
             <div>
-              <h3 className="dashboard-chart-title">🎯 Cơ cấu trạng thái hồ sơ</h3>
+              <h3 className="dashboard-chart-title">Cơ cấu trạng thái hồ sơ</h3>
               <p className="dashboard-chart-desc">Nhấp vào trạng thái để lọc nhanh</p>
             </div>
           </div>
@@ -635,7 +655,7 @@ export default function DashboardVisuals({
         <div className="dashboard-chart-card">
           <div className="dashboard-chart-header">
             <div>
-              <h3 className="dashboard-chart-title">🎓 Bồi dưỡng nhận thức Đảng & Thời hạn</h3>
+              <h3 className="dashboard-chart-title">Bồi dưỡng nhận thức Đảng &amp; Thời hạn</h3>
               <p className="dashboard-chart-desc">Theo dõi tỷ lệ học lớp cảm tình Đảng và hạn 5 năm</p>
             </div>
           </div>
@@ -654,14 +674,14 @@ export default function DashboardVisuals({
                 className={`dashboard-mini-pill ${filters.hocNhanThuc === 'da_hoc' ? 'active' : ''}`}
                 onClick={() => updateField('hocNhanThuc', filters.hocNhanThuc === 'da_hoc' ? '' : 'da_hoc')}
               >
-                ✅ Đã học: <strong>{daHoc}</strong>
+                Đã học: <strong>{daHoc}</strong>
               </button>
               <button
                 type="button"
                 className={`dashboard-mini-pill ${filters.hocNhanThuc === 'chua_hoc' ? 'active' : ''}`}
                 onClick={() => updateField('hocNhanThuc', filters.hocNhanThuc === 'chua_hoc' ? '' : 'chua_hoc')}
               >
-                ⏳ Chưa học: <strong>{chuaHoc}</strong>
+                Chưa học: <strong>{chuaHoc}</strong>
               </button>
             </div>
           </div>
@@ -697,7 +717,7 @@ export default function DashboardVisuals({
             <div className="dashboard-chart-header">
               <div>
                 <h3 className="dashboard-chart-title">
-                  🏛️ Phân bổ theo Chi bộ / Đảng bộ ({stats.chiBoStats?.length || 0} đơn vị có hồ sơ)
+                  Phân bổ theo Chi bộ / Đảng bộ ({stats.chiBoStats?.length || 0} đơn vị có hồ sơ)
                 </h3>
                 <p className="dashboard-chart-desc">
                   Nhấp vào thanh đơn vị để lọc toàn bộ dashboard theo Chi bộ đó
@@ -719,7 +739,8 @@ export default function DashboardVisuals({
                   onClick={() => setFullscreenChart('chibo')}
                   title="Mở biểu đồ toàn màn hình"
                 >
-                  ⛶ <span className="btn-label-desktop">Toàn màn hình</span>
+                  <ExpandIcon size={14} />
+                  <span className="btn-label-desktop">Toàn màn hình</span>
                 </button>
               </div>
             </div>
@@ -730,10 +751,10 @@ export default function DashboardVisuals({
             )}
 
             <div className="dashboard-inline-legend">
-              <span><i style={{ background: '#10b981' }} /> Hoàn thành</span>
-              <span><i style={{ background: '#6366f1' }} /> Đang xử lý</span>
-              <span><i style={{ background: '#f59e0b' }} /> Chờ xử lý</span>
-              <span><i style={{ background: '#ef4444' }} /> Bị từ chối</span>
+              <span><i style={{ background: '#15803d' }} /> Hoàn thành</span>
+              <span><i style={{ background: '#2563eb' }} /> Đang xử lý</span>
+              <span><i style={{ background: '#d97706' }} /> Chờ xử lý</span>
+              <span><i style={{ background: '#dc2626' }} /> Bị từ chối</span>
             </div>
           </div>
         )}
@@ -753,8 +774,8 @@ export default function DashboardVisuals({
               <div>
                 <h3 style={{ margin: 0, fontSize: 'var(--text-lg)' }}>
                   {fullscreenChart === 'steps'
-                    ? '🪜 Thống kê theo từng bước quy trình — Toàn màn hình'
-                    : `🏛️ Phân bổ theo Chi bộ / Đảng bộ (${stats.chiBoStats?.length || 0} đơn vị)`}
+                    ? 'Thống kê theo từng bước quy trình — Toàn màn hình'
+                    : `Phân bổ theo Chi bộ / Đảng bộ (${stats.chiBoStats?.length || 0} đơn vị)`}
                 </h3>
                 <p style={{ margin: '4px 0 0', fontSize: 'var(--text-xs)', color: 'var(--color-text-secondary)' }}>
                   Hiển thị {stats.tongSo} hồ sơ · Nhấp trực tiếp lên biểu đồ để lọc nhanh · Nhấn Esc để đóng
@@ -768,14 +789,14 @@ export default function DashboardVisuals({
                       className={`dashboard-seg-btn ${stepChartMode === 'current' ? 'active' : ''}`}
                       onClick={() => setStepChartMode('current')}
                     >
-                      📍 Bước hiện tại
+                      Bước hiện tại
                     </button>
                     <button
                       type="button"
                       className={`dashboard-seg-btn ${stepChartMode === 'breakdown' ? 'active' : ''}`}
                       onClick={() => setStepChartMode('breakdown')}
                     >
-                      📊 Trạng thái từng bước
+                      Trạng thái từng bước
                     </button>
                   </div>
                 )}

@@ -33,6 +33,22 @@ import EmailTemplateTab from '../components/EmailTemplateTab';
 import DriveTab from '../components/DriveTab';
 import BackupTab from '../components/BackupTab';
 import ReportTab from '../components/ReportTab';
+import {
+  ChartBarIcon,
+  CloudIcon,
+  DatabaseIcon,
+  FileReportIcon,
+  FolderIcon,
+  LockIcon,
+  LogOutIcon,
+  MailIcon,
+  SearchIcon,
+  ShieldIcon,
+  SlidersIcon,
+  UserIcon,
+  UsersIcon,
+  WorkflowIcon,
+} from '../components/Icons';
 
 // =============================================
 // Admin Page — Auth shell + Tab routing
@@ -418,8 +434,15 @@ export default function AdminPage() {
               <div className="header-logo-text">XÂY DỰNG <span>ĐẢNG</span><br /><span className="header-logo-sub">Đảng bộ Phường Chánh Hưng, TP.HCM</span></div>
             </Link>
             <nav className="header-nav">
-              <Link href="/" className="header-nav-link">🔍 <span className="header-nav-text">Tra cứu</span></Link>
-              <Link href="/admin" className="header-nav-link active">🔐 <span className="header-nav-text">Quản trị</span></Link>
+              <Link href="/" className="header-nav-link">
+                <SearchIcon size={15} />
+                <span className="header-nav-text">Tra cứu</span>
+              </Link>
+              <Link href="/admin" className="header-nav-link active">
+                <LockIcon size={15} />
+                <span className="header-nav-text">Quản trị</span>
+              </Link>
+              <ThemeToggle />
             </nav>
           </div>
         </header>
@@ -629,11 +652,11 @@ export default function AdminPage() {
             ) : (
               /* ======== LOGIN FORM ======== */
               <>
-                <div className="admin-login-icon">🔐</div>
+                <div className="admin-login-icon"><LockIcon size={24} /></div>
                 <h2>Đăng nhập Quản trị</h2>
-                <p>Nhập thông tin đăng nhập để truy cập trang quản trị</p>
+                <p>Nhập thông tin tài khoản cán bộ để truy cập hệ thống quản lý</p>
 
-                {loginError && <div className="alert alert-error">⚠️ {loginError}</div>}
+                {loginError && <div className="alert alert-error">{loginError}</div>}
 
                 <form onSubmit={handleLogin}>
                   <div className="form-group">
@@ -667,38 +690,38 @@ export default function AdminPage() {
   const isConfigActive = activeTab === 'email' || activeTab === 'drive' || activeTab === 'backup';
 
   const primaryMenuItems = [
-    { id: 'dashboard', icon: '📊', label: 'Tổng quan', show: true },
-    { id: 'applicants', icon: '👥', label: 'Danh sách Quần chúng', show: true },
-    { id: 'processes', icon: '⚙️', label: 'Tiến độ hồ sơ', show: !isThanhVien },
-    { id: 'report', icon: '📈', label: 'Báo cáo - Thống kê', show: true },
+    { id: 'dashboard', icon: <ChartBarIcon size={16} />, label: 'Tổng quan', show: true },
+    { id: 'applicants', icon: <UsersIcon size={16} />, label: 'Danh sách Quần chúng', show: true },
+    { id: 'processes', icon: <WorkflowIcon size={16} />, label: 'Tiến độ hồ sơ', show: !isThanhVien },
+    { id: 'report', icon: <FileReportIcon size={16} />, label: 'Báo cáo - Thống kê', show: true },
   ].filter(item => item.show);
 
   const managementMenuItems = userIsAdmin
     ? [
-        { id: 'danhmuc', icon: '🗂️', label: 'Danh mục' },
-        { id: 'users', icon: '👤', label: 'Thành viên' },
+        { id: 'danhmuc', icon: <FolderIcon size={16} />, label: 'Danh mục' },
+        { id: 'users', icon: <UserIcon size={16} />, label: 'Thành viên' },
       ]
     : [];
 
   const configSubItems = userIsAdmin
     ? [
-        { id: 'email', icon: '📧', label: 'Cấu hình Email' },
-        { id: 'drive', icon: '☁️', label: 'Lưu trữ (Drive)' },
-        { id: 'backup', icon: '💾', label: 'Sao lưu định kỳ' },
+        { id: 'email', icon: <MailIcon size={15} />, label: 'Cấu hình Email' },
+        { id: 'drive', icon: <CloudIcon size={15} />, label: 'Lưu trữ (Drive)' },
+        { id: 'backup', icon: <DatabaseIcon size={15} />, label: 'Sao lưu định kỳ' },
       ]
     : [];
 
   const activePageMeta = {
-    dashboard: { icon: '📊', title: 'Tổng quan', group: 'Theo dõi' },
-    applicants: { icon: '👥', title: 'Danh sách Quần chúng', group: 'Nghiệp vụ' },
-    processes: { icon: '⚙️', title: 'Tiến độ hồ sơ', group: 'Nghiệp vụ' },
-    report: { icon: '📈', title: 'Báo cáo - Thống kê', group: 'Theo dõi' },
-    danhmuc: { icon: '🗂️', title: 'Danh mục', group: 'Quản trị' },
-    users: { icon: '👤', title: 'Thành viên', group: 'Quản trị' },
-    email: { icon: '📧', title: 'Cấu hình Email', group: 'Cấu hình' },
-    drive: { icon: '☁️', title: 'Lưu trữ (Google Drive)', group: 'Cấu hình' },
-    backup: { icon: '💾', title: 'Sao lưu định kỳ (Google Drive)', group: 'Cấu hình' },
-  }[activeTab] || { icon: '📊', title: 'Tổng quan', group: 'Theo dõi' };
+    dashboard: { icon: <ChartBarIcon size={17} />, title: 'Tổng quan', group: 'Theo dõi' },
+    applicants: { icon: <UsersIcon size={17} />, title: 'Danh sách Quần chúng', group: 'Nghiệp vụ' },
+    processes: { icon: <WorkflowIcon size={17} />, title: 'Tiến độ hồ sơ', group: 'Nghiệp vụ' },
+    report: { icon: <FileReportIcon size={17} />, title: 'Báo cáo - Thống kê', group: 'Theo dõi' },
+    danhmuc: { icon: <FolderIcon size={17} />, title: 'Danh mục', group: 'Quản trị' },
+    users: { icon: <UserIcon size={17} />, title: 'Thành viên', group: 'Quản trị' },
+    email: { icon: <MailIcon size={17} />, title: 'Cấu hình Email', group: 'Cấu hình' },
+    drive: { icon: <CloudIcon size={17} />, title: 'Lưu trữ (Google Drive)', group: 'Cấu hình' },
+    backup: { icon: <DatabaseIcon size={17} />, title: 'Sao lưu định kỳ (Google Drive)', group: 'Cấu hình' },
+  }[activeTab] || { icon: <ChartBarIcon size={17} />, title: 'Tổng quan', group: 'Theo dõi' };
 
   return (
     <>
@@ -720,8 +743,14 @@ export default function AdminPage() {
             </Link>
           </div>
           <nav className="header-nav">
-            <Link href="/" className="header-nav-link">🔍 <span className="header-nav-text">Tra cứu</span></Link>
-            <Link href="/admin" className="header-nav-link active">🔐 <span className="header-nav-text">Quản trị</span></Link>
+            <Link href="/" className="header-nav-link">
+              <SearchIcon size={15} />
+              <span className="header-nav-text">Tra cứu</span>
+            </Link>
+            <Link href="/admin" className="header-nav-link active">
+              <LockIcon size={15} />
+              <span className="header-nav-text">Quản trị</span>
+            </Link>
             <ThemeToggle />
             <div 
               className="user-session-badge" 
@@ -737,14 +766,14 @@ export default function AdminPage() {
                 )}
               </div>
               <div className="user-session-info">
-                <span className="user-session-name" style={{ textDecoration: 'underline', textDecorationColor: 'rgba(255,255,255,0.3)' }}>{currentUser.hoTen || currentUser.username}</span>
+                <span className="user-session-name">{currentUser.hoTen || currentUser.username}</span>
                 <span className={`role-badge-sm role-${currentUser.role}`}>
-                  {userIsAdmin ? '👑' : '✏️'} {ROLE_LABELS[currentUser.role]}
+                  {userIsAdmin ? <ShieldIcon size={11} /> : <UserIcon size={11} />} {ROLE_LABELS[currentUser.role]}
                 </span>
               </div>
             </div>
-            <button onClick={handleLogout} className="btn btn-sm btn-danger" style={{ marginLeft: '4px', fontSize: '1.1rem', padding: '4px 10px', display: 'flex', alignItems: 'center', justifyContent: 'center' }} title="Đăng xuất">
-              🚪
+            <button onClick={handleLogout} className="btn btn-sm btn-secondary" style={{ marginLeft: '2px', padding: '6px 10px' }} title="Đăng xuất">
+              <LogOutIcon size={15} />
             </button>
           </nav>
         </div>
@@ -824,7 +853,7 @@ export default function AdminPage() {
                     title={sidebarCollapsed ? 'Cấu hình' : undefined}
                     aria-expanded={configMenuOpen}
                   >
-                    <span className="sidebar-item-icon">🛠️</span>
+                    <span className="sidebar-item-icon"><SlidersIcon size={16} /></span>
                     {!sidebarCollapsed && (
                       <>
                         <span className="sidebar-item-label">Cấu hình</span>
@@ -861,8 +890,9 @@ export default function AdminPage() {
             <div className="admin-page-breadcrumb">
               <span className="admin-breadcrumb-group">{activePageMeta.group}</span>
               <span className="admin-breadcrumb-sep">/</span>
-              <span className="admin-breadcrumb-current">
-                {activePageMeta.icon} {activePageMeta.title}
+              <span className="admin-breadcrumb-current" style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
+                {activePageMeta.icon}
+                <span>{activePageMeta.title}</span>
               </span>
             </div>
           </div>
@@ -938,7 +968,7 @@ export default function AdminPage() {
           <div className="modal-overlay">
             <div className="modal" onClick={e => e.stopPropagation()}>
               <div className="modal-header">
-                <h3>👤 Thông tin cá nhân</h3>
+                <h3>Thông tin cá nhân</h3>
                 <button className="modal-close" onClick={() => setShowProfile(false)}>✕</button>
               </div>
               <form onSubmit={handleUpdateProfile}>

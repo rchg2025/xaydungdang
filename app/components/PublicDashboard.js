@@ -3,6 +3,7 @@
 import { useState, useMemo } from 'react';
 import SmartCombobox from './SmartCombobox';
 import DashboardVisuals from './DashboardVisuals';
+import { ChartBarIcon, FilterIcon, RefreshIcon, SearchIcon } from './Icons';
 import {
   DEFAULT_SMART_FILTERS,
   STATUS_FILTER_OPTIONS,
@@ -84,7 +85,8 @@ export default function PublicDashboard({
         <div className="dashboard-panel-header">
           <div>
             <h2 className="dashboard-panel-title">
-              <span>📊</span> Tổng quan tiến độ hồ sơ kết nạp Đảng
+              <ChartBarIcon size={18} />
+              <span>Tổng quan tiến độ hồ sơ kết nạp Đảng</span>
             </h2>
             <p className="dashboard-panel-subtitle">
               Hiển thị <strong>{stats.tongSo}</strong> / {totalAll} hồ sơ · Tiến độ trung bình: <strong>{stats.avgProgress || 0}%</strong>
@@ -99,7 +101,8 @@ export default function PublicDashboard({
                 className="btn btn-sm btn-primary"
                 onClick={() => onQuickSearchChiBo(filters.chiBo)}
               >
-                🔍 Tra cứu hồ sơ đơn vị này
+                <SearchIcon size={14} />
+                <span>Tra cứu hồ sơ đơn vị này</span>
               </button>
             )}
             <button
@@ -107,7 +110,9 @@ export default function PublicDashboard({
               className={`btn btn-sm btn-secondary ${showAdvancedFilters ? 'active' : ''}`}
               onClick={() => setShowAdvancedFilters((v) => !v)}
             >
-              🔎 Bộ lọc nâng cao {activeFilterCount > 0 && <span className="filter-badge">{activeFilterCount}</span>}
+              <FilterIcon size={13} />
+              <span>Bộ lọc nâng cao</span>
+              {activeFilterCount > 0 && <span className="filter-badge">{activeFilterCount}</span>}
             </button>
             {activeFilterCount > 0 && (
               <button
@@ -123,10 +128,11 @@ export default function PublicDashboard({
 
         {error && (
           <div className="alert alert-error" style={{ marginBottom: '0.875rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-            <span>⚠️ Không thể cập nhật dữ liệu theo bộ lọc: {error}</span>
+            <span>Không thể cập nhật dữ liệu theo bộ lọc: {error}</span>
             {onRetry && (
               <button type="button" className="btn btn-sm btn-secondary" onClick={onRetry}>
-                🔄 Thử lại
+                <RefreshIcon size={13} />
+                <span>Thử lại</span>
               </button>
             )}
           </div>
@@ -135,7 +141,7 @@ export default function PublicDashboard({
         {/* Always-visible primary smart filters */}
         <div className="dashboard-smart-controls">
           <div className="dashboard-smart-field">
-            <label className="filter-bar-label">🏛️ Chi bộ / Đảng bộ</label>
+            <label className="filter-bar-label">Chi bộ / Đảng bộ</label>
             <SmartCombobox
               compact
               allowCustom
@@ -147,7 +153,7 @@ export default function PublicDashboard({
           </div>
 
           <div className="dashboard-smart-field">
-            <label className="filter-bar-label">📌 Bước quy trình hiện tại</label>
+            <label className="filter-bar-label">Bước quy trình hiện tại</label>
             <SmartCombobox
               compact
               allowCustom={false}
@@ -160,7 +166,7 @@ export default function PublicDashboard({
           </div>
 
           <div className="dashboard-smart-field dashboard-smart-chips-wrap">
-            <label className="filter-bar-label">🟢 Trạng thái xử lý</label>
+            <label className="filter-bar-label">Trạng thái xử lý</label>
             <div className="filter-status-chips">
               {STATUS_FILTER_OPTIONS.map((opt) => (
                 <button
@@ -169,7 +175,8 @@ export default function PublicDashboard({
                   className={`filter-chip ${(filters.statuses || []).includes(opt.value) ? 'selected' : ''}`}
                   onClick={() => toggleSingleStatus(opt.value)}
                 >
-                  {opt.label}
+                  <span className="status-dot" style={{ background: opt.dotColor }} />
+                  <span>{opt.label}</span>
                   {(filters.statuses || []).includes(opt.value) && <span className="chip-check">✓</span>}
                 </button>
               ))}
@@ -182,7 +189,7 @@ export default function PublicDashboard({
           <div className="dashboard-advanced-filters">
             <div className="smart-filter-grid">
               <div className="filter-bar-section">
-                <label className="filter-bar-label">🎓 Lớp nhận thức về Đảng</label>
+                <label className="filter-bar-label">Lớp nhận thức về Đảng</label>
                 <SmartCombobox
                   compact
                   allowCustom={false}
@@ -198,7 +205,7 @@ export default function PublicDashboard({
               </div>
 
               <div className="filter-bar-section">
-                <label className="filter-bar-label">⏳ Thời hạn chứng nhận (5 năm)</label>
+                <label className="filter-bar-label">Thời hạn chứng nhận (5 năm)</label>
                 <SmartCombobox
                   compact
                   allowCustom={false}
@@ -216,7 +223,7 @@ export default function PublicDashboard({
               </div>
 
               <div className="filter-bar-section">
-                <label className="filter-bar-label">📅 Tạo hồ sơ từ ngày</label>
+                <label className="filter-bar-label">Tạo hồ sơ từ ngày</label>
                 <input
                   type="date"
                   className="form-input filter-date-input"
@@ -226,7 +233,7 @@ export default function PublicDashboard({
               </div>
 
               <div className="filter-bar-section">
-                <label className="filter-bar-label">📅 Đến ngày</label>
+                <label className="filter-bar-label">Đến ngày</label>
                 <input
                   type="date"
                   className="form-input filter-date-input"

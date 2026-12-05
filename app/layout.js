@@ -1,4 +1,12 @@
+import { Be_Vietnam_Pro } from 'next/font/google';
 import './globals.css';
+
+const beVietnamPro = Be_Vietnam_Pro({
+  subsets: ['latin', 'vietnamese'],
+  weight: ['400', '500', '600', '700', '800'],
+  display: 'swap',
+  variable: '--font-sans',
+});
 
 export const metadata = {
   title: 'Hệ thống Tra cứu Quy trình tiếp nhận hồ sơ Kết nạp Đảng',
@@ -35,20 +43,18 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="vi">
+    <html lang="vi" className={beVietnamPro.variable}>
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <script
           dangerouslySetInnerHTML={{
             __html: `
               (function() {
                 try {
                   var theme = localStorage.getItem('theme');
-                  if (theme === 'light') {
-                    document.documentElement.classList.add('light-theme');
-                    document.documentElement.setAttribute('data-theme', 'light');
-                    document.documentElement.style.setProperty('--color-bg-primary', '#f8f9fa');
+                  if (theme === 'dark') {
+                    document.documentElement.classList.add('dark-theme');
+                    document.documentElement.setAttribute('data-theme', 'dark');
+                    document.documentElement.style.setProperty('--color-bg-primary', '#141311');
                   }
                 } catch (e) {}
               })();
@@ -56,7 +62,7 @@ export default function RootLayout({ children }) {
           }}
         />
       </head>
-      <body>
+      <body className={beVietnamPro.className}>
         {children}
       </body>
     </html>

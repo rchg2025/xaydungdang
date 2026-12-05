@@ -7,6 +7,7 @@ import {
   countActiveSmartFilters,
 } from '../lib/applicantFilters';
 import SmartCombobox from './SmartCombobox';
+import { FilterIcon, SearchIcon } from './Icons';
 
 export default function SmartFilterBar({
   filters,
@@ -68,7 +69,7 @@ export default function SmartFilterBar({
     <>
       <div className="toolbar">
         <div className="toolbar-search">
-          <span className="toolbar-search-icon">🔍</span>
+          <span className="toolbar-search-icon"><SearchIcon size={15} /></span>
           <input
             type="text"
             placeholder={searchPlaceholder}
@@ -92,7 +93,9 @@ export default function SmartFilterBar({
             className={`btn btn-secondary ${expanded ? 'active' : ''} ${activeCount > 0 ? 'filter-active' : ''}`}
             onClick={() => setExpanded((v) => !v)}
           >
-            🔎 Bộ lọc thông minh {activeCount > 0 && <span className="filter-badge">{activeCount}</span>}
+            <FilterIcon size={14} />
+            <span>Bộ lọc thông minh</span>
+            {activeCount > 0 && <span className="filter-badge">{activeCount}</span>}
           </button>
           {rightActions}
         </div>
@@ -101,7 +104,7 @@ export default function SmartFilterBar({
       {expanded && (
         <div className="filter-bar">
           <div className="filter-bar-section">
-            <div className="filter-bar-label">🟢 Trạng thái tiến độ</div>
+            <div className="filter-bar-label">Trạng thái tiến độ</div>
             <div className="filter-status-chips">
               {STATUS_FILTER_OPTIONS.map((opt) => (
                 <button
@@ -110,7 +113,8 @@ export default function SmartFilterBar({
                   className={`filter-chip ${(filters.statuses || []).includes(opt.value) ? 'selected' : ''}`}
                   onClick={() => toggleStatus(opt.value)}
                 >
-                  {opt.label}
+                  <span className="status-dot" style={{ background: opt.dotColor }} />
+                  <span>{opt.label}</span>
                   {(filters.statuses || []).includes(opt.value) && <span className="chip-check">✓</span>}
                 </button>
               ))}
@@ -120,7 +124,7 @@ export default function SmartFilterBar({
           <div className="smart-filter-grid">
             {!hideChiBoFilter && (
               <div className="filter-bar-section">
-                <label className="filter-bar-label">🏛️ Chi bộ / Đảng bộ</label>
+                <label className="filter-bar-label">Chi bộ / Đảng bộ</label>
                 <SmartCombobox
                   compact
                   allowCustom
@@ -133,7 +137,7 @@ export default function SmartFilterBar({
             )}
 
             <div className="filter-bar-section">
-              <label className="filter-bar-label">📌 Bước quy trình</label>
+              <label className="filter-bar-label">Bước quy trình</label>
               <SmartCombobox
                 compact
                 allowCustom={false}
@@ -149,7 +153,7 @@ export default function SmartFilterBar({
             </div>
 
             <div className="filter-bar-section">
-              <label className="filter-bar-label">🎓 Lớp nhận thức Đảng</label>
+              <label className="filter-bar-label">Lớp nhận thức Đảng</label>
               <SmartCombobox
                 compact
                 allowCustom={false}
@@ -165,7 +169,7 @@ export default function SmartFilterBar({
             </div>
 
             <div className="filter-bar-section">
-              <label className="filter-bar-label">⏳ Thời hạn nhận thức Đảng</label>
+              <label className="filter-bar-label">Thời hạn nhận thức Đảng</label>
               <SmartCombobox
                 compact
                 allowCustom={false}
@@ -185,7 +189,7 @@ export default function SmartFilterBar({
 
           <div className={showCompletedDateFilter ? 'smart-filter-grid' : undefined}>
             <div className="filter-bar-section">
-              <div className="filter-bar-label">📅 Thời gian tạo hồ sơ</div>
+              <div className="filter-bar-label">Thời gian tạo hồ sơ</div>
               <div className="filter-date-range">
                 <div className="filter-date-field">
                   <span className="filter-date-label">Từ ngày</span>
@@ -211,7 +215,7 @@ export default function SmartFilterBar({
 
             {showCompletedDateFilter && (
               <div className="filter-bar-section">
-                <div className="filter-bar-label">🎉 Thời gian hoàn thành / Kết nạp (Bước cuối)</div>
+                <div className="filter-bar-label">Thời gian hoàn thành / Kết nạp (Bước cuối)</div>
                 <div className="filter-date-range">
                   <div className="filter-date-field">
                     <span className="filter-date-label">Từ ngày</span>

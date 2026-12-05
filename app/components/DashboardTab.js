@@ -94,7 +94,6 @@ export default function DashboardTab({
 
       {pageItems.length === 0 ? (
         <div className="empty-state">
-          <div className="empty-state-icon">📊</div>
           <h3>Không tìm thấy hồ sơ phù hợp</h3>
           <p>Thử điều chỉnh từ khóa hoặc bộ lọc thông minh ở trên</p>
         </div>

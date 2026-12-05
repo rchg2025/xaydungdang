@@ -23,16 +23,17 @@ import Pagination, { DEFAULT_PAGE_SIZE } from './Pagination';
 import SmartFilterBar from './SmartFilterBar';
 import SmartCombobox from './SmartCombobox';
 import ProcessTimeline from './ProcessTimeline';
+import { ChartBarIcon, DownloadIcon, EyeIcon, FileReportIcon } from './Icons';
 
 const SORT_OPTIONS = [
-  { value: 'newest', label: '🕒 Mới nhất (Ngày nộp)' },
-  { value: 'completed_desc', label: '🎉 Mới kết nạp / Hoàn thành' },
-  { value: 'completed_asc', label: '📅 Kết nạp / Hoàn thành (Cũ → Mới)' },
-  { value: 'name_asc', label: '🔤 Họ và tên (A → Z)' },
-  { value: 'chibo_asc', label: '🏛️ Chi bộ / Đảng bộ (A → Z)' },
-  { value: 'progress_desc', label: '📈 Tiến độ (Cao → Thấp)' },
-  { value: 'step_asc', label: '🪜 Bước hiện tại (Thấp → Cao)' },
-  { value: 'expiry_asc', label: '⏳ Hạn nhận thức (Gần nhất)' },
+  { value: 'newest', label: 'Mới nhất (Ngày nộp)' },
+  { value: 'completed_desc', label: 'Mới kết nạp / Hoàn thành' },
+  { value: 'completed_asc', label: 'Kết nạp / Hoàn thành (Cũ → Mới)' },
+  { value: 'name_asc', label: 'Họ và tên (A → Z)' },
+  { value: 'chibo_asc', label: 'Chi bộ / Đảng bộ (A → Z)' },
+  { value: 'progress_desc', label: 'Tiến độ (Cao → Thấp)' },
+  { value: 'step_asc', label: 'Bước hiện tại (Thấp → Cao)' },
+  { value: 'expiry_asc', label: 'Hạn nhận thức (Gần nhất)' },
 ];
 
 const EXPIRY_BADGE = {
@@ -235,8 +236,9 @@ export default function ReportTab({
       <div className="danhmuc-panel" style={{ marginBottom: '1rem' }}>
         <div className="report-header-row">
           <div>
-            <h2 className="danhmuc-panel-title" style={{ margin: 0 }}>
-              📈 Báo cáo — Danh sách &amp; Xuất dữ liệu
+            <h2 className="danhmuc-panel-title" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <FileReportIcon size={18} />
+              <span>Báo cáo — Danh sách &amp; Xuất dữ liệu</span>
             </h2>
             <p className="danhmuc-panel-desc" style={{ margin: '4px 0 0' }}>
               Lọc, sắp xếp chi tiết danh sách hồ sơ kết nạp Đảng hoặc tổng hợp theo từng Chi bộ / Đảng bộ để xuất Excel báo cáo.
@@ -249,7 +251,8 @@ export default function ReportTab({
               onClick={handleExportList}
               disabled={exporting || sortedData.length === 0}
             >
-              📥 Xuất Excel danh sách ({sortedData.length})
+              <DownloadIcon size={14} />
+              <span>Xuất Excel danh sách ({sortedData.length})</span>
             </button>
             {!isThanhVien && (
               <button
@@ -258,20 +261,21 @@ export default function ReportTab({
                 onClick={handleExportUnits}
                 disabled={exporting || unitRows.length === 0}
               >
-                📊 Xuất tổng hợp Chi bộ ({unitRows.length})
+                <ChartBarIcon size={14} />
+                <span>Xuất tổng hợp Chi bộ ({unitRows.length})</span>
               </button>
             )}
           </div>
         </div>
 
-        {/* Compact Report Summary Ribbon (not duplicate big dashboard charts) */}
+        {/* Compact Report Summary Ribbon */}
         <div className="report-summary-strip">
           <button
             type="button"
             className={`report-summary-pill ${(filters.statuses || []).length === 0 ? 'active' : ''}`}
             onClick={() => handleFiltersChange({ ...filters, statuses: [] })}
           >
-            <span>📁 Phạm vi báo cáo</span>
+            <span>Phạm vi báo cáo</span>
             <strong>{sortedData.length}/{scopedApplicants.length}</strong>
           </button>
           <button
@@ -279,32 +283,36 @@ export default function ReportTab({
             className={`report-summary-pill ${isStatusActive(['dang_xu_ly', 'da_gui']) ? 'active' : ''}`}
             onClick={() => toggleQuickStatus(['dang_xu_ly', 'da_gui'])}
           >
-            <span>🔄 Đang xử lý</span>
-            <strong style={{ color: '#818cf8' }}>{summary.dangXuLy}</strong>
+            <span className="status-dot" style={{ background: 'var(--color-info)' }} />
+            <span>Đang xử lý</span>
+            <strong style={{ color: 'var(--color-info)' }}>{summary.dangXuLy}</strong>
           </button>
           <button
             type="button"
             className={`report-summary-pill ${isStatusActive(['hoan_thanh']) ? 'active' : ''}`}
             onClick={() => toggleQuickStatus(['hoan_thanh'])}
           >
-            <span>✅ Hoàn thành</span>
-            <strong style={{ color: '#10b981' }}>{summary.daHoanThanh}</strong>
+            <span className="status-dot" style={{ background: 'var(--color-success)' }} />
+            <span>Hoàn thành</span>
+            <strong style={{ color: 'var(--color-success)' }}>{summary.daHoanThanh}</strong>
           </button>
           <button
             type="button"
             className={`report-summary-pill ${isStatusActive(['cho_xu_ly']) ? 'active' : ''}`}
             onClick={() => toggleQuickStatus(['cho_xu_ly'])}
           >
-            <span>⏳ Chờ xử lý</span>
-            <strong style={{ color: '#f59e0b' }}>{summary.choXuLy}</strong>
+            <span className="status-dot" style={{ background: 'var(--color-warning)' }} />
+            <span>Chờ xử lý</span>
+            <strong style={{ color: 'var(--color-warning)' }}>{summary.choXuLy}</strong>
           </button>
           <button
             type="button"
             className={`report-summary-pill ${isStatusActive(['huy_ho_so']) ? 'active' : ''}`}
             onClick={() => toggleQuickStatus(['huy_ho_so'])}
           >
-            <span>❌ Từ chối</span>
-            <strong style={{ color: '#ef4444' }}>{summary.daHuy}</strong>
+            <span className="status-dot" style={{ background: 'var(--color-danger)' }} />
+            <span>Từ chối</span>
+            <strong style={{ color: 'var(--color-danger)' }}>{summary.daHuy}</strong>
           </button>
           <button
             type="button"
@@ -316,7 +324,7 @@ export default function ReportTab({
               })
             }
           >
-            <span>🎓 Đã học NTĐ</span>
+            <span>Đã học NTĐ</span>
             <strong>{summary.hocNhanThuc?.daHoc || 0}</strong>
           </button>
           <button
@@ -329,8 +337,8 @@ export default function ReportTab({
               })
             }
           >
-            <span>⚠️ Sắp hết / Hết hạn</span>
-            <strong style={{ color: expiryWarningCount > 0 ? '#f59e0b' : undefined }}>
+            <span>Sắp hết / Hết hạn</span>
+            <strong style={{ color: expiryWarningCount > 0 ? 'var(--color-warning)' : undefined }}>
               {expiryWarningCount}
             </strong>
           </button>
@@ -377,7 +385,7 @@ export default function ReportTab({
               className={`dashboard-seg-btn ${reportView === 'list' ? 'active' : ''}`}
               onClick={() => setReportView('list')}
             >
-              📋 Danh sách chi tiết ({sortedData.length})
+              Danh sách chi tiết ({sortedData.length})
             </button>
             {!isThanhVien && (
               <button
@@ -387,7 +395,7 @@ export default function ReportTab({
                 className={`dashboard-seg-btn ${reportView === 'units' ? 'active' : ''}`}
                 onClick={() => setReportView('units')}
               >
-                🏛️ Tổng hợp theo Chi bộ ({unitRows.length})
+                Tổng hợp theo Chi bộ ({unitRows.length})
               </button>
             )}
           </div>
@@ -567,13 +575,13 @@ export default function ReportTab({
                         <td>{idx + 1}</td>
                         <td style={{ fontWeight: 600 }}>{u.ten}</td>
                         <td style={{ textAlign: 'right', fontWeight: 700 }}>{u.total}</td>
-                        <td style={{ textAlign: 'right', color: '#f59e0b' }}>{u.choXuLy}</td>
-                        <td style={{ textAlign: 'right', color: '#818cf8' }}>{u.dangXuLy}</td>
-                        <td style={{ textAlign: 'right', color: '#10b981' }}>{u.daHoanThanh}</td>
-                        <td style={{ textAlign: 'right', color: '#ef4444' }}>{u.daHuy}</td>
+                        <td style={{ textAlign: 'right', color: 'var(--color-warning)' }}>{u.choXuLy}</td>
+                        <td style={{ textAlign: 'right', color: 'var(--color-info)' }}>{u.dangXuLy}</td>
+                        <td style={{ textAlign: 'right', color: 'var(--color-success)' }}>{u.daHoanThanh}</td>
+                        <td style={{ textAlign: 'right', color: 'var(--color-danger)' }}>{u.daHuy}</td>
                         <td style={{ textAlign: 'right', fontWeight: 600 }}>{u.completionRate}%</td>
                         <td style={{ textAlign: 'right' }}>{u.daHoc}</td>
-                        <td style={{ textAlign: 'right', color: u.expiryWarning > 0 ? '#f59e0b' : 'var(--color-text-muted)' }}>
+                        <td style={{ textAlign: 'right', color: u.expiryWarning > 0 ? 'var(--color-warning)' : 'var(--color-text-muted)' }}>
                           {u.expiryWarning}
                         </td>
                         <td className="col-actions">
@@ -587,7 +595,8 @@ export default function ReportTab({
                               }}
                               title="Xem danh sách đơn vị này"
                             >
-                              👁️ <span className="btn-label-desktop">Xem DS</span>
+                              <EyeIcon size={13} />
+                              <span className="btn-label-desktop">Xem DS</span>
                             </button>
                           </div>
                         </td>
@@ -620,7 +629,7 @@ export default function ReportTab({
           <div className="modal" style={{ maxWidth: '600px' }} onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <div>
-                <h3 style={{ margin: 0 }}>📋 Quy trình — {viewApplicant.hoTen}</h3>
+                <h3 style={{ margin: 0 }}>Quy trình — {viewApplicant.hoTen}</h3>
                 <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', marginTop: '4px' }}>
                   CCCD: {viewApplicant.cccd || 'Chưa cập nhật'} &nbsp;|&nbsp; {viewApplicant.chiBoDangBo}
                 </div>
