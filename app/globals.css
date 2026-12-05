@@ -4777,9 +4777,18 @@ select,
   gap: 12px;
 }
 
+.users-subtab-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
 .history-filter-grid {
   display: grid;
-  grid-template-columns: minmax(220px, 1.4fr) minmax(170px, 1fr) auto;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
   gap: 10px;
   align-items: center;
 }
@@ -4789,6 +4798,7 @@ select,
   display: flex;
   align-items: center;
   min-width: 0;
+  grid-column: span 2;
 }
 
 .history-search-box .form-input {
@@ -4952,6 +4962,21 @@ select,
 }
 
 @media (max-width: 640px) {
+  .users-subtab-bar .dashboard-segmented {
+    width: 100%;
+  }
+
+  .users-subtab-bar .dashboard-seg-btn {
+    flex: 1;
+    white-space: normal;
+    line-height: 1.25;
+    padding: 8px 6px;
+  }
+
+  .history-search-box {
+    grid-column: 1 / -1;
+  }
+
   .history-modal-header {
     padding: 1rem;
   }

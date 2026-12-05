@@ -8,6 +8,8 @@ export async function GET(request) {
     const mod = (searchParams.get('module') || '').trim();
     const modulesParam = (searchParams.get('modules') || '').trim();
     const entityId = (searchParams.get('entityId') || '').trim();
+    const actorId = (searchParams.get('actorId') || '').trim();
+    const userId = (searchParams.get('userId') || '').trim();
     const action = (searchParams.get('action') || '').trim();
     const chiBo = (searchParams.get('chiBoDangBo') || '').trim();
     const dateFrom = (searchParams.get('dateFrom') || '').trim();
@@ -41,8 +43,15 @@ export async function GET(request) {
       where.module = mod;
     }
 
-    if (entityId) {
-      where.entityId = entityId;
+    if (userId) {
+      where.OR = [{ actorId: userId }, { entityId: userId }];
+    } else {
+      if (entityId) {
+        where.entityId = entityId;
+      }
+      if (actorId) {
+        where.actorId = actorId;
+      }
     }
 
     if (action) {

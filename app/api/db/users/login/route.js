@@ -1,6 +1,7 @@
 // API: /api/db/users/login — POST
 import prisma from '../../../../lib/prisma';
 import { seedDatabase } from '../../../../lib/seed';
+import { recordAuditLog } from '../../../../lib/auditLog';
 
 export async function POST(request) {
   try {
@@ -23,6 +24,21 @@ export async function POST(request) {
     if (user.password !== password) {
       return Response.json({ error: 'Sai tên đăng nhập hoặc mật khẩu!' }, { status: 401 });
     }
+
+    // Record login event in audit log
+    await recordAuditLog({
+      module: 'user',
+      action: 'login',
+      entityId: user.id,
+      entityName: `${user.hoTen} (${user.username})`,
+      chiBoDangBo: user.chiBoDangBo || '',
+      actor: {
+        actorId: user.id,
+        actorName: user.hoTen || user.username,
+        actorRole: user.role,
+      },
+      summary: `Đăng nhập hệ thống (${user.username})`,
+    });
 
     // Return user without password
     const { password: _, ...safeUser } = user;

@@ -15,11 +15,13 @@ import { formatDateDDMMYYYY } from '../lib/dateUtils';
 import SmartCombobox from './SmartCombobox';
 import Pagination, { DEFAULT_PAGE_SIZE } from './Pagination';
 import HistoryModal from './HistoryModal';
+import AuditHistoryView from './AuditHistoryView';
 
 // =============================================
 // User Management Tab Component (Admin only)
 // =============================================
 export default function UserManagementTab({ onAlert, currentUser, chiBoList = [] }) {
+  const [activeSubTab, setActiveSubTab] = useState('list'); // 'list' | 'history'
   const [users, setUsers] = useState([]);
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingUser, setEditingUser] = useState(null);
@@ -320,48 +322,87 @@ Quản trị viên Hệ thống`
 
   return (
     <div className="danhmuc-container">
-      {/* Toolbar */}
-      <div className="toolbar">
-        <div className="toolbar-search">
-          <span className="toolbar-search-icon">🔍</span>
-          <input
-            type="text"
-            placeholder="Tìm theo tên, username, email..."
-            value={searchTerm}
-            onChange={(e) => { setSearchTerm(e.target.value); setPage(1); }}
-          />
-        </div>
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-          <button className="btn btn-secondary" onClick={handleDownloadTemplate} title="Tải mẫu Excel trống">⬇️ Tải mẫu</button>
-          <button className="btn btn-secondary" onClick={() => setShowImportModal(true)} title="Nhập danh sách từ Excel">📥 Nhập Excel</button>
-          <button className="btn btn-secondary" onClick={handleExportList} title="Xuất danh sách ra Excel">📤 Xuất Excel</button>
+      {/* Sub-page Tabs: Danh sách Thành viên & Trang Lịch sử */}
+      <div className="users-subtab-bar">
+        <div className="dashboard-segmented" role="tablist" aria-label="Quản lý thành viên">
           <button
             type="button"
-            className="btn btn-secondary"
-            onClick={() => setHistoryTarget({
-              title: '🕒 Lịch sử thay đổi — Thành viên',
-              subtitle: 'Toàn bộ lịch sử tạo, sửa, đổi vai trò, đặt lại mật khẩu hoặc khóa tài khoản',
-              entityId: '',
-            })}
-            title="Xem lịch sử thay đổi thành viên"
+            role="tab"
+            aria-selected={activeSubTab === 'list'}
+            className={`dashboard-seg-btn ${activeSubTab === 'list' ? 'active' : ''}`}
+            onClick={() => setActiveSubTab('list')}
           >
-            🕒 Lịch sử
+            👤 Danh sách Thành viên ({visibleUsers.length})
           </button>
           <button
-            className="btn btn-accent"
-            onClick={() => {
-              setFormData({ username: '', hoTen: '', email: '', role: ROLES.BIEN_TAP_VIEN, password: '', chiBoDangBo: '' });
-              setShowAddModal(true);
-            }}
-            id="btn-add-user"
+            type="button"
+            role="tab"
+            aria-selected={activeSubTab === 'history'}
+            className={`dashboard-seg-btn ${activeSubTab === 'history' ? 'active' : ''}`}
+            onClick={() => setActiveSubTab('history')}
           >
-            ＋ Thêm thành viên
+            🕒 Trang Lịch sử Tài khoản &amp; Hoạt động
           </button>
         </div>
       </div>
 
-      {/* Users list */}
-      <div className="danhmuc-panel" style={{ marginTop: '1rem' }}>
+      {activeSubTab === 'history' ? (
+        <div className="danhmuc-panel">
+          <div className="danhmuc-panel-header" style={{ marginBottom: '1rem' }}>
+            <h3 className="danhmuc-panel-title">🕒 Lịch sử Tài khoản &amp; Hoạt động Thành viên</h3>
+            <p className="danhmuc-panel-desc">
+              Theo dõi toàn bộ lịch sử đăng nhập, quản lý tài khoản (tạo, sửa, đổi mật khẩu, khóa/mở) và các thao tác do từng thành viên thực hiện trong hệ thống.
+            </p>
+          </div>
+          <AuditHistoryView
+            active={activeSubTab === 'history'}
+            currentUser={currentUser}
+            chiBoList={chiBoList}
+            usersList={visibleUsers}
+            showModuleFilter
+            showUserFilter
+          />
+        </div>
+      ) : (
+        <>
+          {/* Toolbar */}
+          <div className="toolbar">
+            <div className="toolbar-search">
+              <span className="toolbar-search-icon">🔍</span>
+              <input
+                type="text"
+                placeholder="Tìm theo tên, username, email..."
+                value={searchTerm}
+                onChange={(e) => { setSearchTerm(e.target.value); setPage(1); }}
+              />
+            </div>
+            <div className="toolbar-actions">
+              <button className="btn btn-secondary" onClick={handleDownloadTemplate} title="Tải mẫu Excel trống">⬇️ Tải mẫu</button>
+              <button className="btn btn-secondary" onClick={() => setShowImportModal(true)} title="Nhập danh sách từ Excel">📥 Nhập Excel</button>
+              <button className="btn btn-secondary" onClick={handleExportList} title="Xuất danh sách ra Excel">📤 Xuất Excel</button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setActiveSubTab('history')}
+                title="Mở trang lịch sử thành viên"
+              >
+                🕒 Trang Lịch sử
+              </button>
+              <button
+                className="btn btn-accent"
+                onClick={() => {
+                  setFormData({ username: '', hoTen: '', email: '', role: ROLES.BIEN_TAP_VIEN, password: '', chiBoDangBo: '' });
+                  setShowAddModal(true);
+                }}
+                id="btn-add-user"
+              >
+                ＋ Thêm thành viên
+              </button>
+            </div>
+          </div>
+
+          {/* Users list */}
+          <div className="danhmuc-panel" style={{ marginTop: '1rem' }}>
         <div className="danhmuc-panel-header">
           <h3 className="danhmuc-panel-title">Danh sách Thành viên</h3>
           <p className="danhmuc-panel-desc">
@@ -453,10 +494,10 @@ Quản trị viên Hệ thống`
                           className="btn btn-sm btn-secondary"
                           onClick={() => setHistoryTarget({
                             title: `🕒 Lịch sử — ${u.hoTen} (@${u.username})`,
-                            subtitle: 'Lịch sử thao tác trên tài khoản thành viên này',
-                            entityId: u.id,
+                            subtitle: 'Thao tác trên tài khoản này và hoạt động thành viên đã thực hiện',
+                            userId: u.id,
                           })}
-                          title="Xem lịch sử thay đổi của thành viên này"
+                          title="Xem lịch sử tài khoản & hoạt động của thành viên này"
                         >
                           🕒
                         </button>
@@ -486,18 +527,20 @@ Quản trị viên Hệ thống`
               </tbody>
             </table>
           </div>
-              <Pagination
-                page={safePage}
-                totalItems={filtered.length}
-                pageSize={pageSize}
-                unitLabel="thành viên"
-                onPage={setPage}
-                onPageSizeChange={(next) => { setPageSize(next); setPage(1); }}
-              />
+          <Pagination
+            page={safePage}
+            totalItems={filtered.length}
+            pageSize={pageSize}
+            unitLabel="thành viên"
+            onPage={setPage}
+            onPageSizeChange={(next) => { setPageSize(next); setPage(1); }}
+          />
             </>
           );
         })()}
       </div>
+        </>
+      )}
 
       {/* ====== ADD MODAL ====== */}
       {showAddModal && (
@@ -858,8 +901,9 @@ Quản trị viên Hệ thống`
         onClose={() => setHistoryTarget(null)}
         title={historyTarget?.title}
         subtitle={historyTarget?.subtitle}
-        modules="user"
-        entityId={historyTarget?.entityId || ''}
+        modules={historyTarget?.userId ? '' : 'user'}
+        userId={historyTarget?.userId || ''}
+        showModuleFilter={Boolean(historyTarget?.userId)}
         currentUser={currentUser}
         chiBoList={chiBoList}
       />
