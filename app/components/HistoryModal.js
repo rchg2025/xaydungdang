@@ -25,7 +25,8 @@ const ACTION_OPTIONS = [
   { value: 'reject', label: '❌ Từ chối' },
   { value: 'delete', label: '🗑️ Xóa' },
   { value: 'sync', label: '🔁 Đồng bộ' },
-  { value: 'reset', label: '↩️ Khôi phục' },
+  { value: 'restore', label: '♻️ Khôi phục dữ liệu' },
+  { value: 'reset', label: '↩️ Đặt lại' },
 ];
 
 const ACTION_BADGES = Object.fromEntries(ACTION_OPTIONS.map((o) => [o.value, o.label]));
@@ -53,7 +54,7 @@ export default function HistoryModal({
   onClose,
   title = '🕒 Lịch sử thay đổi',
   subtitle = '',
-  modules = '', // comma-separated module names e.g. 'applicant,process'
+  modules = '',
   entityId = '',
   chiBoDangBo = '',
   currentUser,
@@ -79,7 +80,7 @@ export default function HistoryModal({
       const data = await fetchAuditLogs({
         modules,
         entityId,
-        chiBoDangBo: chiBoDangBo || chiBoFilter,
+        chiBoDangBo: chiBoDangBo || '',
         action: actionFilter,
         dateFrom,
         dateTo,
@@ -92,26 +93,37 @@ export default function HistoryModal({
     } finally {
       setLoading(false);
     }
-  }, [open, modules, entityId, chiBoDangBo, chiBoFilter, actionFilter, dateFrom, dateTo]);
+  }, [open, modules, entityId, chiBoDangBo, actionFilter, dateFrom, dateTo]);
 
   useEffect(() => {
-    if (open) {
-      setPage(1);
-      loadLogs();
-    }
+    if (!open) return;
+    loadLogs();
   }, [open, loadLogs]);
 
+  useEffect(() => {
+    if (!open) return;
+    const handleKey = (e) => {
+      if (e.key === 'Escape') onClose?.();
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [open, onClose]);
+
   const filtered = useMemo(() => {
-    if (!searchTerm.trim()) return logs;
-    return logs.filter(
-      (item) =>
+    return logs.filter((item) => {
+      if (chiBoFilter && !matchesSmartVietnamese(item.chiBoDangBo, chiBoFilter)) {
+        return false;
+      }
+      if (!searchTerm.trim()) return true;
+      return (
         matchesSmartVietnamese(item.summary, searchTerm) ||
         matchesSmartVietnamese(item.entityName, searchTerm) ||
         matchesSmartVietnamese(item.actorName, searchTerm) ||
         matchesSmartVietnamese(item.chiBoDangBo, searchTerm) ||
         matchesSmartVietnamese(item.changes, searchTerm)
-    );
-  }, [logs, searchTerm]);
+      );
+    });
+  }, [logs, chiBoFilter, searchTerm]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const safePage = Math.min(page, totalPages);
@@ -132,38 +144,58 @@ export default function HistoryModal({
 
   return (
     <div className="modal-overlay" onClick={onClose}>
-      <div className="modal modal-wide" style={{ maxWidth: '1000px' }} onClick={(e) => e.stopPropagation()}>
-        <div className="modal-header">
-          <div>
-            <h3>{title}</h3>
+      <div
+        className="modal modal-wide history-modal"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="modal-header history-modal-header">
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <h3 style={{ margin: 0, lineHeight: 1.35 }}>{title}</h3>
             {subtitle && (
-              <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', marginTop: '2px' }}>
+              <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-secondary)', margin: '4px 0 0' }}>
                 {subtitle}
               </p>
             )}
           </div>
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-            <button type="button" className="btn btn-sm btn-secondary" onClick={loadLogs} title="Tải lại">
-              🔄
+          <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexShrink: 0 }}>
+            <button
+              type="button"
+              className="btn btn-sm btn-secondary"
+              onClick={loadLogs}
+              disabled={loading}
+              title="Tải lại"
+            >
+              🔄 <span className="btn-label-desktop">Tải lại</span>
             </button>
-            <button type="button" className="modal-close" onClick={onClose}>✕</button>
+            <button type="button" className="modal-close" onClick={onClose} aria-label="Đóng">✕</button>
           </div>
         </div>
 
-        <div className="modal-body" style={{ maxHeight: '75vh', overflowY: 'auto' }}>
-          {/* Compact Filter Bar */}
-          <div className="toolbar" style={{ marginBottom: '12px', gap: '8px', flexWrap: 'wrap' }}>
-            <div className="toolbar-search" style={{ flex: '1 1 220px' }}>
-              <span className="toolbar-search-icon">🔍</span>
+        <div className="modal-body history-modal-body">
+          {/* Clean Responsive Filter Grid */}
+          <div className="history-filter-grid">
+            <div className="history-search-box">
+              <span className="history-search-icon">🔍</span>
               <input
                 type="text"
+                className="form-input"
                 placeholder="Tìm nội dung, người thực hiện, giá trị..."
                 value={searchTerm}
                 onChange={(e) => { setSearchTerm(e.target.value); setPage(1); }}
               />
+              {searchTerm && (
+                <button
+                  type="button"
+                  className="smart-input-clear"
+                  onClick={() => { setSearchTerm(''); setPage(1); }}
+                  title="Xóa từ khóa"
+                >
+                  ✕
+                </button>
+              )}
             </div>
 
-            <div style={{ minWidth: '175px' }}>
+            <div className="history-filter-item">
               <SmartCombobox
                 compact
                 allowCustom={false}
@@ -171,61 +203,79 @@ export default function HistoryModal({
                 options={ACTION_OPTIONS}
                 value={actionFilter}
                 onChange={(v) => { setActionFilter(v); setPage(1); }}
-                placeholder="Hành động"
+                placeholder="Tất cả hành động"
               />
             </div>
 
             {showChiBoFilter && (
-              <div style={{ minWidth: '200px' }}>
+              <div className="history-filter-item">
                 <SmartCombobox
                   compact
-                  allowCustom={false}
-                  emptyOptionLabel="Tất cả Chi bộ / Đảng bộ"
+                  allowCustom
                   options={chiBoList.map((cb) => cb.ten)}
                   value={chiBoFilter}
                   onChange={(v) => { setChiBoFilter(v); setPage(1); }}
-                  placeholder="Chi bộ / Đảng bộ"
+                  placeholder="Lọc Chi bộ (có/không dấu)..."
                 />
               </div>
             )}
 
-            <input
-              type="date"
-              className="form-input"
-              style={{ width: '140px', padding: '6px 8px', fontSize: 'var(--text-xs)' }}
-              value={dateFrom}
-              onChange={(e) => { setDateFrom(e.target.value); setPage(1); }}
-              title="Từ ngày"
-            />
-            <input
-              type="date"
-              className="form-input"
-              style={{ width: '140px', padding: '6px 8px', fontSize: 'var(--text-xs)' }}
-              value={dateTo}
-              onChange={(e) => { setDateTo(e.target.value); setPage(1); }}
-              title="Đến ngày"
-            />
+            <div className="history-date-pair">
+              <div className="history-date-item">
+                <span className="history-date-label">Từ</span>
+                <input
+                  type="date"
+                  className="form-input"
+                  value={dateFrom}
+                  onChange={(e) => { setDateFrom(e.target.value); setPage(1); }}
+                  title="Từ ngày"
+                />
+              </div>
+              <div className="history-date-item">
+                <span className="history-date-label">Đến</span>
+                <input
+                  type="date"
+                  className="form-input"
+                  value={dateTo}
+                  onChange={(e) => { setDateTo(e.target.value); setPage(1); }}
+                  title="Đến ngày"
+                />
+              </div>
+            </div>
 
             {hasFilters && (
-              <button type="button" className="btn btn-sm btn-secondary" onClick={resetFilters}>
-                ✕ Xóa lọc
-              </button>
+              <div className="history-filter-reset">
+                <button type="button" className="btn btn-sm btn-secondary" onClick={resetFilters}>
+                  ✕ Xóa lọc
+                </button>
+              </div>
             )}
           </div>
 
+          {!loading && (
+            <div className="history-meta-bar">
+              <span>
+                Hiển thị <strong>{pageItems.length}</strong> / {filtered.length} bản ghi
+                {filtered.length !== logs.length ? ` (lọc từ ${logs.length})` : ''}
+              </span>
+              {totalPages > 1 && <span>Trang {safePage}/{totalPages}</span>}
+            </div>
+          )}
+
           {loading ? (
-            <div style={{ textAlign: 'center', padding: '32px', color: 'var(--color-text-muted)' }}>
+            <div style={{ textAlign: 'center', padding: '32px', color: 'var(--color-text-secondary)' }}>
               ⏳ Đang tải lịch sử thay đổi...
             </div>
           ) : filtered.length === 0 ? (
-            <div className="empty-state" style={{ padding: '32px 16px' }}>
+            <div className="empty-state" style={{ padding: '28px 16px' }}>
               <div className="empty-state-icon">🕒</div>
               <h3>Chưa có lịch sử thay đổi</h3>
               <p>Mọi thao tác thêm, sửa, đổi trạng thái hoặc xóa sẽ được tự động ghi nhận tại đây.</p>
             </div>
           ) : (
             <>
-              <div className="data-table-wrapper">
+              {/* Desktop Table */}
+              <div className="data-table-wrapper history-desktop-table">
                 <table className="data-table">
                   <thead>
                     <tr>
@@ -247,34 +297,25 @@ export default function HistoryModal({
                             <div style={{ fontSize: 'var(--text-xs)', fontWeight: 600 }}>
                               {ACTION_BADGES[log.action] || log.action}
                             </div>
-                            <div style={{ fontSize: '10px', color: 'var(--color-text-muted)', marginTop: '2px' }}>
+                            <div style={{ fontSize: '11px', color: 'var(--color-text-secondary)', marginTop: '2px' }}>
                               {MODULE_LABELS[log.module] || log.module}
                             </div>
                           </td>
-                          <td style={{ minWidth: '280px' }}>
+                          <td style={{ minWidth: '260px' }}>
                             <div style={{ fontWeight: 600, fontSize: 'var(--text-sm)' }}>{log.summary}</div>
                             {log.entityName && (
-                              <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', marginTop: '2px' }}>
+                              <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-secondary)', marginTop: '2px' }}>
                                 Đối tượng: <strong>{log.entityName}</strong>
                                 {log.chiBoDangBo ? ` · 🏛️ ${log.chiBoDangBo}` : ''}
                               </div>
                             )}
                             {diffs.length > 0 && (
-                              <div style={{ marginTop: '6px', display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                              <div className="history-diff-list">
                                 {diffs.map((d, idx) => (
-                                  <div
-                                    key={idx}
-                                    style={{
-                                      fontSize: '11px',
-                                      padding: '3px 8px',
-                                      borderRadius: '6px',
-                                      background: 'var(--color-surface)',
-                                      border: '1px solid var(--color-border)',
-                                    }}
-                                  >
+                                  <div key={idx} className="history-diff-pill">
                                     <strong>{d.label}:</strong>{' '}
-                                    <span style={{ color: 'var(--color-danger)', textDecoration: 'line-through' }}>{d.from}</span>{' '}
-                                    → <span style={{ color: 'var(--color-success)', fontWeight: 600 }}>{d.to}</span>
+                                    <span className="history-diff-from">{d.from}</span>{' '}
+                                    → <span className="history-diff-to">{d.to}</span>
                                   </div>
                                 ))}
                               </div>
@@ -283,7 +324,7 @@ export default function HistoryModal({
                           <td style={{ whiteSpace: 'nowrap', fontSize: 'var(--text-xs)' }}>
                             <div style={{ fontWeight: 600 }}>{log.actorName || 'Hệ thống'}</div>
                             {log.actorRole && (
-                              <div style={{ color: 'var(--color-text-muted)', fontSize: '11px' }}>
+                              <div style={{ color: 'var(--color-text-secondary)', fontSize: '11px' }}>
                                 {ROLE_LABELS[log.actorRole] || log.actorRole}
                               </div>
                             )}
@@ -293,6 +334,57 @@ export default function HistoryModal({
                     })}
                   </tbody>
                 </table>
+              </div>
+
+              {/* Mobile Timeline Cards */}
+              <div className="history-mobile-cards">
+                {pageItems.map((log) => {
+                  const diffs = parseChanges(log.changes);
+                  return (
+                    <div key={log.id} className="history-card">
+                      <div className="history-card-top">
+                        <span className="history-card-action">
+                          {ACTION_BADGES[log.action] || log.action}
+                        </span>
+                        <span className="history-card-time">
+                          {formatDateTimeDDMMYYYY(log.createdAt)}
+                        </span>
+                      </div>
+
+                      <div className="history-card-module">
+                        {MODULE_LABELS[log.module] || log.module}
+                      </div>
+
+                      <div className="history-card-summary">{log.summary}</div>
+
+                      {log.entityName && (
+                        <div className="history-card-entity">
+                          Đối tượng: <strong>{log.entityName}</strong>
+                          {log.chiBoDangBo ? ` · 🏛️ ${log.chiBoDangBo}` : ''}
+                        </div>
+                      )}
+
+                      {diffs.length > 0 && (
+                        <div className="history-diff-list">
+                          {diffs.map((d, idx) => (
+                            <div key={idx} className="history-diff-pill">
+                              <strong>{d.label}:</strong>{' '}
+                              <span className="history-diff-from">{d.from}</span>{' '}
+                              → <span className="history-diff-to">{d.to}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="history-card-actor">
+                        👤 <strong>{log.actorName || 'Hệ thống'}</strong>
+                        {log.actorRole && (
+                          <span> · {ROLE_LABELS[log.actorRole] || log.actorRole}</span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
 
               <Pagination
