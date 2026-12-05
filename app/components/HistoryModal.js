@@ -73,6 +73,7 @@ export default function HistoryModal({
             usersList={usersList}
             showModuleFilter={showModuleFilter}
             showUserFilter={showUserFilter}
+            hideReloadButton
             reloadToken={reloadToken}
           />
         </div>

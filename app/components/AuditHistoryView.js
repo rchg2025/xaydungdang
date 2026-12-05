@@ -67,6 +67,7 @@ export default function AuditHistoryView({
   usersList = [],
   showModuleFilter = false,
   showUserFilter = false,
+  hideReloadButton = false,
   reloadToken = 0,
 }) {
   const [logs, setLogs] = useState([]);
@@ -247,6 +248,7 @@ export default function AuditHistoryView({
               title="Từ ngày"
             />
           </div>
+          <span className="history-date-sep">→</span>
           <div className="history-date-item">
             <span className="history-date-label">Đến</span>
             <input
@@ -259,22 +261,26 @@ export default function AuditHistoryView({
           </div>
         </div>
 
-        <div className="history-filter-reset" style={{ gap: '8px' }}>
-          {hasFilters && (
-            <button type="button" className="btn btn-sm btn-secondary" onClick={resetFilters}>
-              ✕ Xóa lọc
-            </button>
-          )}
-          <button
-            type="button"
-            className="btn btn-sm btn-secondary"
-            onClick={loadLogs}
-            disabled={loading}
-            title="Tải lại"
-          >
-            🔄 <span className="btn-label-desktop">Tải lại</span>
-          </button>
-        </div>
+        {(hasFilters || !hideReloadButton) && (
+          <div className="history-filter-reset">
+            {hasFilters && (
+              <button type="button" className="btn btn-sm btn-secondary" onClick={resetFilters}>
+                ✕ Xóa lọc
+              </button>
+            )}
+            {!hideReloadButton && (
+              <button
+                type="button"
+                className="btn btn-sm btn-secondary"
+                onClick={loadLogs}
+                disabled={loading}
+                title="Tải lại"
+              >
+                🔄 <span className="btn-label-desktop">Tải lại</span>
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {!loading && (

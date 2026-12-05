@@ -4760,7 +4760,7 @@ select,
    HISTORY MODAL (Responsive Desktop & Mobile)
    ============================================== */
 .history-modal {
-  max-width: 1040px;
+  max-width: min(1260px, 96vw);
   width: 100%;
 }
 
@@ -4770,7 +4770,7 @@ select,
 }
 
 .history-modal-body {
-  max-height: 76vh;
+  max-height: 80vh;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -4787,8 +4787,8 @@ select,
 }
 
 .history-filter-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 10px;
   align-items: center;
 }
@@ -4797,8 +4797,8 @@ select,
   position: relative;
   display: flex;
   align-items: center;
-  min-width: 0;
-  grid-column: span 2;
+  flex: 1 1 240px;
+  min-width: 210px;
 }
 
 .history-search-box .form-input {
@@ -4816,18 +4816,26 @@ select,
 }
 
 .history-filter-item {
-  min-width: 0;
+  flex: 1 1 175px;
+  min-width: 165px;
 }
 
 .history-date-pair {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.history-date-sep {
+  color: var(--color-text-muted);
+  font-size: 12px;
 }
 
 .history-date-item {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 6px;
 }
@@ -4840,14 +4848,17 @@ select,
 }
 
 .history-date-item .form-input {
-  width: 136px;
+  width: 138px;
   padding: 6px 8px;
   font-size: var(--text-xs);
 }
 
 .history-filter-reset {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  flex-shrink: 0;
 }
 
 .history-meta-bar {
@@ -4948,16 +4959,9 @@ select,
 }
 
 @media (max-width: 900px) {
-  .history-filter-grid {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .history-search-box {
-    grid-column: 1 / -1;
-  }
-
-  .history-date-pair {
-    grid-column: 1 / -1;
+  .history-search-box,
+  .history-filter-item {
+    flex: 1 1 calc(50% - 5px);
   }
 }
 
@@ -4973,10 +4977,6 @@ select,
     padding: 8px 6px;
   }
 
-  .history-search-box {
-    grid-column: 1 / -1;
-  }
-
   .history-modal-header {
     padding: 1rem;
   }
@@ -4987,14 +4987,24 @@ select,
   }
 
   .history-filter-grid {
-    grid-template-columns: 1fr;
     gap: 8px;
+  }
+
+  .history-search-box,
+  .history-filter-item {
+    flex: 1 1 100%;
+    min-width: 0;
   }
 
   .history-date-pair {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 8px;
+    width: 100%;
+  }
+
+  .history-date-sep {
+    display: none;
   }
 
   .history-date-item {
@@ -5005,6 +5015,11 @@ select,
 
   .history-date-item .form-input {
     width: 100%;
+  }
+
+  .history-filter-reset {
+    width: 100%;
+    justify-content: flex-end;
   }
 
   .history-desktop-table {
