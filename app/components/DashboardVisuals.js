@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useSyncExternalStore } from 'react';
+import { useState, useMemo, useEffect, useSyncExternalStore } from 'react';
 import {
   BarChart,
   Bar,
@@ -20,6 +20,21 @@ function useIsClient() {
   return useSyncExternalStore(
     emptySubscribe,
     () => true,
+    () => false
+  );
+}
+
+function subscribeCompactViewport(callback) {
+  if (typeof window === 'undefined') return () => {};
+  const mq = window.matchMedia('(max-width: 540px)');
+  mq.addEventListener('change', callback);
+  return () => mq.removeEventListener('change', callback);
+}
+
+function useIsCompactViewport() {
+  return useSyncExternalStore(
+    subscribeCompactViewport,
+    () => (typeof window !== 'undefined' ? window.matchMedia('(max-width: 540px)').matches : false),
     () => false
   );
 }
@@ -137,8 +152,19 @@ export default function DashboardVisuals({
   hideChiBoChart = false,
 }) {
   const isClient = useIsClient();
+  const isCompactViewport = useIsCompactViewport();
   const [stepChartMode, setStepChartMode] = useState('current');
   const [showAllChiBo, setShowAllChiBo] = useState(false);
+  const [fullscreenChart, setFullscreenChart] = useState(null); // 'steps' | 'status' | 'chibo' | null
+
+  useEffect(() => {
+    if (!fullscreenChart) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setFullscreenChart(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [fullscreenChart]);
 
   const stepChartData = useMemo(() => {
     const total = stats?.tongSo || 0;
@@ -160,8 +186,9 @@ export default function DashboardVisuals({
 
   const chiBoChartData = useMemo(() => {
     const list = stats?.chiBoStats || [];
+    if (fullscreenChart === 'chibo') return list;
     return showAllChiBo ? list.slice(0, 20) : list.slice(0, 8);
-  }, [stats, showAllChiBo]);
+  }, [stats, showAllChiBo, fullscreenChart]);
 
   if (!stats) return null;
 
@@ -200,6 +227,165 @@ export default function DashboardVisuals({
     { key: 'expired', label: 'Đã hết hạn', color: '#ef4444', count: stats.hanNhanThuc?.expired || 0 },
     { key: 'none', label: 'Chưa có ngày hết hạn', color: '#64748b', count: stats.hanNhanThuc?.none || 0 },
   ];
+
+  const renderStepChart = (height) => {
+    if (!isClient || stepChartData.length === 0) {
+      return <div className="dashboard-chart-empty" style={{ height }}>Chưa có dữ liệu bước quy trình</div>;
+    }
+    return (
+      <div className="dashboard-chart-canvas" style={{ height }}>
+        <ResponsiveContainer width="100%" height="100%">
+          {stepChartMode === 'current' ? (
+            <BarChart
+              data={stepChartData}
+              margin={{ top: 24, right: 16, left: -12, bottom: 4 }}
+              onClick={(state) => {
+                const clicked = state?.activePayload?.[0]?.payload;
+                if (clicked?.soThuTu) toggleStepFilter(clicked.soThuTu);
+              }}
+            >
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
+              <XAxis
+                dataKey="shortLabel"
+                stroke="var(--color-text-muted)"
+                fontSize={12}
+                tickLine={false}
+                axisLine={false}
+              />
+              <YAxis
+                allowDecimals={false}
+                stroke="var(--color-text-muted)"
+                fontSize={12}
+                tickLine={false}
+                axisLine={false}
+              />
+              <Tooltip
+                cursor={{ fill: 'rgba(255,255,255,0.04)' }}
+                content={<StepTooltip mode="current" />}
+              />
+              <Bar
+                dataKey="currentCount"
+                name="Hồ sơ tại bước"
+                radius={[6, 6, 0, 0]}
+                maxBarSize={56}
+                style={{ cursor: 'pointer' }}
+              >
+                {stepChartData.map((entry, idx) => {
+                  const isSelected = String(filters.step) === String(entry.soThuTu);
+                  const dimmed = filters.step && !isSelected;
+                  return (
+                    <Cell
+                      key={`step-bar-${entry.soThuTu}`}
+                      fill={STEP_COLORS[idx % STEP_COLORS.length]}
+                      fillOpacity={dimmed ? 0.3 : 1}
+                    />
+                  );
+                })}
+                <LabelList
+                  dataKey="currentCount"
+                  position="top"
+                  fill="var(--color-text-primary)"
+                  fontSize={12}
+                  fontWeight={700}
+                />
+              </Bar>
+            </BarChart>
+          ) : (
+            <BarChart
+              data={stepChartData}
+              margin={{ top: 18, right: 16, left: -12, bottom: 4 }}
+              onClick={(state) => {
+                const clicked = state?.activePayload?.[0]?.payload;
+                if (clicked?.soThuTu) toggleStepFilter(clicked.soThuTu);
+              }}
+            >
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
+              <XAxis
+                dataKey="shortLabel"
+                stroke="var(--color-text-muted)"
+                fontSize={12}
+                tickLine={false}
+                axisLine={false}
+              />
+              <YAxis
+                allowDecimals={false}
+                stroke="var(--color-text-muted)"
+                fontSize={12}
+                tickLine={false}
+                axisLine={false}
+              />
+              <Tooltip
+                cursor={{ fill: 'rgba(255,255,255,0.04)' }}
+                content={<StepTooltip mode="breakdown" />}
+              />
+              <Bar dataKey="daXong" stackId="s" name="Đã xong" fill="#10b981" maxBarSize={56} style={{ cursor: 'pointer' }} />
+              <Bar dataKey="dangXuLy" stackId="s" name="Đang xử lý" fill="#3b82f6" maxBarSize={56} style={{ cursor: 'pointer' }} />
+              <Bar dataKey="daGui" stackId="s" name="Đã gửi" fill="#f59e0b" maxBarSize={56} style={{ cursor: 'pointer' }} />
+              <Bar dataKey="chuaBatDau" stackId="s" name="Chưa bắt đầu" fill="#64748b" fillOpacity={0.45} maxBarSize={56} style={{ cursor: 'pointer' }} />
+              <Bar dataKey="tuChoi" stackId="s" name="Từ chối" fill="#ef4444" radius={[6, 6, 0, 0]} maxBarSize={56} style={{ cursor: 'pointer' }} />
+            </BarChart>
+          )}
+        </ResponsiveContainer>
+      </div>
+    );
+  };
+
+  const renderChiBoChart = (data, height) => {
+    if (!isClient || data.length === 0) {
+      return <div className="dashboard-chart-empty" style={{ height }}>Không có dữ liệu đơn vị phù hợp</div>;
+    }
+    const yAxisWidth = isCompactViewport ? 116 : 195;
+    return (
+      <div className="dashboard-chart-canvas" style={{ height }}>
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart
+            data={data}
+            layout="vertical"
+            margin={{ top: 4, right: 32, left: 6, bottom: 4 }}
+            onClick={(state) => {
+              const clicked = state?.activePayload?.[0]?.payload;
+              if (clicked?.ten) toggleChiBoFilter(clicked.ten);
+            }}
+          >
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" horizontal={false} />
+            <XAxis
+              type="number"
+              allowDecimals={false}
+              stroke="var(--color-text-muted)"
+              fontSize={12}
+              tickLine={false}
+              axisLine={false}
+            />
+            <YAxis
+              type="category"
+              dataKey="ten"
+              width={yAxisWidth}
+              stroke="var(--color-text-secondary)"
+              fontSize={isCompactViewport ? 11 : 12}
+              tickLine={false}
+              axisLine={false}
+            />
+            <Tooltip
+              cursor={{ fill: 'rgba(255,255,255,0.04)' }}
+              content={<ChiBoTooltip />}
+            />
+            <Bar dataKey="daHoanThanh" stackId="cb" name="Hoàn thành" fill="#10b981" barSize={18} style={{ cursor: 'pointer' }} />
+            <Bar dataKey="dangXuLy" stackId="cb" name="Đang xử lý" fill="#6366f1" barSize={18} style={{ cursor: 'pointer' }} />
+            <Bar dataKey="choXuLy" stackId="cb" name="Chờ xử lý" fill="#f59e0b" barSize={18} style={{ cursor: 'pointer' }} />
+            <Bar dataKey="daHuy" stackId="cb" name="Bị từ chối" fill="#ef4444" radius={[0, 5, 5, 0]} barSize={18} style={{ cursor: 'pointer' }}>
+              <LabelList
+                dataKey="total"
+                position="right"
+                fill="var(--color-text-primary)"
+                fontSize={12}
+                fontWeight={700}
+              />
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    );
+  };
 
   return (
     <>
@@ -287,126 +473,39 @@ export default function DashboardVisuals({
                 : 'Tỷ lệ trạng thái chi tiết của toàn bộ hồ sơ trên từng bước quy trình'}
             </p>
           </div>
-          <div className="dashboard-segmented" role="tablist" aria-label="Chế độ biểu đồ theo bước">
+          <div className="dashboard-chart-controls">
+            <div className="dashboard-segmented" role="tablist" aria-label="Chế độ biểu đồ theo bước">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={stepChartMode === 'current'}
+                className={`dashboard-seg-btn ${stepChartMode === 'current' ? 'active' : ''}`}
+                onClick={() => setStepChartMode('current')}
+              >
+                📍 Bước hiện tại
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={stepChartMode === 'breakdown'}
+                className={`dashboard-seg-btn ${stepChartMode === 'breakdown' ? 'active' : ''}`}
+                onClick={() => setStepChartMode('breakdown')}
+              >
+                📊 Trạng thái từng bước
+              </button>
+            </div>
             <button
               type="button"
-              role="tab"
-              aria-selected={stepChartMode === 'current'}
-              className={`dashboard-seg-btn ${stepChartMode === 'current' ? 'active' : ''}`}
-              onClick={() => setStepChartMode('current')}
+              className="btn btn-sm btn-secondary dashboard-fullscreen-btn"
+              onClick={() => setFullscreenChart('steps')}
+              title="Mở biểu đồ toàn màn hình"
             >
-              📍 Bước hiện tại
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={stepChartMode === 'breakdown'}
-              className={`dashboard-seg-btn ${stepChartMode === 'breakdown' ? 'active' : ''}`}
-              onClick={() => setStepChartMode('breakdown')}
-            >
-              📊 Trạng thái từng bước
+              ⛶ <span className="btn-label-desktop">Toàn màn hình</span>
             </button>
           </div>
         </div>
 
-        <div className="dashboard-chart-canvas" style={{ height: 300 }}>
-          {isClient && stepChartData.length > 0 ? (
-            <ResponsiveContainer width="100%" height="100%">
-              {stepChartMode === 'current' ? (
-                <BarChart
-                  data={stepChartData}
-                  margin={{ top: 24, right: 16, left: -12, bottom: 4 }}
-                  onClick={(state) => {
-                    const clicked = state?.activePayload?.[0]?.payload;
-                    if (clicked?.soThuTu) toggleStepFilter(clicked.soThuTu);
-                  }}
-                >
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
-                  <XAxis
-                    dataKey="shortLabel"
-                    stroke="var(--color-text-muted)"
-                    fontSize={12}
-                    tickLine={false}
-                    axisLine={false}
-                  />
-                  <YAxis
-                    allowDecimals={false}
-                    stroke="var(--color-text-muted)"
-                    fontSize={12}
-                    tickLine={false}
-                    axisLine={false}
-                  />
-                  <Tooltip
-                    cursor={{ fill: 'rgba(255,255,255,0.04)' }}
-                    content={<StepTooltip mode="current" />}
-                  />
-                  <Bar
-                    dataKey="currentCount"
-                    name="Hồ sơ tại bước"
-                    radius={[6, 6, 0, 0]}
-                    maxBarSize={52}
-                    style={{ cursor: 'pointer' }}
-                  >
-                    {stepChartData.map((entry, idx) => {
-                      const isSelected = String(filters.step) === String(entry.soThuTu);
-                      const dimmed = filters.step && !isSelected;
-                      return (
-                        <Cell
-                          key={`step-bar-${entry.soThuTu}`}
-                          fill={STEP_COLORS[idx % STEP_COLORS.length]}
-                          fillOpacity={dimmed ? 0.3 : 1}
-                        />
-                      );
-                    })}
-                    <LabelList
-                      dataKey="currentCount"
-                      position="top"
-                      fill="var(--color-text-primary)"
-                      fontSize={12}
-                      fontWeight={700}
-                    />
-                  </Bar>
-                </BarChart>
-              ) : (
-                <BarChart
-                  data={stepChartData}
-                  margin={{ top: 18, right: 16, left: -12, bottom: 4 }}
-                  onClick={(state) => {
-                    const clicked = state?.activePayload?.[0]?.payload;
-                    if (clicked?.soThuTu) toggleStepFilter(clicked.soThuTu);
-                  }}
-                >
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
-                  <XAxis
-                    dataKey="shortLabel"
-                    stroke="var(--color-text-muted)"
-                    fontSize={12}
-                    tickLine={false}
-                    axisLine={false}
-                  />
-                  <YAxis
-                    allowDecimals={false}
-                    stroke="var(--color-text-muted)"
-                    fontSize={12}
-                    tickLine={false}
-                    axisLine={false}
-                  />
-                  <Tooltip
-                    cursor={{ fill: 'rgba(255,255,255,0.04)' }}
-                    content={<StepTooltip mode="breakdown" />}
-                  />
-                  <Bar dataKey="daXong" stackId="s" name="Đã xong" fill="#10b981" maxBarSize={52} style={{ cursor: 'pointer' }} />
-                  <Bar dataKey="dangXuLy" stackId="s" name="Đang xử lý" fill="#3b82f6" maxBarSize={52} style={{ cursor: 'pointer' }} />
-                  <Bar dataKey="daGui" stackId="s" name="Đã gửi" fill="#f59e0b" maxBarSize={52} style={{ cursor: 'pointer' }} />
-                  <Bar dataKey="chuaBatDau" stackId="s" name="Chưa bắt đầu" fill="#64748b" fillOpacity={0.45} maxBarSize={52} style={{ cursor: 'pointer' }} />
-                  <Bar dataKey="tuChoi" stackId="s" name="Từ chối" fill="#ef4444" radius={[6, 6, 0, 0]} maxBarSize={52} style={{ cursor: 'pointer' }} />
-                </BarChart>
-              )}
-            </ResponsiveContainer>
-          ) : (
-            <div className="dashboard-chart-empty">Chưa có dữ liệu bước quy trình</div>
-          )}
-        </div>
+        {renderStepChart(isCompactViewport ? 260 : 330)}
 
         {stepChartMode === 'breakdown' && (
           <div className="dashboard-inline-legend">
@@ -604,72 +703,31 @@ export default function DashboardVisuals({
                   Nhấp vào thanh đơn vị để lọc toàn bộ dashboard theo Chi bộ đó
                 </p>
               </div>
-              {(stats.chiBoStats?.length || 0) > 8 && (
+              <div className="dashboard-chart-controls">
+                {(stats.chiBoStats?.length || 0) > 8 && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-secondary"
+                    onClick={() => setShowAllChiBo((v) => !v)}
+                  >
+                    {showAllChiBo ? 'Thu gọn Top 8' : `Xem thêm (${Math.min(20, stats.chiBoStats.length)} đơn vị)`}
+                  </button>
+                )}
                 <button
                   type="button"
-                  className="btn btn-sm btn-secondary"
-                  onClick={() => setShowAllChiBo((v) => !v)}
+                  className="btn btn-sm btn-secondary dashboard-fullscreen-btn"
+                  onClick={() => setFullscreenChart('chibo')}
+                  title="Mở biểu đồ toàn màn hình"
                 >
-                  {showAllChiBo ? 'Thu gọn Top 8' : `Xem thêm (${Math.min(20, stats.chiBoStats.length)} đơn vị)`}
+                  ⛶ <span className="btn-label-desktop">Toàn màn hình</span>
                 </button>
-              )}
+              </div>
             </div>
 
-            <div
-              className="dashboard-chart-canvas"
-              style={{ height: Math.max(240, chiBoChartData.length * 36 + 30) }}
-            >
-              {isClient && chiBoChartData.length > 0 ? (
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart
-                    data={chiBoChartData}
-                    layout="vertical"
-                    margin={{ top: 4, right: 32, left: 10, bottom: 4 }}
-                    onClick={(state) => {
-                      const clicked = state?.activePayload?.[0]?.payload;
-                      if (clicked?.ten) toggleChiBoFilter(clicked.ten);
-                    }}
-                  >
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" horizontal={false} />
-                    <XAxis
-                      type="number"
-                      allowDecimals={false}
-                      stroke="var(--color-text-muted)"
-                      fontSize={12}
-                      tickLine={false}
-                      axisLine={false}
-                    />
-                    <YAxis
-                      type="category"
-                      dataKey="ten"
-                      width={175}
-                      stroke="var(--color-text-secondary)"
-                      fontSize={12}
-                      tickLine={false}
-                      axisLine={false}
-                    />
-                    <Tooltip
-                      cursor={{ fill: 'rgba(255,255,255,0.04)' }}
-                      content={<ChiBoTooltip />}
-                    />
-                    <Bar dataKey="daHoanThanh" stackId="cb" name="Hoàn thành" fill="#10b981" barSize={18} style={{ cursor: 'pointer' }} />
-                    <Bar dataKey="dangXuLy" stackId="cb" name="Đang xử lý" fill="#6366f1" barSize={18} style={{ cursor: 'pointer' }} />
-                    <Bar dataKey="choXuLy" stackId="cb" name="Chờ xử lý" fill="#f59e0b" barSize={18} style={{ cursor: 'pointer' }} />
-                    <Bar dataKey="daHuy" stackId="cb" name="Bị từ chối" fill="#ef4444" radius={[0, 5, 5, 0]} barSize={18} style={{ cursor: 'pointer' }}>
-                      <LabelList
-                        dataKey="total"
-                        position="right"
-                        fill="var(--color-text-primary)"
-                        fontSize={12}
-                        fontWeight={700}
-                      />
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              ) : (
-                <div className="dashboard-chart-empty">Không có dữ liệu đơn vị phù hợp</div>
-              )}
-            </div>
+            {renderChiBoChart(
+              chiBoChartData,
+              Math.max(240, chiBoChartData.length * 36 + 30)
+            )}
 
             <div className="dashboard-inline-legend">
               <span><i style={{ background: '#10b981' }} /> Hoàn thành</span>
@@ -680,6 +738,68 @@ export default function DashboardVisuals({
           </div>
         )}
       </div>
+
+      {/* Fullscreen Chart Modal */}
+      {fullscreenChart && (
+        <div
+          className="modal-overlay dashboard-fullscreen-overlay"
+          onClick={() => setFullscreenChart(null)}
+        >
+          <div
+            className="dashboard-fullscreen-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="dashboard-fullscreen-header">
+              <div>
+                <h3 style={{ margin: 0, fontSize: 'var(--text-lg)' }}>
+                  {fullscreenChart === 'steps'
+                    ? '🪜 Thống kê theo từng bước quy trình — Toàn màn hình'
+                    : `🏛️ Phân bổ theo Chi bộ / Đảng bộ (${stats.chiBoStats?.length || 0} đơn vị)`}
+                </h3>
+                <p style={{ margin: '4px 0 0', fontSize: 'var(--text-xs)', color: 'var(--color-text-secondary)' }}>
+                  Hiển thị {stats.tongSo} hồ sơ · Nhấp trực tiếp lên biểu đồ để lọc nhanh · Nhấn Esc để đóng
+                </p>
+              </div>
+              <div className="dashboard-chart-controls">
+                {fullscreenChart === 'steps' && (
+                  <div className="dashboard-segmented">
+                    <button
+                      type="button"
+                      className={`dashboard-seg-btn ${stepChartMode === 'current' ? 'active' : ''}`}
+                      onClick={() => setStepChartMode('current')}
+                    >
+                      📍 Bước hiện tại
+                    </button>
+                    <button
+                      type="button"
+                      className={`dashboard-seg-btn ${stepChartMode === 'breakdown' ? 'active' : ''}`}
+                      onClick={() => setStepChartMode('breakdown')}
+                    >
+                      📊 Trạng thái từng bước
+                    </button>
+                  </div>
+                )}
+                <button
+                  type="button"
+                  className="btn btn-sm btn-secondary"
+                  onClick={() => setFullscreenChart(null)}
+                >
+                  ✕ Đóng
+                </button>
+              </div>
+            </div>
+
+            <div className="dashboard-fullscreen-body">
+              {fullscreenChart === 'steps'
+                ? renderStepChart(isCompactViewport ? 360 : 520)
+                : renderChiBoChart(
+                    stats.chiBoStats || [],
+                    Math.max(480, (stats.chiBoStats?.length || 0) * 34 + 40)
+                  )}
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }
