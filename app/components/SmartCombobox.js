@@ -34,6 +34,7 @@ export default function SmartCombobox({
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [isTypingFilter, setIsTypingFilter] = useState(false);
   const [highlightedIdx, setHighlightedIdx] = useState(0);
   const [menuStyle, setMenuStyle] = useState(null);
 
@@ -56,12 +57,15 @@ export default function SmartCombobox({
 
   // Text shown inside input
   const displayValue = useMemo(() => {
-    if (allowCustom) return String(value ?? '');
+    if (allowCustom) {
+      return isTypingFilter ? searchQuery : String(value ?? '');
+    }
     if (isOpen) return searchQuery;
     return selectedOption ? selectedOption.label : '';
-  }, [allowCustom, value, isOpen, searchQuery, selectedOption]);
+  }, [allowCustom, isTypingFilter, searchQuery, value, isOpen, selectedOption]);
 
-  const activeFilterText = allowCustom ? String(value ?? '') : searchQuery;
+  // Filter options only while user actively types a search query
+  const activeFilterText = isTypingFilter ? searchQuery : '';
 
   const filteredOptions = useMemo(() => {
     if (!activeFilterText.trim()) return normalizedOptions;
@@ -84,7 +88,7 @@ export default function SmartCombobox({
     setMenuStyle({
       position: 'fixed',
       left: `${rect.left}px`,
-      width: `${Math.max(rect.width, 200)}px`,
+      width: `${Math.max(rect.width, 220)}px`,
       maxHeight: `${maxHeight}px`,
       ...(openUpward
         ? { bottom: `${viewportH - rect.top + 4}px`, top: 'auto' }
@@ -117,6 +121,7 @@ export default function SmartCombobox({
       }
       setIsOpen(false);
       setSearchQuery('');
+      setIsTypingFilter(false);
     };
     document.addEventListener('mousedown', handleOutside);
     return () => document.removeEventListener('mousedown', handleOutside);
@@ -126,6 +131,7 @@ export default function SmartCombobox({
     if (disabled) return;
     setIsOpen(true);
     setSearchQuery('');
+    setIsTypingFilter(false);
     const currentIdx = normalizedOptions.findIndex((o) => o.value === String(value ?? ''));
     setHighlightedIdx(currentIdx >= 0 ? currentIdx : 0);
   };
@@ -134,16 +140,17 @@ export default function SmartCombobox({
     onChange?.(opt.value);
     setIsOpen(false);
     setSearchQuery('');
+    setIsTypingFilter(false);
   };
 
   const handleInputChange = (e) => {
     const val = e.target.value;
     if (!isOpen) setIsOpen(true);
+    setIsTypingFilter(true);
+    setSearchQuery(val);
     setHighlightedIdx(0);
     if (allowCustom) {
       onChange?.(val);
-    } else {
-      setSearchQuery(val);
     }
   };
 
@@ -151,6 +158,7 @@ export default function SmartCombobox({
     e.stopPropagation();
     onChange?.('');
     setSearchQuery('');
+    setIsTypingFilter(false);
     setHighlightedIdx(0);
     inputRef.current?.focus();
   };
@@ -183,14 +191,16 @@ export default function SmartCombobox({
         selectOption(filteredOptions[highlightedIdx]);
       } else if (allowCustom) {
         setIsOpen(false);
+        setIsTypingFilter(false);
       }
     } else if (e.key === 'Escape') {
       setIsOpen(false);
       setSearchQuery('');
+      setIsTypingFilter(false);
     }
   };
 
-  const showClear = !disabled && (allowCustom ? Boolean(value) : Boolean(value || searchQuery));
+  const showClear = !disabled && (allowCustom ? Boolean(value || searchQuery) : Boolean(value || searchQuery));
 
   const menuNode =
     isOpen && menuStyle && typeof document !== 'undefined'
@@ -283,7 +293,16 @@ export default function SmartCombobox({
           type="button"
           className="smart-combobox-toggle"
           onMouseDown={(e) => e.preventDefault()}
-          onClick={() => (isOpen ? setIsOpen(false) : openMenu())}
+          onClick={() => {
+            if (isOpen) {
+              setIsOpen(false);
+              setSearchQuery('');
+              setIsTypingFilter(false);
+            } else {
+              openMenu();
+              inputRef.current?.focus();
+            }
+          }}
           disabled={disabled}
           tabIndex={-1}
           aria-label="Mở danh sách"

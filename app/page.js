@@ -1,13 +1,15 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import ProcessTimeline from './components/ProcessTimeline';
 import ThemeToggle from './components/ThemeToggle';
 import SmartCombobox from './components/SmartCombobox';
+import PublicDashboard from './components/PublicDashboard';
 import Pagination, { DEFAULT_PAGE_SIZE } from './components/Pagination';
 import { searchApplicantsAPI, fetchStats, fetchChiBoList, getCurrentStep, formatNgaySinh } from './lib/apiClient';
+import { DEFAULT_SMART_FILTERS } from './lib/applicantFilters';
 import { formatDateDDMMYYYY } from './lib/dateUtils';
 
 export default function HomePage() {
@@ -21,23 +23,65 @@ export default function HomePage() {
   const [expandedId, setExpandedId] = useState(null);
   const [isSearching, setIsSearching] = useState(false);
   const [stats, setStats] = useState(null);
+  const [statsLoading, setStatsLoading] = useState(false);
+  const [statsError, setStatsError] = useState('');
+  const [dashboardFilters, setDashboardFilters] = useState({ ...DEFAULT_SMART_FILTERS });
+  const statsAbortRef = useRef(null);
+  const statsReqIdRef = useRef(0);
 
   useEffect(() => {
-    fetchStats().then(setStats).catch(console.error);
+    const controller = new AbortController();
+    fetchStats({}, { signal: controller.signal })
+      .then((data) => {
+        setStats(data);
+        setStatsError('');
+      })
+      .catch((err) => {
+        if (err?.name === 'AbortError') return;
+        console.error(err);
+        setStatsError(err.message || 'Lỗi kết nối máy chủ');
+      });
     fetchChiBoList().then(setChiBoList).catch(console.error);
+    return () => controller.abort();
   }, []);
 
-  const handleSearch = async (e) => {
-    e.preventDefault();
-    if (!query.trim() && !chiBo.trim()) return;
+  const handleDashboardFiltersChange = async (nextFilters) => {
+    setDashboardFilters(nextFilters);
+    statsAbortRef.current?.abort();
+    const controller = new AbortController();
+    statsAbortRef.current = controller;
+    const reqId = ++statsReqIdRef.current;
+
+    setStatsLoading(true);
+    setStatsError('');
+    try {
+      const nextStats = await fetchStats(nextFilters, { signal: controller.signal });
+      if (reqId === statsReqIdRef.current) {
+        setStats(nextStats);
+      }
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
+      console.error(err);
+      if (reqId === statsReqIdRef.current) {
+        setStatsError(err.message || 'Lỗi kết nối máy chủ');
+      }
+    } finally {
+      if (reqId === statsReqIdRef.current) {
+        setStatsLoading(false);
+      }
+    }
+  };
+
+  const runSearch = async (searchQuery, searchChiBo) => {
+    if (!searchQuery.trim() && !searchChiBo.trim()) return;
     setIsSearching(true);
     try {
-      const found = await searchApplicantsAPI(query, chiBo);
-      
+      const found = await searchApplicantsAPI(searchQuery, searchChiBo);
+
       const sorted = [...found].sort((a, b) => {
         const isCompletedA = a.quyTrinh?.length > 0 && a.quyTrinh.every(s => s.trangThai === 'da_nhan_phan_hoi');
         const isCompletedB = b.quyTrinh?.length > 0 && b.quyTrinh.every(s => s.trangThai === 'da_nhan_phan_hoi');
-        
+
         if (isCompletedA !== isCompletedB) return isCompletedA ? 1 : -1;
 
         const stepA = getCurrentStep(a);
@@ -58,6 +102,19 @@ export default function HomePage() {
     } finally {
       setIsSearching(false);
     }
+  };
+
+  const handleSearch = async (e) => {
+    e.preventDefault();
+    await runSearch(query, chiBo);
+  };
+
+  const handleQuickSearchChiBo = async (chiBoName) => {
+    setQuery('');
+    setChiBo(chiBoName);
+    await runSearch('', chiBoName);
+    const el = document.getElementById('search-section');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   const handleReset = () => {
@@ -109,51 +166,20 @@ export default function HomePage() {
         </p>
       </section>
 
-      {/* Public Stats */}
-      {stats && (
-        <section style={{ maxWidth: '100%', margin: '0 auto', padding: '0 1.5rem 1.5rem' }}>
-          <div className="stats-grid">
-            <div className="stat-card">
-              <div className="stat-card-icon" style={{ background: 'rgba(59,130,246,0.12)', color: '#60a5fa', boxShadow: '0 0 0 1px rgba(59,130,246,0.2)' }}>📁</div>
-              <div className="stat-card-body">
-                <div className="stat-card-value" style={{ color: '#60a5fa' }}>{stats.tongSo}</div>
-                <div className="stat-card-label">Tổng hồ sơ</div>
-              </div>
-            </div>
-            <div className="stat-card">
-              <div className="stat-card-icon" style={{ background: 'rgba(99,102,241,0.12)', color: '#818cf8', boxShadow: '0 0 0 1px rgba(99,102,241,0.2)' }}>🔄</div>
-              <div className="stat-card-body">
-                <div className="stat-card-value" style={{ color: '#818cf8' }}>{stats.dangXuLy}</div>
-                <div className="stat-card-label">Đang xử lý</div>
-              </div>
-            </div>
-            <div className="stat-card">
-              <div className="stat-card-icon" style={{ background: 'rgba(16,185,129,0.12)', color: '#34d399', boxShadow: '0 0 0 1px rgba(16,185,129,0.2)' }}>✅</div>
-              <div className="stat-card-body">
-                <div className="stat-card-value" style={{ color: '#10b981' }}>{stats.daHoanThanh}</div>
-                <div className="stat-card-label">Hoàn thành</div>
-              </div>
-            </div>
-            <div className="stat-card">
-              <div className="stat-card-icon" style={{ background: 'rgba(245,158,11,0.12)', color: '#fbbf24', boxShadow: '0 0 0 1px rgba(245,158,11,0.2)' }}>⏳</div>
-              <div className="stat-card-body">
-                <div className="stat-card-value" style={{ color: '#f59e0b' }}>{stats.choXuLy}</div>
-                <div className="stat-card-label">Chờ xử lý</div>
-              </div>
-            </div>
-            <div className="stat-card">
-              <div className="stat-card-icon" style={{ background: 'rgba(239,68,68,0.12)', color: '#f87171', boxShadow: '0 0 0 1px rgba(239,68,68,0.2)' }}>❌</div>
-              <div className="stat-card-body">
-                <div className="stat-card-value" style={{ color: '#ef4444' }}>{stats.daHuy}</div>
-                <div className="stat-card-label">Hồ sơ bị từ chối</div>
-              </div>
-            </div>
-          </div>
-        </section>
-      )}
+      {/* Public Overview Dashboard & Smart Filters */}
+      <PublicDashboard
+        stats={stats}
+        filters={dashboardFilters}
+        onFiltersChange={handleDashboardFiltersChange}
+        chiBoList={chiBoList}
+        loading={statsLoading}
+        error={statsError}
+        onRetry={() => handleDashboardFiltersChange(dashboardFilters)}
+        onQuickSearchChiBo={handleQuickSearchChiBo}
+      />
 
       {/* Search */}
-      <section className="search-section">
+      <section className="search-section" id="search-section">
         <form onSubmit={handleSearch} className="search-card">
           <div className="search-fields">
             <div className="search-field">

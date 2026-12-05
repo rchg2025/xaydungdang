@@ -88,8 +88,20 @@ export async function searchApplicantsAPI(query = '', chiBo = '') {
   return apiFetch(`${API}/applicants/search?${params}`);
 }
 
-export async function fetchStats() {
-  return apiFetch(`${API}/applicants/stats`);
+export async function fetchStats(filters = {}, options = {}) {
+  const params = new URLSearchParams();
+  if (filters.chiBo) params.set('chiBo', filters.chiBo);
+  if (filters.statuses?.length) params.set('statuses', filters.statuses.join(','));
+  if (filters.step) params.set('step', String(filters.step));
+  if (filters.hocNhanThuc) params.set('hocNhanThuc', filters.hocNhanThuc);
+  if (filters.hanNhanThuc) params.set('hanNhanThuc', filters.hanNhanThuc);
+  if (filters.dateFrom) params.set('dateFrom', filters.dateFrom);
+  if (filters.dateTo) params.set('dateTo', filters.dateTo);
+  const qs = params.toString();
+  return apiFetch(qs ? `${API}/applicants/stats?${qs}` : `${API}/applicants/stats`, {
+    cache: 'no-store',
+    ...(options.signal ? { signal: options.signal } : {}),
+  });
 }
 
 // =============================================

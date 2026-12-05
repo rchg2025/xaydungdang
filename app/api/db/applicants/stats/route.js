@@ -1,38 +1,80 @@
-// API: /api/db/applicants/stats — GET statistics
+// API: /api/db/applicants/stats — GET overview & per-step statistics with smart filters (no PII exposed)
+export const dynamic = 'force-dynamic';
+
 import prisma from '../../../../lib/prisma';
 import { seedDatabase } from '../../../../lib/seed';
+import {
+  DEFAULT_SMART_FILTERS,
+  filterApplicants,
+  computeApplicantDashboardStats,
+} from '../../../../lib/applicantFilters';
 
 export async function GET(request) {
   try {
     await seedDatabase();
     const { searchParams } = new URL(request.url);
-    const chiBoDangBo = searchParams.get('chiBoDangBo');
-    
-    const where = chiBoDangBo ? { chiBoDangBo } : {};
 
-    const all = await prisma.applicant.findMany({
-      where,
-      select: {
-        quyTrinh: {
-          select: { trangThai: true }
-        }
+    const chiBo = (searchParams.get('chiBo') || searchParams.get('chiBoDangBo') || '').trim();
+    const statusesRaw = (searchParams.get('statuses') || searchParams.get('status') || '').trim();
+    const statuses = statusesRaw ? statusesRaw.split(',').map((s) => s.trim()).filter(Boolean) : [];
+    const step = (searchParams.get('step') || '').trim();
+    const hocNhanThuc = (searchParams.get('hocNhanThuc') || '').trim();
+    const hanNhanThuc = (searchParams.get('hanNhanThuc') || '').trim();
+    const dateFrom = (searchParams.get('dateFrom') || '').trim();
+    const dateTo = (searchParams.get('dateTo') || '').trim();
+
+    const [allApplicants, templates] = await Promise.all([
+      prisma.applicant.findMany({
+        select: {
+          chiBoDangBo: true,
+          ngayTao: true,
+          thoiGianHocNhanThucDang: true,
+          thoiGianHetHanNhanThucDang: true,
+          quyTrinh: {
+            orderBy: { soThuTu: 'asc' },
+            select: {
+              soThuTu: true,
+              tenQuyTrinh: true,
+              trangThai: true,
+            },
+          },
+        },
+      }),
+      prisma.processTemplate.findMany({
+        orderBy: { soThuTu: 'asc' },
+        select: {
+          soThuTu: true,
+          tenQuyTrinh: true,
+        },
+      }),
+    ]);
+
+    const filters = {
+      ...DEFAULT_SMART_FILTERS,
+      chiBo,
+      statuses,
+      step,
+      hocNhanThuc,
+      hanNhanThuc,
+      dateFrom,
+      dateTo,
+    };
+
+    const filtered = filterApplicants(allApplicants, filters);
+    const computed = computeApplicantDashboardStats(filtered, templates);
+
+    return Response.json(
+      {
+        ...computed,
+        totalAll: allApplicants.length,
+        templates,
+      },
+      {
+        headers: {
+          'Cache-Control': 'no-store, no-cache, must-revalidate',
+        },
       }
-    });
-
-    const tongSo = all.length;
-    let dangXuLy = 0, daHoanThanh = 0, choXuLy = 0, daHuy = 0;
-
-    all.forEach(a => {
-      const hasHuy = a.quyTrinh.some(s => s.trangThai === 'huy_ho_so');
-      if (hasHuy) { daHuy++; return; }
-      const allDone = a.quyTrinh.every(s => s.trangThai === 'da_nhan_phan_hoi');
-      if (allDone) { daHoanThanh++; return; }
-      const hasDang = a.quyTrinh.some(s => s.trangThai === 'dang_xu_ly' || s.trangThai === 'da_gui');
-      if (hasDang) { dangXuLy++; return; }
-      choXuLy++;
-    });
-
-    return Response.json({ tongSo, dangXuLy, daHoanThanh, choXuLy, daHuy });
+    );
   } catch (err) {
     return Response.json({ error: err.message }, { status: 500 });
   }

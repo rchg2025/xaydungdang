@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import {
   fetchApplicants,
   fetchChiBoList,
+  fetchProcessTemplates,
   fetchUsers,
   fetchUser,
   loginAPI,
@@ -18,6 +19,7 @@ import {
   ROLES,
   ROLE_LABELS,
 } from '../lib/apiClient';
+import { computeApplicantDashboardStats } from '../lib/applicantFilters';
 
 // Tab components
 import DashboardTab from '../components/DashboardTab';
@@ -88,6 +90,7 @@ export default function AdminPage() {
   const [applicants, setApplicants] = useState([]);
   const [stats, setStats] = useState(null);
   const [chiBoList, setChiBoList] = useState([]);
+  const [processTemplates, setProcessTemplates] = useState([]);
   const [alert, setAlert] = useState(null);
 
   // Profile Modal
@@ -198,24 +201,16 @@ export default function AdminPage() {
           apps = apps.filter((a) => a.chiBoDangBo === currentUser.chiBoDangBo);
         }
       }
-      const cb = await fetchChiBoList();
+      const [cb, templates] = await Promise.all([
+        fetchChiBoList(),
+        fetchProcessTemplates(),
+      ]);
       setApplicants(apps);
       setChiBoList(cb);
+      setProcessTemplates(templates);
 
-      // Tính toán trực tiếp không cần gọi thêm API mạng 
-      const tongSo = apps.length;
-      let dangXuLy = 0, daHoanThanh = 0, choXuLy = 0, daHuy = 0;
-      apps.forEach(a => {
-        const quyTrinh = a.quyTrinh || [];
-        const hasHuy = quyTrinh.some(s => s.trangThai === 'huy_ho_so');
-        if (hasHuy) { daHuy++; return; }
-        const allDone = quyTrinh.length > 0 && quyTrinh.every(s => s.trangThai === 'da_nhan_phan_hoi');
-        if (allDone) { daHoanThanh++; return; }
-        const hasDang = quyTrinh.some(s => s.trangThai === 'dang_xu_ly' || s.trangThai === 'da_gui');
-        if (hasDang) { dangXuLy++; return; }
-        choXuLy++;
-      });
-      setStats({ tongSo, dangXuLy, daHoanThanh, choXuLy, daHuy });
+      // Tính toán trực tiếp qua helper dùng chung
+      setStats(computeApplicantDashboardStats(apps, templates));
 
     } catch (err) {
       console.error('Load data error:', err);
@@ -880,10 +875,21 @@ export default function AdminPage() {
 
           {/* Tab content */}
         {activeTab === 'dashboard' && (
-          <DashboardTab applicants={applicants} stats={stats} chiBoList={chiBoList} currentUser={currentUser} />
+          <DashboardTab
+            applicants={applicants}
+            stats={stats}
+            chiBoList={chiBoList}
+            processTemplates={processTemplates}
+            currentUser={currentUser}
+          />
         )}
         {activeTab === 'report' && (
-          <ReportTab applicants={applicants} chiBoList={chiBoList} currentUser={currentUser} />
+          <ReportTab
+            applicants={applicants}
+            chiBoList={chiBoList}
+            processTemplates={processTemplates}
+            currentUser={currentUser}
+          />
         )}
         {activeTab === 'applicants' && (
           <ApplicantTab

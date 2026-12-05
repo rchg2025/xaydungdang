@@ -15,16 +15,23 @@ export default function SmartFilterBar({
   filteredCount,
   chiBoList = [],
   applicants = [],
+  processTemplates = [],
   hideChiBoFilter = false,
+  defaultExpanded = false,
   searchPlaceholder = 'Tìm theo họ tên, CCCD, chi bộ, SĐT, email...',
   rightActions = null,
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(defaultExpanded);
   const activeCount = countActiveSmartFilters(filters);
 
-  // Extract unique process steps from applicants
+  // Extract unique process steps from templates & applicants
   const stepOptions = useMemo(() => {
     const map = new Map();
+    (processTemplates || []).forEach((t) => {
+      if (t?.soThuTu != null) {
+        map.set(t.soThuTu, t.tenQuyTrinh);
+      }
+    });
     (applicants || []).forEach((a) => {
       (a.quyTrinh || []).forEach((s) => {
         if (!map.has(s.soThuTu)) {
@@ -33,7 +40,7 @@ export default function SmartFilterBar({
       });
     });
     return Array.from(map.entries()).sort((a, b) => a[0] - b[0]);
-  }, [applicants]);
+  }, [processTemplates, applicants]);
 
   const uniqueChiBoNames = useMemo(() => {
     const names = new Set();

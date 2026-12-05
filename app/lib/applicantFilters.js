@@ -28,14 +28,17 @@ export const STATUS_FILTER_OPTIONS = [
 
 export function getApplicantStatus(a) {
   const quyTrinh = a?.quyTrinh || [];
+  if (quyTrinh.length === 0) return 'cho_xu_ly';
   const hasHuy = quyTrinh.some((s) => s.trangThai === STATUSES.HUY_HO_SO);
   if (hasHuy) return 'huy_ho_so';
-  const allDone = quyTrinh.length > 0 && quyTrinh.every((s) => s.trangThai === STATUSES.DA_NHAN_PHAN_HOI);
+  const allDone = quyTrinh.every((s) => s.trangThai === STATUSES.DA_NHAN_PHAN_HOI);
   if (allDone) return 'hoan_thanh';
   const hasDang = quyTrinh.some((s) => s.trangThai === STATUSES.DANG_XU_LY);
   if (hasDang) return 'dang_xu_ly';
   const hasGui = quyTrinh.some((s) => s.trangThai === STATUSES.DA_GUI);
   if (hasGui) return 'da_gui';
+  const hasDone = quyTrinh.some((s) => s.trangThai === STATUSES.DA_NHAN_PHAN_HOI);
+  if (hasDone) return 'dang_xu_ly';
   return 'cho_xu_ly';
 }
 
@@ -105,4 +108,132 @@ export function countActiveSmartFilters(filters = DEFAULT_SMART_FILTERS) {
     (filters.dateFrom ? 1 : 0) +
     (filters.dateTo ? 1 : 0)
   );
+}
+
+/**
+ * Compute comprehensive aggregate statistics for applicants & process steps.
+ */
+export function computeApplicantDashboardStats(applicants = [], templates = []) {
+  const stepMap = new Map();
+  (templates || []).forEach((t) => {
+    stepMap.set(t.soThuTu, {
+      soThuTu: t.soThuTu,
+      shortLabel: `B${t.soThuTu}`,
+      stepLabel: `Bước ${t.soThuTu}`,
+      tenQuyTrinh: t.tenQuyTrinh,
+      currentCount: 0,
+      daXong: 0,
+      dangXuLy: 0,
+      daGui: 0,
+      chuaBatDau: 0,
+      tuChoi: 0,
+      total: 0,
+    });
+  });
+
+  const tongSo = applicants.length;
+  let dangXuLy = 0;
+  let daGui = 0;
+  let daHoanThanh = 0;
+  let choXuLy = 0;
+  let daHuy = 0;
+  let totalProgressSum = 0;
+  let daHoc = 0;
+  let chuaHoc = 0;
+  const hanNhanThuc = { valid: 0, expiring_soon: 0, expired: 0, none: 0 };
+  const chiBoMap = new Map();
+
+  applicants.forEach((a) => {
+    const quyTrinh = a?.quyTrinh || [];
+    const st = getApplicantStatus(a);
+
+    if (st === 'huy_ho_so') daHuy++;
+    else if (st === 'hoan_thanh') daHoanThanh++;
+    else if (st === 'dang_xu_ly') dangXuLy++;
+    else if (st === 'da_gui') {
+      dangXuLy++;
+      daGui++;
+    } else choXuLy++;
+
+    if (quyTrinh.length > 0) {
+      const doneSteps = quyTrinh.filter((s) => s.trangThai === STATUSES.DA_NHAN_PHAN_HOI).length;
+      totalProgressSum += (doneSteps / quyTrinh.length) * 100;
+    }
+
+    if (isFilledValue(a.thoiGianHocNhanThucDang)) daHoc++;
+    else chuaHoc++;
+
+    const expStatus = getExpiryStatus(getEffectiveExpiryDate(a));
+    hanNhanThuc[expStatus] = (hanNhanThuc[expStatus] || 0) + 1;
+
+    const cbName = (a.chiBoDangBo || 'Chưa phân loại').trim();
+    if (!chiBoMap.has(cbName)) {
+      chiBoMap.set(cbName, {
+        ten: cbName,
+        total: 0,
+        daHoanThanh: 0,
+        dangXuLy: 0,
+        choXuLy: 0,
+        daHuy: 0,
+      });
+    }
+    const cbEntry = chiBoMap.get(cbName);
+    cbEntry.total++;
+    if (st === 'huy_ho_so') cbEntry.daHuy++;
+    else if (st === 'hoan_thanh') cbEntry.daHoanThanh++;
+    else if (st === 'dang_xu_ly' || st === 'da_gui') cbEntry.dangXuLy++;
+    else cbEntry.choXuLy++;
+
+    // Ensure every step in applicant exists in stepMap
+    quyTrinh.forEach((s) => {
+      if (!stepMap.has(s.soThuTu)) {
+        stepMap.set(s.soThuTu, {
+          soThuTu: s.soThuTu,
+          shortLabel: `B${s.soThuTu}`,
+          stepLabel: `Bước ${s.soThuTu}`,
+          tenQuyTrinh: s.tenQuyTrinh || `Bước ${s.soThuTu}`,
+          currentCount: 0,
+          daXong: 0,
+          dangXuLy: 0,
+          daGui: 0,
+          chuaBatDau: 0,
+          tuChoi: 0,
+          total: 0,
+        });
+      }
+      const entry = stepMap.get(s.soThuTu);
+      entry.total++;
+      if (s.trangThai === STATUSES.DA_NHAN_PHAN_HOI) entry.daXong++;
+      else if (s.trangThai === STATUSES.DANG_XU_LY) entry.dangXuLy++;
+      else if (s.trangThai === STATUSES.DA_GUI) entry.daGui++;
+      else if (s.trangThai === STATUSES.HUY_HO_SO) entry.tuChoi++;
+      else entry.chuaBatDau++;
+    });
+
+    if (st !== 'huy_ho_so' && st !== 'hoan_thanh' && quyTrinh.length > 0) {
+      const curStep = getCurrentStep(a);
+      if (curStep > 0 && stepMap.has(curStep)) {
+        stepMap.get(curStep).currentCount++;
+      }
+    }
+  });
+
+  const stepStats = Array.from(stepMap.values()).sort((a, b) => a.soThuTu - b.soThuTu);
+  const chiBoStats = Array.from(chiBoMap.values()).sort(
+    (a, b) => b.total - a.total || a.ten.localeCompare(b.ten, 'vi')
+  );
+
+  return {
+    tongSo,
+    dangXuLy,
+    daGui,
+    daHoanThanh,
+    choXuLy,
+    daHuy,
+    avgProgress: tongSo > 0 ? Math.round(totalProgressSum / tongSo) : 0,
+    hocNhanThuc: { daHoc, chuaHoc },
+    hanNhanThuc,
+    stepStats,
+    chiBoStats,
+  };
 }

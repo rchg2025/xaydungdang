@@ -1,0 +1,685 @@
+'use client';
+
+import { useState, useMemo, useSyncExternalStore } from 'react';
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+  ResponsiveContainer,
+  CartesianGrid,
+  LabelList,
+  Cell,
+  PieChart,
+  Pie,
+} from 'recharts';
+
+const emptySubscribe = () => () => {};
+function useIsClient() {
+  return useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
+}
+
+const STEP_COLORS = [
+  '#3b82f6',
+  '#6366f1',
+  '#8b5cf6',
+  '#a855f7',
+  '#ec4899',
+  '#f43f5e',
+  '#f59e0b',
+  '#10b981',
+  '#14b8a6',
+];
+
+const STATUS_DONUT_CONFIG = [
+  { key: 'dangXuLy', filterValues: ['dang_xu_ly', 'da_gui'], label: 'Đang xử lý', color: '#6366f1' },
+  { key: 'choXuLy', filterValues: ['cho_xu_ly'], label: 'Chờ xử lý', color: '#f59e0b' },
+  { key: 'daHoanThanh', filterValues: ['hoan_thanh'], label: 'Hoàn thành', color: '#10b981' },
+  { key: 'daHuy', filterValues: ['huy_ho_so'], label: 'Hồ sơ bị từ chối', color: '#ef4444' },
+];
+
+function StepTooltip({ active, payload, mode }) {
+  if (!active || !payload?.length) return null;
+  const row = payload[0]?.payload;
+  if (!row) return null;
+
+  return (
+    <div className="dashboard-tooltip">
+      <div className="dashboard-tooltip-title">
+        Bước {row.soThuTu}: {row.tenQuyTrinh}
+      </div>
+      {mode === 'current' ? (
+        <div className="dashboard-tooltip-rows">
+          <div className="dashboard-tooltip-row">
+            <span>Đang thực hiện / chờ tại bước này</span>
+            <strong>{row.currentCount} hồ sơ ({row.currentPct}%)</strong>
+          </div>
+          <div className="dashboard-tooltip-row">
+            <span>Đã hoàn thành bước này</span>
+            <strong style={{ color: '#10b981' }}>{row.daXong} hồ sơ ({row.donePct}%)</strong>
+          </div>
+        </div>
+      ) : (
+        <div className="dashboard-tooltip-rows">
+          <div className="dashboard-tooltip-row">
+            <span style={{ color: '#10b981' }}>● Đã xong</span>
+            <strong>{row.daXong}</strong>
+          </div>
+          <div className="dashboard-tooltip-row">
+            <span style={{ color: '#3b82f6' }}>● Đang xử lý</span>
+            <strong>{row.dangXuLy}</strong>
+          </div>
+          <div className="dashboard-tooltip-row">
+            <span style={{ color: '#f59e0b' }}>● Đã gửi</span>
+            <strong>{row.daGui}</strong>
+          </div>
+          <div className="dashboard-tooltip-row">
+            <span style={{ color: '#94a3b8' }}>● Chưa bắt đầu</span>
+            <strong>{row.chuaBatDau}</strong>
+          </div>
+          {row.tuChoi > 0 && (
+            <div className="dashboard-tooltip-row">
+              <span style={{ color: '#ef4444' }}>● Từ chối</span>
+              <strong>{row.tuChoi}</strong>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ChiBoTooltip({ active, payload }) {
+  if (!active || !payload?.length) return null;
+  const row = payload[0]?.payload;
+  if (!row) return null;
+
+  return (
+    <div className="dashboard-tooltip">
+      <div className="dashboard-tooltip-title">{row.ten}</div>
+      <div className="dashboard-tooltip-rows">
+        <div className="dashboard-tooltip-row">
+          <span>Tổng hồ sơ</span>
+          <strong>{row.total}</strong>
+        </div>
+        <div className="dashboard-tooltip-row">
+          <span style={{ color: '#6366f1' }}>● Đang xử lý</span>
+          <strong>{row.dangXuLy}</strong>
+        </div>
+        <div className="dashboard-tooltip-row">
+          <span style={{ color: '#f59e0b' }}>● Chờ xử lý</span>
+          <strong>{row.choXuLy}</strong>
+        </div>
+        <div className="dashboard-tooltip-row">
+          <span style={{ color: '#10b981' }}>● Hoàn thành</span>
+          <strong>{row.daHoanThanh}</strong>
+        </div>
+        {row.daHuy > 0 && (
+          <div className="dashboard-tooltip-row">
+            <span style={{ color: '#ef4444' }}>● Bị từ chối</span>
+            <strong>{row.daHuy}</strong>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default function DashboardVisuals({
+  stats,
+  filters,
+  onFiltersChange,
+  hideChiBoChart = false,
+}) {
+  const isClient = useIsClient();
+  const [stepChartMode, setStepChartMode] = useState('current');
+  const [showAllChiBo, setShowAllChiBo] = useState(false);
+
+  const stepChartData = useMemo(() => {
+    const total = stats?.tongSo || 0;
+    return (stats?.stepStats || []).map((s) => ({
+      ...s,
+      currentPct: total > 0 ? Math.round((s.currentCount / total) * 100) : 0,
+      donePct: total > 0 ? Math.round((s.daXong / total) * 100) : 0,
+    }));
+  }, [stats]);
+
+  const donutData = useMemo(() => {
+    if (!stats) return [];
+    return STATUS_DONUT_CONFIG.map((cfg) => ({
+      ...cfg,
+      value: stats[cfg.key] || 0,
+      pct: stats.tongSo > 0 ? Math.round(((stats[cfg.key] || 0) / stats.tongSo) * 100) : 0,
+    })).filter((item) => item.value > 0);
+  }, [stats]);
+
+  const chiBoChartData = useMemo(() => {
+    const list = stats?.chiBoStats || [];
+    return showAllChiBo ? list.slice(0, 20) : list.slice(0, 8);
+  }, [stats, showAllChiBo]);
+
+  if (!stats) return null;
+
+  const updateField = (key, value) => {
+    onFiltersChange({ ...filters, [key]: value });
+  };
+
+  const toggleStatusList = (statusList) => {
+    const cur = filters.statuses || [];
+    const same = cur.length === statusList.length && statusList.every((s) => cur.includes(s));
+    updateField('statuses', same ? [] : statusList);
+  };
+
+  const isStatusListActive = (list) =>
+    (filters.statuses || []).length === list.length && list.every((s) => filters.statuses.includes(s));
+
+  const toggleStepFilter = (soThuTu) => {
+    const next = String(filters.step) === String(soThuTu) ? '' : String(soThuTu);
+    updateField('step', next);
+  };
+
+  const toggleChiBoFilter = (ten) => {
+    const next = filters.chiBo === ten ? '' : ten;
+    updateField('chiBo', next);
+  };
+
+  const pctOf = (n) => (stats.tongSo > 0 ? Math.round((n / stats.tongSo) * 100) : 0);
+  const daHoc = stats.hocNhanThuc?.daHoc || 0;
+  const chuaHoc = stats.hocNhanThuc?.chuaHoc || 0;
+  const hocTotal = daHoc + chuaHoc;
+  const daHocPct = hocTotal > 0 ? Math.round((daHoc / hocTotal) * 100) : 0;
+
+  const expiryItems = [
+    { key: 'valid', label: 'Còn hạn', color: '#10b981', count: stats.hanNhanThuc?.valid || 0 },
+    { key: 'expiring_soon', label: 'Sắp hết hạn (≤ 6 tháng)', color: '#f59e0b', count: stats.hanNhanThuc?.expiring_soon || 0 },
+    { key: 'expired', label: 'Đã hết hạn', color: '#ef4444', count: stats.hanNhanThuc?.expired || 0 },
+    { key: 'none', label: 'Chưa có ngày hết hạn', color: '#64748b', count: stats.hanNhanThuc?.none || 0 },
+  ];
+
+  return (
+    <>
+      {/* 5 Clickable KPI Stat Cards */}
+      <div className="stats-grid" style={{ marginBottom: '1.25rem' }}>
+        <button
+          type="button"
+          className={`stat-card stat-card-clickable ${(filters.statuses || []).length === 0 ? 'active' : ''}`}
+          onClick={() => updateField('statuses', [])}
+          title="Hiển thị tất cả trạng thái"
+        >
+          <div className="stat-card-icon" style={{ background: 'rgba(59,130,246,0.12)', color: '#60a5fa', boxShadow: '0 0 0 1px rgba(59,130,246,0.2)' }}>📁</div>
+          <div className="stat-card-body">
+            <div className="stat-card-value" style={{ color: '#60a5fa' }}>{stats.tongSo}</div>
+            <div className="stat-card-label">Tổng hồ sơ</div>
+            <div className="stat-card-sub">{stats.tongSo > 0 ? '100% phạm vi lọc' : '0 hồ sơ'}</div>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          className={`stat-card stat-card-clickable ${isStatusListActive(['dang_xu_ly', 'da_gui']) ? 'active' : ''}`}
+          onClick={() => toggleStatusList(['dang_xu_ly', 'da_gui'])}
+          title="Lọc nhanh hồ sơ đang xử lý"
+        >
+          <div className="stat-card-icon" style={{ background: 'rgba(99,102,241,0.12)', color: '#818cf8', boxShadow: '0 0 0 1px rgba(99,102,241,0.2)' }}>🔄</div>
+          <div className="stat-card-body">
+            <div className="stat-card-value" style={{ color: '#818cf8' }}>{stats.dangXuLy}</div>
+            <div className="stat-card-label">Đang xử lý</div>
+            <div className="stat-card-sub">{pctOf(stats.dangXuLy)}% hồ sơ</div>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          className={`stat-card stat-card-clickable ${isStatusListActive(['hoan_thanh']) ? 'active' : ''}`}
+          onClick={() => toggleStatusList(['hoan_thanh'])}
+          title="Lọc nhanh hồ sơ hoàn thành"
+        >
+          <div className="stat-card-icon" style={{ background: 'rgba(16,185,129,0.12)', color: '#34d399', boxShadow: '0 0 0 1px rgba(16,185,129,0.2)' }}>✅</div>
+          <div className="stat-card-body">
+            <div className="stat-card-value" style={{ color: '#10b981' }}>{stats.daHoanThanh}</div>
+            <div className="stat-card-label">Hoàn thành</div>
+            <div className="stat-card-sub">{pctOf(stats.daHoanThanh)}% hồ sơ</div>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          className={`stat-card stat-card-clickable ${isStatusListActive(['cho_xu_ly']) ? 'active' : ''}`}
+          onClick={() => toggleStatusList(['cho_xu_ly'])}
+          title="Lọc nhanh hồ sơ chờ xử lý"
+        >
+          <div className="stat-card-icon" style={{ background: 'rgba(245,158,11,0.12)', color: '#fbbf24', boxShadow: '0 0 0 1px rgba(245,158,11,0.2)' }}>⏳</div>
+          <div className="stat-card-body">
+            <div className="stat-card-value" style={{ color: '#f59e0b' }}>{stats.choXuLy}</div>
+            <div className="stat-card-label">Chờ xử lý</div>
+            <div className="stat-card-sub">{pctOf(stats.choXuLy)}% hồ sơ</div>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          className={`stat-card stat-card-clickable ${isStatusListActive(['huy_ho_so']) ? 'active' : ''}`}
+          onClick={() => toggleStatusList(['huy_ho_so'])}
+          title="Lọc nhanh hồ sơ bị từ chối"
+        >
+          <div className="stat-card-icon" style={{ background: 'rgba(239,68,68,0.12)', color: '#f87171', boxShadow: '0 0 0 1px rgba(239,68,68,0.2)' }}>❌</div>
+          <div className="stat-card-body">
+            <div className="stat-card-value" style={{ color: '#ef4444' }}>{stats.daHuy}</div>
+            <div className="stat-card-label">Hồ sơ bị từ chối</div>
+            <div className="stat-card-sub">{pctOf(stats.daHuy)}% hồ sơ</div>
+          </div>
+        </button>
+      </div>
+
+      {/* Main Step Chart Card */}
+      <div className="dashboard-chart-card dashboard-chart-full">
+        <div className="dashboard-chart-header">
+          <div>
+            <h3 className="dashboard-chart-title">🪜 Thống kê theo từng bước quy trình</h3>
+            <p className="dashboard-chart-desc">
+              {stepChartMode === 'current'
+                ? 'Số lượng hồ sơ đang dừng hoặc đang thực hiện tại mỗi bước (nhấp vào cột hoặc thẻ bước để lọc)'
+                : 'Tỷ lệ trạng thái chi tiết của toàn bộ hồ sơ trên từng bước quy trình'}
+            </p>
+          </div>
+          <div className="dashboard-segmented" role="tablist" aria-label="Chế độ biểu đồ theo bước">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={stepChartMode === 'current'}
+              className={`dashboard-seg-btn ${stepChartMode === 'current' ? 'active' : ''}`}
+              onClick={() => setStepChartMode('current')}
+            >
+              📍 Bước hiện tại
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={stepChartMode === 'breakdown'}
+              className={`dashboard-seg-btn ${stepChartMode === 'breakdown' ? 'active' : ''}`}
+              onClick={() => setStepChartMode('breakdown')}
+            >
+              📊 Trạng thái từng bước
+            </button>
+          </div>
+        </div>
+
+        <div className="dashboard-chart-canvas" style={{ height: 300 }}>
+          {isClient && stepChartData.length > 0 ? (
+            <ResponsiveContainer width="100%" height="100%">
+              {stepChartMode === 'current' ? (
+                <BarChart
+                  data={stepChartData}
+                  margin={{ top: 24, right: 16, left: -12, bottom: 4 }}
+                  onClick={(state) => {
+                    const clicked = state?.activePayload?.[0]?.payload;
+                    if (clicked?.soThuTu) toggleStepFilter(clicked.soThuTu);
+                  }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
+                  <XAxis
+                    dataKey="shortLabel"
+                    stroke="var(--color-text-muted)"
+                    fontSize={12}
+                    tickLine={false}
+                    axisLine={false}
+                  />
+                  <YAxis
+                    allowDecimals={false}
+                    stroke="var(--color-text-muted)"
+                    fontSize={12}
+                    tickLine={false}
+                    axisLine={false}
+                  />
+                  <Tooltip
+                    cursor={{ fill: 'rgba(255,255,255,0.04)' }}
+                    content={<StepTooltip mode="current" />}
+                  />
+                  <Bar
+                    dataKey="currentCount"
+                    name="Hồ sơ tại bước"
+                    radius={[6, 6, 0, 0]}
+                    maxBarSize={52}
+                    style={{ cursor: 'pointer' }}
+                  >
+                    {stepChartData.map((entry, idx) => {
+                      const isSelected = String(filters.step) === String(entry.soThuTu);
+                      const dimmed = filters.step && !isSelected;
+                      return (
+                        <Cell
+                          key={`step-bar-${entry.soThuTu}`}
+                          fill={STEP_COLORS[idx % STEP_COLORS.length]}
+                          fillOpacity={dimmed ? 0.3 : 1}
+                        />
+                      );
+                    })}
+                    <LabelList
+                      dataKey="currentCount"
+                      position="top"
+                      fill="var(--color-text-primary)"
+                      fontSize={12}
+                      fontWeight={700}
+                    />
+                  </Bar>
+                </BarChart>
+              ) : (
+                <BarChart
+                  data={stepChartData}
+                  margin={{ top: 18, right: 16, left: -12, bottom: 4 }}
+                  onClick={(state) => {
+                    const clicked = state?.activePayload?.[0]?.payload;
+                    if (clicked?.soThuTu) toggleStepFilter(clicked.soThuTu);
+                  }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
+                  <XAxis
+                    dataKey="shortLabel"
+                    stroke="var(--color-text-muted)"
+                    fontSize={12}
+                    tickLine={false}
+                    axisLine={false}
+                  />
+                  <YAxis
+                    allowDecimals={false}
+                    stroke="var(--color-text-muted)"
+                    fontSize={12}
+                    tickLine={false}
+                    axisLine={false}
+                  />
+                  <Tooltip
+                    cursor={{ fill: 'rgba(255,255,255,0.04)' }}
+                    content={<StepTooltip mode="breakdown" />}
+                  />
+                  <Bar dataKey="daXong" stackId="s" name="Đã xong" fill="#10b981" maxBarSize={52} style={{ cursor: 'pointer' }} />
+                  <Bar dataKey="dangXuLy" stackId="s" name="Đang xử lý" fill="#3b82f6" maxBarSize={52} style={{ cursor: 'pointer' }} />
+                  <Bar dataKey="daGui" stackId="s" name="Đã gửi" fill="#f59e0b" maxBarSize={52} style={{ cursor: 'pointer' }} />
+                  <Bar dataKey="chuaBatDau" stackId="s" name="Chưa bắt đầu" fill="#64748b" fillOpacity={0.45} maxBarSize={52} style={{ cursor: 'pointer' }} />
+                  <Bar dataKey="tuChoi" stackId="s" name="Từ chối" fill="#ef4444" radius={[6, 6, 0, 0]} maxBarSize={52} style={{ cursor: 'pointer' }} />
+                </BarChart>
+              )}
+            </ResponsiveContainer>
+          ) : (
+            <div className="dashboard-chart-empty">Chưa có dữ liệu bước quy trình</div>
+          )}
+        </div>
+
+        {stepChartMode === 'breakdown' && (
+          <div className="dashboard-inline-legend">
+            <span><i style={{ background: '#10b981' }} /> Đã xong</span>
+            <span><i style={{ background: '#3b82f6' }} /> Đang xử lý</span>
+            <span><i style={{ background: '#f59e0b' }} /> Đã gửi</span>
+            <span><i style={{ background: 'rgba(100,116,139,0.55)' }} /> Chưa bắt đầu</span>
+            <span><i style={{ background: '#ef4444' }} /> Từ chối</span>
+          </div>
+        )}
+
+        <div className="dashboard-step-pills">
+          {stepChartData.map((s, idx) => {
+            const selected = String(filters.step) === String(s.soThuTu);
+            return (
+              <button
+                key={s.soThuTu}
+                type="button"
+                className={`dashboard-step-pill ${selected ? 'active' : ''}`}
+                onClick={() => toggleStepFilter(s.soThuTu)}
+                title={`Bước ${s.soThuTu}: ${s.tenQuyTrinh} — Nhấp để lọc`}
+              >
+                <div className="dashboard-step-pill-top">
+                  <span
+                    className="dashboard-step-badge"
+                    style={{ background: STEP_COLORS[idx % STEP_COLORS.length] }}
+                  >
+                    B{s.soThuTu}
+                  </span>
+                  <span className="dashboard-step-pill-count">
+                    {s.currentCount} <small>tại bước</small>
+                  </span>
+                </div>
+                <div className="dashboard-step-pill-name">{s.tenQuyTrinh}</div>
+                <div className="dashboard-step-pill-meta">
+                  Đã xong: <strong>{s.daXong}</strong>/{stats.tongSo} ({s.donePct}%)
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Lower Charts Grid: Status Donut + Nhan Thuc Dang + Top Chi Bo */}
+      <div className="dashboard-charts-grid">
+        {/* Donut Chart: Overall Status */}
+        <div className="dashboard-chart-card">
+          <div className="dashboard-chart-header">
+            <div>
+              <h3 className="dashboard-chart-title">🎯 Cơ cấu trạng thái hồ sơ</h3>
+              <p className="dashboard-chart-desc">Nhấp vào trạng thái để lọc nhanh</p>
+            </div>
+          </div>
+
+          <div className="dashboard-donut-wrap">
+            <div className="dashboard-donut-box">
+              {isClient && donutData.length > 0 ? (
+                <ResponsiveContainer width="100%" height={220}>
+                  <PieChart>
+                    <Pie
+                      data={donutData}
+                      dataKey="value"
+                      nameKey="label"
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={58}
+                      outerRadius={84}
+                      paddingAngle={3}
+                      stroke="none"
+                      onClick={(entry) => {
+                        if (entry?.filterValues) toggleStatusList(entry.filterValues);
+                      }}
+                      style={{ cursor: 'pointer' }}
+                    >
+                      {donutData.map((item) => (
+                        <Cell key={item.key} fill={item.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip
+                      formatter={(val, name) => [`${val} hồ sơ (${pctOf(val)}%)`, name]}
+                      contentStyle={{
+                        backgroundColor: 'var(--color-bg-secondary)',
+                        border: '1px solid var(--color-border)',
+                        borderRadius: '10px',
+                        color: 'var(--color-text-primary)',
+                        fontSize: '12px',
+                      }}
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="dashboard-chart-empty" style={{ height: 220 }}>Không có dữ liệu</div>
+              )}
+              <div className="dashboard-donut-center">
+                <div className="dashboard-donut-total">{stats.tongSo}</div>
+                <div className="dashboard-donut-label">Hồ sơ</div>
+              </div>
+            </div>
+
+            <div className="dashboard-legend-list">
+              {STATUS_DONUT_CONFIG.map((cfg) => {
+                const count = stats[cfg.key] || 0;
+                const active = isStatusListActive(cfg.filterValues);
+                return (
+                  <button
+                    key={cfg.key}
+                    type="button"
+                    className={`dashboard-legend-item ${active ? 'active' : ''}`}
+                    onClick={() => toggleStatusList(cfg.filterValues)}
+                  >
+                    <span className="dashboard-legend-left">
+                      <span className="dashboard-legend-dot" style={{ background: cfg.color }} />
+                      <span>{cfg.label}</span>
+                    </span>
+                    <span className="dashboard-legend-right">
+                      <strong>{count}</strong>
+                      <small>{pctOf(count)}%</small>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Certificate & Training Card */}
+        <div className="dashboard-chart-card">
+          <div className="dashboard-chart-header">
+            <div>
+              <h3 className="dashboard-chart-title">🎓 Bồi dưỡng nhận thức Đảng & Thời hạn</h3>
+              <p className="dashboard-chart-desc">Theo dõi tỷ lệ học lớp cảm tình Đảng và hạn 5 năm</p>
+            </div>
+          </div>
+
+          <div className="dashboard-metric-block">
+            <div className="dashboard-metric-head">
+              <span>Đã học lớp Nhận thức về Đảng</span>
+              <strong>{daHoc}/{hocTotal} ({daHocPct}%)</strong>
+            </div>
+            <div className="dashboard-progress-track">
+              <div className="dashboard-progress-fill" style={{ width: `${daHocPct}%` }} />
+            </div>
+            <div className="dashboard-chip-row">
+              <button
+                type="button"
+                className={`dashboard-mini-pill ${filters.hocNhanThuc === 'da_hoc' ? 'active' : ''}`}
+                onClick={() => updateField('hocNhanThuc', filters.hocNhanThuc === 'da_hoc' ? '' : 'da_hoc')}
+              >
+                ✅ Đã học: <strong>{daHoc}</strong>
+              </button>
+              <button
+                type="button"
+                className={`dashboard-mini-pill ${filters.hocNhanThuc === 'chua_hoc' ? 'active' : ''}`}
+                onClick={() => updateField('hocNhanThuc', filters.hocNhanThuc === 'chua_hoc' ? '' : 'chua_hoc')}
+              >
+                ⏳ Chưa học: <strong>{chuaHoc}</strong>
+              </button>
+            </div>
+          </div>
+
+          <div className="dashboard-expiry-list">
+            <div className="dashboard-expiry-heading">Thời hạn giấy chứng nhận (5 năm)</div>
+            {expiryItems.map((item) => {
+              const active = filters.hanNhanThuc === item.key;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  className={`dashboard-legend-item ${active ? 'active' : ''}`}
+                  onClick={() => updateField('hanNhanThuc', active ? '' : item.key)}
+                >
+                  <span className="dashboard-legend-left">
+                    <span className="dashboard-legend-dot" style={{ background: item.color }} />
+                    <span>{item.label}</span>
+                  </span>
+                  <span className="dashboard-legend-right">
+                    <strong>{item.count}</strong>
+                    <small>{pctOf(item.count)}%</small>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Top Chi bo / Dang bo Horizontal Bar Chart */}
+        {!hideChiBoChart && (
+          <div className="dashboard-chart-card dashboard-chart-full">
+            <div className="dashboard-chart-header">
+              <div>
+                <h3 className="dashboard-chart-title">
+                  🏛️ Phân bổ theo Chi bộ / Đảng bộ ({stats.chiBoStats?.length || 0} đơn vị có hồ sơ)
+                </h3>
+                <p className="dashboard-chart-desc">
+                  Nhấp vào thanh đơn vị để lọc toàn bộ dashboard theo Chi bộ đó
+                </p>
+              </div>
+              {(stats.chiBoStats?.length || 0) > 8 && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-secondary"
+                  onClick={() => setShowAllChiBo((v) => !v)}
+                >
+                  {showAllChiBo ? 'Thu gọn Top 8' : `Xem thêm (${Math.min(20, stats.chiBoStats.length)} đơn vị)`}
+                </button>
+              )}
+            </div>
+
+            <div
+              className="dashboard-chart-canvas"
+              style={{ height: Math.max(240, chiBoChartData.length * 36 + 30) }}
+            >
+              {isClient && chiBoChartData.length > 0 ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={chiBoChartData}
+                    layout="vertical"
+                    margin={{ top: 4, right: 32, left: 10, bottom: 4 }}
+                    onClick={(state) => {
+                      const clicked = state?.activePayload?.[0]?.payload;
+                      if (clicked?.ten) toggleChiBoFilter(clicked.ten);
+                    }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" horizontal={false} />
+                    <XAxis
+                      type="number"
+                      allowDecimals={false}
+                      stroke="var(--color-text-muted)"
+                      fontSize={12}
+                      tickLine={false}
+                      axisLine={false}
+                    />
+                    <YAxis
+                      type="category"
+                      dataKey="ten"
+                      width={175}
+                      stroke="var(--color-text-secondary)"
+                      fontSize={12}
+                      tickLine={false}
+                      axisLine={false}
+                    />
+                    <Tooltip
+                      cursor={{ fill: 'rgba(255,255,255,0.04)' }}
+                      content={<ChiBoTooltip />}
+                    />
+                    <Bar dataKey="daHoanThanh" stackId="cb" name="Hoàn thành" fill="#10b981" barSize={18} style={{ cursor: 'pointer' }} />
+                    <Bar dataKey="dangXuLy" stackId="cb" name="Đang xử lý" fill="#6366f1" barSize={18} style={{ cursor: 'pointer' }} />
+                    <Bar dataKey="choXuLy" stackId="cb" name="Chờ xử lý" fill="#f59e0b" barSize={18} style={{ cursor: 'pointer' }} />
+                    <Bar dataKey="daHuy" stackId="cb" name="Bị từ chối" fill="#ef4444" radius={[0, 5, 5, 0]} barSize={18} style={{ cursor: 'pointer' }}>
+                      <LabelList
+                        dataKey="total"
+                        position="right"
+                        fill="var(--color-text-primary)"
+                        fontSize={12}
+                        fontWeight={700}
+                      />
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="dashboard-chart-empty">Không có dữ liệu đơn vị phù hợp</div>
+              )}
+            </div>
+
+            <div className="dashboard-inline-legend">
+              <span><i style={{ background: '#10b981' }} /> Hoàn thành</span>
+              <span><i style={{ background: '#6366f1' }} /> Đang xử lý</span>
+              <span><i style={{ background: '#f59e0b' }} /> Chờ xử lý</span>
+              <span><i style={{ background: '#ef4444' }} /> Bị từ chối</span>
+            </div>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
