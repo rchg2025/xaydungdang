@@ -47,24 +47,24 @@ function useIsCompactViewport() {
   );
 }
 
-// Cohesive institutional editorial palette (slate, blue, forest green, ochre, crimson)
+// Khối Đảng Red & Gold harmonized step progression on clean white canvas
 const STEP_COLORS = [
-  '#1e3a5f',
-  '#25527a',
-  '#2c6b96',
-  '#287886',
-  '#1f8a6e',
-  '#157347',
-  '#9a6510',
-  '#b45309',
-  '#a61c24',
+  '#c41e2a',
+  '#b5212c',
+  '#d4382c',
+  '#c95c14',
+  '#c98f00',
+  '#d9a100',
+  '#b87a00',
+  '#15803d',
+  '#9c1420',
 ];
 
 const STATUS_DONUT_CONFIG = [
-  { key: 'dangXuLy', filterValues: ['dang_xu_ly', 'da_gui'], label: 'Đang xử lý', color: '#2563eb' },
-  { key: 'choXuLy', filterValues: ['cho_xu_ly'], label: 'Chờ xử lý', color: '#d97706' },
+  { key: 'dangXuLy', filterValues: ['dang_xu_ly', 'da_gui'], label: 'Đang xử lý', color: '#d49b00' },
+  { key: 'choXuLy', filterValues: ['cho_xu_ly'], label: 'Chờ xử lý', color: '#c41e2a' },
   { key: 'daHoanThanh', filterValues: ['hoan_thanh'], label: 'Hoàn thành', color: '#15803d' },
-  { key: 'daHuy', filterValues: ['huy_ho_so'], label: 'Hồ sơ bị từ chối', color: '#dc2626' },
+  { key: 'daHuy', filterValues: ['huy_ho_so'], label: 'Hồ sơ bị từ chối', color: '#7f1d1d' },
 ];
 
 function StepTooltip({ active, payload, mode }) {
@@ -95,11 +95,11 @@ function StepTooltip({ active, payload, mode }) {
             <strong>{row.daXong}</strong>
           </div>
           <div className="dashboard-tooltip-row">
-            <span style={{ color: '#3b82f6' }}>● Đang xử lý</span>
+            <span style={{ color: '#c41e2a' }}>● Đang xử lý</span>
             <strong>{row.dangXuLy}</strong>
           </div>
           <div className="dashboard-tooltip-row">
-            <span style={{ color: '#f59e0b' }}>● Đã gửi</span>
+            <span style={{ color: '#c98f00' }}>● Đã gửi</span>
             <strong>{row.daGui}</strong>
           </div>
           <div className="dashboard-tooltip-row">
@@ -132,11 +132,11 @@ function ChiBoTooltip({ active, payload }) {
           <strong>{row.total}</strong>
         </div>
         <div className="dashboard-tooltip-row">
-          <span style={{ color: '#2563eb' }}>● Đang xử lý</span>
+          <span style={{ color: '#d49b00' }}>● Đang xử lý</span>
           <strong>{row.dangXuLy}</strong>
         </div>
         <div className="dashboard-tooltip-row">
-          <span style={{ color: '#d97706' }}>● Chờ xử lý</span>
+          <span style={{ color: '#c41e2a' }}>● Chờ xử lý</span>
           <strong>{row.choXuLy}</strong>
         </div>
         <div className="dashboard-tooltip-row">
@@ -145,7 +145,7 @@ function ChiBoTooltip({ active, payload }) {
         </div>
         {row.daHuy > 0 && (
           <div className="dashboard-tooltip-row">
-            <span style={{ color: '#ef4444' }}>● Bị từ chối</span>
+            <span style={{ color: '#7f1d1d' }}>● Bị từ chối</span>
             <strong>{row.daHuy}</strong>
           </div>
         )}
@@ -232,9 +232,9 @@ export default function DashboardVisuals({
 
   const expiryItems = [
     { key: 'valid', label: 'Còn hạn', color: '#15803d', count: stats.hanNhanThuc?.valid || 0 },
-    { key: 'expiring_soon', label: 'Sắp hết hạn (≤ 6 tháng)', color: '#d97706', count: stats.hanNhanThuc?.expiring_soon || 0 },
-    { key: 'expired', label: 'Đã hết hạn', color: '#dc2626', count: stats.hanNhanThuc?.expired || 0 },
-    { key: 'none', label: 'Chưa có ngày hết hạn', color: '#64748b', count: stats.hanNhanThuc?.none || 0 },
+    { key: 'expiring_soon', label: 'Sắp hết hạn (≤ 6 tháng)', color: '#d49b00', count: stats.hanNhanThuc?.expiring_soon || 0 },
+    { key: 'expired', label: 'Đã hết hạn', color: '#c41e2a', count: stats.hanNhanThuc?.expired || 0 },
+    { key: 'none', label: 'Chưa có ngày hết hạn', color: '#78716c', count: stats.hanNhanThuc?.none || 0 },
   ];
 
   const renderStepChart = (height) => {
@@ -328,10 +328,10 @@ export default function DashboardVisuals({
                 content={<StepTooltip mode="breakdown" />}
               />
               <Bar dataKey="daXong" stackId="s" name="Đã xong" fill="#15803d" maxBarSize={56} style={{ cursor: 'pointer' }} />
-              <Bar dataKey="dangXuLy" stackId="s" name="Đang xử lý" fill="#2563eb" maxBarSize={56} style={{ cursor: 'pointer' }} />
-              <Bar dataKey="daGui" stackId="s" name="Đã gửi" fill="#d97706" maxBarSize={56} style={{ cursor: 'pointer' }} />
-              <Bar dataKey="chuaBatDau" stackId="s" name="Chưa bắt đầu" fill="#78716c" fillOpacity={0.4} maxBarSize={56} style={{ cursor: 'pointer' }} />
-              <Bar dataKey="tuChoi" stackId="s" name="Từ chối" fill="#dc2626" radius={[4, 4, 0, 0]} maxBarSize={56} style={{ cursor: 'pointer' }} />
+              <Bar dataKey="dangXuLy" stackId="s" name="Đang xử lý" fill="#d49b00" maxBarSize={56} style={{ cursor: 'pointer' }} />
+              <Bar dataKey="daGui" stackId="s" name="Đã gửi" fill="#c41e2a" maxBarSize={56} style={{ cursor: 'pointer' }} />
+              <Bar dataKey="chuaBatDau" stackId="s" name="Chưa bắt đầu" fill="#a8a29e" fillOpacity={0.45} maxBarSize={56} style={{ cursor: 'pointer' }} />
+              <Bar dataKey="tuChoi" stackId="s" name="Từ chối" fill="#7f1d1d" radius={[4, 4, 0, 0]} maxBarSize={56} style={{ cursor: 'pointer' }} />
             </BarChart>
           )}
         </ResponsiveContainer>
@@ -379,9 +379,9 @@ export default function DashboardVisuals({
               content={<ChiBoTooltip />}
             />
             <Bar dataKey="daHoanThanh" stackId="cb" name="Hoàn thành" fill="#15803d" barSize={18} style={{ cursor: 'pointer' }} />
-            <Bar dataKey="dangXuLy" stackId="cb" name="Đang xử lý" fill="#2563eb" barSize={18} style={{ cursor: 'pointer' }} />
-            <Bar dataKey="choXuLy" stackId="cb" name="Chờ xử lý" fill="#d97706" barSize={18} style={{ cursor: 'pointer' }} />
-            <Bar dataKey="daHuy" stackId="cb" name="Bị từ chối" fill="#dc2626" radius={[0, 4, 4, 0]} barSize={18} style={{ cursor: 'pointer' }}>
+            <Bar dataKey="dangXuLy" stackId="cb" name="Đang xử lý" fill="#d49b00" barSize={18} style={{ cursor: 'pointer' }} />
+            <Bar dataKey="choXuLy" stackId="cb" name="Chờ xử lý" fill="#c41e2a" barSize={18} style={{ cursor: 'pointer' }} />
+            <Bar dataKey="daHuy" stackId="cb" name="Bị từ chối" fill="#7f1d1d" radius={[0, 4, 4, 0]} barSize={18} style={{ cursor: 'pointer' }}>
               <LabelList
                 dataKey="total"
                 position="right"
@@ -406,11 +406,11 @@ export default function DashboardVisuals({
           onClick={() => updateField('statuses', [])}
           title="Hiển thị tất cả trạng thái"
         >
-          <div className="stat-card-icon" style={{ background: 'var(--color-neutral-bg)', color: 'var(--color-text-primary)', border: '1px solid var(--color-border)' }}>
+          <div className="stat-card-icon" style={{ background: 'var(--color-primary-tint)', color: 'var(--color-primary)', border: '1px solid rgba(196, 30, 42, 0.22)' }}>
             <FolderIcon size={18} />
           </div>
           <div className="stat-card-body">
-            <div className="stat-card-value" style={{ color: 'var(--color-text-primary)' }}>{stats.tongSo}</div>
+            <div className="stat-card-value" style={{ color: 'var(--color-primary)' }}>{stats.tongSo}</div>
             <div className="stat-card-label">Tổng hồ sơ</div>
             <div className="stat-card-sub">{stats.tongSo > 0 ? '100% phạm vi lọc' : '0 hồ sơ'}</div>
           </div>
@@ -422,11 +422,11 @@ export default function DashboardVisuals({
           onClick={() => toggleStatusList(['dang_xu_ly', 'da_gui'])}
           title="Lọc nhanh hồ sơ đang xử lý"
         >
-          <div className="stat-card-icon" style={{ background: 'var(--color-info-bg)', color: 'var(--color-info)' }}>
+          <div className="stat-card-icon" style={{ background: 'var(--color-accent-tint)', color: 'var(--color-accent)' }}>
             <RefreshIcon size={18} />
           </div>
           <div className="stat-card-body">
-            <div className="stat-card-value" style={{ color: 'var(--color-info)' }}>{stats.dangXuLy}</div>
+            <div className="stat-card-value" style={{ color: 'var(--color-accent)' }}>{stats.dangXuLy}</div>
             <div className="stat-card-label">Đang xử lý</div>
             <div className="stat-card-sub">{pctOf(stats.dangXuLy)}% hồ sơ</div>
           </div>
@@ -530,10 +530,10 @@ export default function DashboardVisuals({
         {stepChartMode === 'breakdown' && (
           <div className="dashboard-inline-legend">
             <span><i style={{ background: '#15803d' }} /> Đã xong</span>
-            <span><i style={{ background: '#2563eb' }} /> Đang xử lý</span>
-            <span><i style={{ background: '#d97706' }} /> Đã gửi</span>
-            <span><i style={{ background: 'rgba(120,113,108,0.45)' }} /> Chưa bắt đầu</span>
-            <span><i style={{ background: '#dc2626' }} /> Từ chối</span>
+            <span><i style={{ background: '#d49b00' }} /> Đang xử lý</span>
+            <span><i style={{ background: '#c41e2a' }} /> Đã gửi</span>
+            <span><i style={{ background: 'rgba(168,162,158,0.55)' }} /> Chưa bắt đầu</span>
+            <span><i style={{ background: '#7f1d1d' }} /> Từ chối</span>
           </div>
         )}
 
@@ -752,9 +752,9 @@ export default function DashboardVisuals({
 
             <div className="dashboard-inline-legend">
               <span><i style={{ background: '#15803d' }} /> Hoàn thành</span>
-              <span><i style={{ background: '#2563eb' }} /> Đang xử lý</span>
-              <span><i style={{ background: '#d97706' }} /> Chờ xử lý</span>
-              <span><i style={{ background: '#dc2626' }} /> Bị từ chối</span>
+              <span><i style={{ background: '#d49b00' }} /> Đang xử lý</span>
+              <span><i style={{ background: '#c41e2a' }} /> Chờ xử lý</span>
+              <span><i style={{ background: '#7f1d1d' }} /> Bị từ chối</span>
             </div>
           </div>
         )}

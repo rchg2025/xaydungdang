@@ -21,11 +21,11 @@ export const DEFAULT_SMART_FILTERS = {
 };
 
 export const STATUS_FILTER_OPTIONS = [
-  { value: 'dang_xu_ly', label: 'Đang xử lý', dotColor: '#2563eb' },
-  { value: 'da_gui', label: 'Đã gửi', dotColor: '#0284c7' },
-  { value: 'hoan_thanh', label: 'Hoàn thành', dotColor: '#157347' },
-  { value: 'cho_xu_ly', label: 'Chờ xử lý', dotColor: '#b45309' },
-  { value: 'huy_ho_so', label: 'Hồ sơ bị từ chối', dotColor: '#b91c1c' },
+  { value: 'dang_xu_ly', label: 'Đang xử lý', dotColor: '#c98f00' },
+  { value: 'da_gui', label: 'Đã gửi', dotColor: '#d97706' },
+  { value: 'hoan_thanh', label: 'Hoàn thành', dotColor: '#15803d' },
+  { value: 'cho_xu_ly', label: 'Chờ xử lý', dotColor: '#c41e2a' },
+  { value: 'huy_ho_so', label: 'Hồ sơ bị từ chối', dotColor: '#991b1b' },
 ];
 
 export function getApplicantStatus(a) {

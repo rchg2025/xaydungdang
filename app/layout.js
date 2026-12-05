@@ -54,7 +54,7 @@ export default function RootLayout({ children }) {
                   if (theme === 'dark') {
                     document.documentElement.classList.add('dark-theme');
                     document.documentElement.setAttribute('data-theme', 'dark');
-                    document.documentElement.style.setProperty('--color-bg-primary', '#141311');
+                    document.documentElement.style.setProperty('--color-bg-primary', '#141111');
                   }
                 } catch (e) {}
               })();

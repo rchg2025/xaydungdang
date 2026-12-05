@@ -283,9 +283,9 @@ export default function ReportTab({
             className={`report-summary-pill ${isStatusActive(['dang_xu_ly', 'da_gui']) ? 'active' : ''}`}
             onClick={() => toggleQuickStatus(['dang_xu_ly', 'da_gui'])}
           >
-            <span className="status-dot" style={{ background: 'var(--color-info)' }} />
+            <span className="status-dot" style={{ background: 'var(--color-accent)' }} />
             <span>Đang xử lý</span>
-            <strong style={{ color: 'var(--color-info)' }}>{summary.dangXuLy}</strong>
+            <strong style={{ color: 'var(--color-accent)' }}>{summary.dangXuLy}</strong>
           </button>
           <button
             type="button"
@@ -575,8 +575,8 @@ export default function ReportTab({
                         <td>{idx + 1}</td>
                         <td style={{ fontWeight: 600 }}>{u.ten}</td>
                         <td style={{ textAlign: 'right', fontWeight: 700 }}>{u.total}</td>
-                        <td style={{ textAlign: 'right', color: 'var(--color-warning)' }}>{u.choXuLy}</td>
-                        <td style={{ textAlign: 'right', color: 'var(--color-info)' }}>{u.dangXuLy}</td>
+                        <td style={{ textAlign: 'right', color: 'var(--color-primary)' }}>{u.choXuLy}</td>
+                        <td style={{ textAlign: 'right', color: 'var(--color-accent)' }}>{u.dangXuLy}</td>
                         <td style={{ textAlign: 'right', color: 'var(--color-success)' }}>{u.daHoanThanh}</td>
                         <td style={{ textAlign: 'right', color: 'var(--color-danger)' }}>{u.daHuy}</td>
                         <td style={{ textAlign: 'right', fontWeight: 600 }}>{u.completionRate}%</td>
