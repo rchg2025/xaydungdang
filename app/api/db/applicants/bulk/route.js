@@ -2,6 +2,7 @@
 import prisma from '../../../../lib/prisma';
 import { STATUS_LABELS, STATUSES } from '../../../../lib/constants';
 import { resolveActor } from '../../../../lib/auditLog';
+import { getVNTodayISO, getVNTimeString } from '../../../../lib/dateUtils';
 
 export async function POST(request) {
   try {
@@ -104,8 +105,8 @@ export async function POST(request) {
       });
 
       const now = new Date();
-      const ngayCapNhat = now.toISOString().slice(0, 10);
-      const gioCapNhat = now.toLocaleTimeString('vi-VN');
+      const ngayCapNhat = getVNTodayISO(now);
+      const gioCapNhat = getVNTimeString(now);
       const updaterName = actor.actorName || '';
       const toLabel = STATUS_LABELS[trangThai] || trangThai;
 

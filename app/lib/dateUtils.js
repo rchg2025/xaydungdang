@@ -1,8 +1,88 @@
 // =============================================
-// Shared Date Formatting & Expiry Utilities (dd/mm/yyyy)
+// Shared Date Formatting, Timezone (UTC+7 Asia/Ho_Chi_Minh) & Expiry Utilities
 // =============================================
 
+export const VN_TIMEZONE = 'Asia/Ho_Chi_Minh';
+
+const WEEKDAY_MAP = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
 const pad2 = (n) => String(n).padStart(2, '0');
+
+/**
+ * Extract calendar & clock components in UTC+7 (Asia/Ho_Chi_Minh).
+ */
+export function getVNDateParts(input = new Date()) {
+  const date = input instanceof Date ? input : new Date(input);
+  if (Number.isNaN(date.getTime())) return null;
+
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: VN_TIMEZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    weekday: 'short',
+    hour12: false,
+  }).formatToParts(date);
+
+  const map = {};
+  for (const p of parts) {
+    if (p.type !== 'literal') map[p.type] = p.value;
+  }
+
+  const year = Number(map.year);
+  const month = Number(map.month);
+  const day = Number(map.day);
+  const hour = Number(map.hour === '24' ? '0' : map.hour);
+  const minute = Number(map.minute);
+  const second = Number(map.second);
+  const weekday = WEEKDAY_MAP[map.weekday] ?? 0;
+  const quarter = Math.floor((month - 1) / 3) + 1;
+
+  return {
+    year,
+    month,
+    day,
+    hour,
+    minute,
+    second,
+    weekday,
+    quarter,
+    dateStr: `${year}-${pad2(month)}-${pad2(day)}`,
+    dmyStr: `${pad2(day)}/${pad2(month)}/${year}`,
+    timeStr: `${pad2(hour)}:${pad2(minute)}:${pad2(second)}`,
+    shortTimeStr: `${pad2(hour)}:${pad2(minute)}`,
+    monthStr: `${year}-${pad2(month)}`,
+    quarterStr: `${year}-Q${quarter}`,
+    stamp: `${year}${pad2(month)}${pad2(day)}-${pad2(hour)}${pad2(minute)}${pad2(second)}`,
+  };
+}
+
+export function getVNTodayISO(date = new Date()) {
+  return getVNDateParts(date)?.dateStr || '';
+}
+
+export function getVNDateString(date = new Date()) {
+  return getVNDateParts(date)?.dmyStr || '';
+}
+
+export function getVNTimeString(date = new Date()) {
+  return getVNDateParts(date)?.timeStr || '';
+}
+
+export function getVNDateTimeString(input = new Date(), includeSeconds = false) {
+  if (!input) return '—';
+  const parts = getVNDateParts(input);
+  if (!parts) return String(input);
+  return includeSeconds
+    ? `${parts.dmyStr} ${parts.timeStr}`
+    : `${parts.dmyStr} ${parts.shortTimeStr}`;
+}
+
+export function getVNYear(date = new Date()) {
+  return getVNDateParts(date)?.year || 2026;
+}
 
 /**
  * Parse YYYY-MM-DD, DD/MM/YYYY, or DD-MM-YYYY into { day, month, year, date }.
@@ -99,14 +179,15 @@ export function getEffectiveExpiryDate(applicant) {
 }
 
 /**
- * Classify expiry date relative to today: 'valid' | 'expiring_soon' | 'expired' | 'none'
+ * Classify expiry date relative to today in Asia/Ho_Chi_Minh (UTC+7):
+ * 'valid' | 'expiring_soon' | 'expired' | 'none'
  */
 export function getExpiryStatus(expiryStr) {
   const parsed = parseFlexibleDate(expiryStr);
   if (!parsed) return 'none';
 
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const vnNow = getVNDateParts(new Date());
+  const today = new Date(vnNow.year, vnNow.month - 1, vnNow.day);
   const diffDays = Math.floor((parsed.date - today) / (1000 * 60 * 60 * 24));
 
   if (diffDays < 0) return 'expired';

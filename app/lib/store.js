@@ -3,6 +3,7 @@
 // =============================================
 
 import { DEFAULT_PROCESS_STEPS, STATUSES, CHI_BO_LIST } from './constants';
+import { getVNTodayISO, getVNDateTimeString } from './dateUtils';
 
 const STORAGE_KEY = 'xaydungdang_applicants';
 const INIT_KEY = 'xaydungdang_initialized';
@@ -173,7 +174,7 @@ export function addApplicant(applicantData) {
     soDienThoai: applicantData.soDienThoai,
     email: applicantData.email,
     chiBoDangBo: applicantData.chiBoDangBo,
-    ngayTao: new Date().toISOString().split('T')[0],
+    ngayTao: getVNTodayISO(),
     quyTrinh: getProcessStepTemplates().map(step => ({
       soThuTu: step.soThuTu,
       tenQuyTrinh: step.tenQuyTrinh,
@@ -224,10 +225,8 @@ export function updateProcessStep(applicantId, soThuTu, trangThai, ghiChu = '', 
 
   const now = new Date();
   step.trangThai = trangThai;
-  step.ngayCapNhat = now.toISOString().split('T')[0];
-  step.gioCapNhat = now.toLocaleString('vi-VN', {
-    hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric'
-  });
+  step.ngayCapNhat = getVNTodayISO(now);
+  step.gioCapNhat = getVNDateTimeString(now, false);
   step.nguoiCapNhat = nguoiCapNhat || '';
   if (ghiChu) step.ghiChu = ghiChu;
 
@@ -514,7 +513,7 @@ export function updateProcessStepWithNote(applicantId, soThuTu, trangThai, ghiCh
   if (!step) throw new Error('Không tìm thấy bước quy trình!');
 
   step.trangThai = trangThai;
-  step.ngayCapNhat = new Date().toISOString().split('T')[0];
+  step.ngayCapNhat = getVNTodayISO();
   step.ghiChu = ghiChu;
 
   saveAll(applicants);

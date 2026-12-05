@@ -2,6 +2,8 @@
 // Email Template Store (localStorage)
 // =============================================
 
+import { getVNDateString } from './dateUtils';
+
 const TEMPLATE_KEY = 'xaydungdang_email_templates';
 const EMAILJS_CONFIG_KEY = 'xaydungdang_emailjs_config';
 
@@ -117,7 +119,7 @@ export function processTemplateData(template, data = {}) {
     '{{tenBuoc}}': data.tenBuoc || 'Nộp đơn xin vào Đảng',
     '{{trangThai}}': data.trangThai || 'Đang xử lý',
     '{{tongBuoc}}': data.tongBuoc || '10',
-    '{{ngay}}': now.toLocaleDateString('vi-VN'),
+    '{{ngay}}': getVNDateString(now),
     '{{nguoiGui}}': data.nguoiGui || 'Quản trị viên',
   };
 

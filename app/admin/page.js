@@ -20,6 +20,7 @@ import {
   ROLE_LABELS,
 } from '../lib/apiClient';
 import { computeApplicantDashboardStats } from '../lib/applicantFilters';
+import { getVNYear } from '../lib/dateUtils';
 
 // Tab components
 import DashboardTab from '../components/DashboardTab';
@@ -1016,7 +1017,7 @@ export default function AdminPage() {
 
         {/* Footer */}
         <footer style={{ textAlign: 'center', marginTop: '3rem', padding: '1.5rem 0', borderTop: '1px solid var(--color-border)', color: 'var(--color-text-muted)', fontSize: 'var(--text-xs)' }}>
-          © {new Date().getFullYear()} Xây dựng Đảng — Đảng bộ Phường Chánh Hưng. Phát triển bởi <a href="https://rongcon.net" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--color-accent)' }}>Rồng Con HG</a>
+          © {getVNYear()} Xây dựng Đảng — Đảng bộ Phường Chánh Hưng. Phát triển bởi <a href="https://rongcon.net" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--color-accent)' }}>Rồng Con HG</a>
         </footer>
         </main>
       </div>

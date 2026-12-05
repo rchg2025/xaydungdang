@@ -10,6 +10,7 @@ import {
   restoreBackupFromFile,
 } from '../lib/apiClient';
 import SmartCombobox from './SmartCombobox';
+import { getVNDateTimeString } from '../lib/dateUtils';
 import Pagination, { DEFAULT_PAGE_SIZE } from './Pagination';
 import HistoryModal from './HistoryModal';
 
@@ -71,11 +72,7 @@ function formatBytes(bytes) {
 }
 
 function formatDateTimeVN(iso) {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return String(iso);
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return getVNDateTimeString(iso, false);
 }
 
 export default function BackupTab({ onAlert, onGoToDrive, onReload, currentUser }) {

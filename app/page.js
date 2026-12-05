@@ -10,7 +10,7 @@ import PublicDashboard from './components/PublicDashboard';
 import Pagination, { DEFAULT_PAGE_SIZE } from './components/Pagination';
 import { searchApplicantsAPI, fetchStats, fetchChiBoList, getCurrentStep, formatNgaySinh } from './lib/apiClient';
 import { DEFAULT_SMART_FILTERS } from './lib/applicantFilters';
-import { formatDateDDMMYYYY } from './lib/dateUtils';
+import { formatDateDDMMYYYY, getVNYear } from './lib/dateUtils';
 
 export default function HomePage() {
   const [query, setQuery] = useState('');
@@ -372,7 +372,7 @@ export default function HomePage() {
 
       {/* Footer */}
       <footer className="footer">
-        <p>© {new Date().getFullYear()} Xây dựng Đảng — Đảng bộ Phường Chánh Hưng, TP.HCM. Phát triển bởi <a href="https://rongcon.net" target="_blank" rel="noopener noreferrer">Rồng Con HG</a></p>
+        <p>© {getVNYear()} Xây dựng Đảng — Đảng bộ Phường Chánh Hưng, TP.HCM. Phát triển bởi <a href="https://rongcon.net" target="_blank" rel="noopener noreferrer">Rồng Con HG</a></p>
       </footer>
     </>
   );

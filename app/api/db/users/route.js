@@ -2,6 +2,7 @@
 import prisma from '../../../lib/prisma';
 import { seedDatabase } from '../../../lib/seed';
 import { resolveActor, recordAuditLog } from '../../../lib/auditLog';
+import { getVNTodayISO } from '../../../lib/dateUtils';
 
 export async function GET() {
   try {
@@ -35,7 +36,7 @@ export async function POST(request) {
         username, hoTen, password, email: email || '',
         role: role || 'bien_tap_vien',
         chiBoDangBo: chiBoDangBo || '',
-        ngayTao: new Date().toISOString().slice(0, 10),
+        ngayTao: getVNTodayISO(),
         active: true,
       }
     });

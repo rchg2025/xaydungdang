@@ -2,6 +2,7 @@
 import prisma from '../../../../../lib/prisma';
 import { STATUS_LABELS } from '../../../../../lib/constants';
 import { resolveActor, recordAuditLog } from '../../../../../lib/auditLog';
+import { getVNTodayISO, getVNTimeString } from '../../../../../lib/dateUtils';
 
 export async function PUT(request, { params }) {
   try {
@@ -33,8 +34,8 @@ export async function PUT(request, { params }) {
       where: { id: step.id },
       data: {
         trangThai,
-        ngayCapNhat: now.toISOString().slice(0, 10),
-        gioCapNhat: now.toLocaleTimeString('vi-VN'),
+        ngayCapNhat: getVNTodayISO(now),
+        gioCapNhat: getVNTimeString(now),
         ghiChu: ghiChu !== undefined ? ghiChu : step.ghiChu,
         nguoiCapNhat: updaterName,
         lyDoTuChoi: lyDoTuChoi !== undefined ? lyDoTuChoi : step.lyDoTuChoi,

@@ -2,6 +2,8 @@
 // User Store - Multi-user management (localStorage)
 // =============================================
 
+import { getVNTodayISO } from './dateUtils';
+
 const USERS_KEY = 'xaydungdang_users';
 const SESSION_KEY = 'xaydungdang_session';
 
@@ -142,7 +144,7 @@ export function addUser({ username, hoTen, email, role, password }) {
     email: (email || '').trim(),
     role,
     password,
-    ngayTao: new Date().toISOString().split('T')[0],
+    ngayTao: getVNTodayISO(),
     active: true,
   };
 

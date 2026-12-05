@@ -1,7 +1,7 @@
 // API: /api/db/applicants — GET all, POST new
 import prisma from '../../../lib/prisma';
 import { seedDatabase } from '../../../lib/seed';
-import { normalizeDateInput, calculateExpiryDate } from '../../../lib/dateUtils';
+import { normalizeDateInput, calculateExpiryDate, getVNTodayISO, getVNDateString } from '../../../lib/dateUtils';
 import { resolveActor, recordAuditLog } from '../../../lib/auditLog';
 
 export async function GET(request) {
@@ -120,7 +120,7 @@ export async function POST(request) {
         chiBoDangBo: cleanChiBo,
         thoiGianHocNhanThucDang: cleanHocNhanThuc,
         thoiGianHetHanNhanThucDang: cleanHetHanNhanThuc,
-        ngayTao: new Date().toISOString().slice(0, 10),
+        ngayTao: getVNTodayISO(),
         trangThaiDuyet: initialTrangThaiDuyet,
         nguoiTaoEmail: nguoiTaoEmail || '',
         quyTrinh: {
@@ -153,7 +153,7 @@ export async function POST(request) {
 Thông tin hồ sơ:
 - Họ tên: ${cleanHoTen}
 - Số Căn cước: ${normalizedCccd || 'Chưa cập nhật'}
-- Ngày tạo: ${new Date().toLocaleDateString('vi-VN')}
+- Ngày tạo: ${getVNDateString()}
 
 Vui lòng đăng nhập vào hệ thống để kiểm tra và duyệt hồ sơ này.
 Đường dẫn: ${request.nextUrl.origin}/admin#applicants`;

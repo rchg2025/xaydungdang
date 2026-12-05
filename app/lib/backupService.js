@@ -11,6 +11,9 @@ import { execFile } from 'child_process';
 import { promisify } from 'util';
 import prisma from './prisma';
 import { recordAuditLog } from './auditLog';
+import { getVNDateParts } from './dateUtils';
+
+export { getVNDateParts };
 
 const execFileAsync = promisify(execFile);
 
@@ -31,50 +34,7 @@ export const DEFAULT_BACKUP_CONFIG = {
   BACKUP_CRON_SECRET: '',
 };
 
-const WEEKDAY_MAP = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
 
-export function getVNDateParts(date = new Date()) {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'Asia/Ho_Chi_Minh',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    weekday: 'short',
-    hour12: false,
-  }).formatToParts(date);
-
-  const map = {};
-  for (const p of parts) {
-    if (p.type !== 'literal') map[p.type] = p.value;
-  }
-  const year = Number(map.year);
-  const month = Number(map.month);
-  const day = Number(map.day);
-  const hour = Number(map.hour === '24' ? '0' : map.hour);
-  const minute = Number(map.minute);
-  const second = Number(map.second);
-  const weekday = WEEKDAY_MAP[map.weekday] ?? 0;
-  const pad = (n) => String(n).padStart(2, '0');
-  const quarter = Math.floor((month - 1) / 3) + 1;
-
-  return {
-    year,
-    month,
-    day,
-    hour,
-    minute,
-    second,
-    weekday,
-    quarter,
-    dateStr: `${year}-${pad(month)}-${pad(day)}`,
-    monthStr: `${year}-${pad(month)}`,
-    quarterStr: `${year}-Q${quarter}`,
-    stamp: `${year}${pad(month)}${pad(day)}-${pad(hour)}${pad(minute)}${pad(second)}`,
-  };
-}
 
 function daysInMonth(year, month) {
   return new Date(year, month, 0).getDate();

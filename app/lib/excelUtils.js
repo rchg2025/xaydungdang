@@ -4,7 +4,7 @@
 
 import { STATUSES } from './constants';
 import { getApplicantStatus } from './applicantFilters';
-import { normalizeDateInput, calculateExpiryDate, getEffectiveExpiryDate } from './dateUtils';
+import { normalizeDateInput, calculateExpiryDate, getEffectiveExpiryDate, getVNTodayISO, getVNDateString } from './dateUtils';
 
 // ---- Tiêu đề cột xuất file ----
 const EXPORT_HEADERS = [
@@ -156,7 +156,7 @@ export async function exportApplicantsToXlsx(applicants, label) {
   XLSX.utils.book_append_sheet(wb, ws2, 'Chi Tiết Quy Trình');
   XLSX.utils.book_append_sheet(wb, ws3, 'Mẫu Nhập Liệu');
 
-  const today = new Date().toISOString().split('T')[0];
+  const today = getVNTodayISO();
   const suffix = label ? `_${label}` : '';
   XLSX.writeFile(wb, `DanhSachQuanChung${suffix}_${today}.xlsx`);
 }
@@ -223,7 +223,7 @@ export async function exportUnitSummaryToXlsx(unitRows = [], totals = null) {
 
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Tổng Hợp Chi Bộ');
-  const today = new Date().toISOString().split('T')[0];
+  const today = getVNTodayISO();
   XLSX.writeFile(wb, `BaoCaoTongHopChiBo_${today}.xlsx`);
 }
 
@@ -466,7 +466,7 @@ export async function exportChiBoToXlsx(chiBoList) {
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Danh Sách Chi Bộ');
 
-  const today = new Date().toISOString().split('T')[0];
+  const today = getVNTodayISO();
   XLSX.writeFile(wb, `DanhSachChiBo_${today}.xlsx`);
 }
 
@@ -606,7 +606,7 @@ export async function exportUsersToXlsx(users) {
     'Vai trò': getRoleLabel(u.role),
     'Chi bộ / Đảng bộ': u.chiBoDangBo || '',
     'Trạng thái': u.active ? 'Hoạt động' : 'Vô hiệu hóa',
-    'Ngày tạo': new Date(u.ngayTao).toLocaleDateString('vi-VN')
+    'Ngày tạo': getVNDateString(u.ngayTao) || u.ngayTao || ''
   }));
 
   const ws = XLSX.utils.json_to_sheet(rows, { header: EXPORT_HEADERS_USER });
@@ -624,7 +624,7 @@ export async function exportUsersToXlsx(users) {
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Danh Sach Thanh Vien');
 
-  const today = new Date().toISOString().split('T')[0];
+  const today = getVNTodayISO();
   XLSX.writeFile(wb, `DanhSachThanhVien_${today}.xlsx`);
 }
 

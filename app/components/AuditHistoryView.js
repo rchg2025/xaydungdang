@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { fetchAuditLogs, ROLE_LABELS } from '../lib/apiClient';
 import { matchesSmartVietnamese } from '../lib/textUtils';
+import { getVNDateTimeString } from '../lib/dateUtils';
 import SmartCombobox from './SmartCombobox';
 import Pagination, { DEFAULT_PAGE_SIZE } from './Pagination';
 
@@ -38,11 +39,7 @@ const ACTION_OPTIONS = [
 const ACTION_BADGES = Object.fromEntries(ACTION_OPTIONS.map((o) => [o.value, o.label]));
 
 function formatDateTimeDDMMYYYY(iso) {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return String(iso);
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  return getVNDateTimeString(iso, true);
 }
 
 function parseChanges(raw) {

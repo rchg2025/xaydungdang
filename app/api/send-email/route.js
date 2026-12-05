@@ -5,6 +5,7 @@
 
 import nodemailer from 'nodemailer';
 import prisma from '../../lib/prisma';
+import { getVNYear } from '../../lib/dateUtils';
 
 export async function POST(request) {
   try {
@@ -101,7 +102,7 @@ export async function POST(request) {
                     </td>
                   </tr>
                 </table>
-                <p style="margin-top: 20px; text-align: center; font-size: 12px; color: #aaaaaa;">&copy; ${new Date().getFullYear()} Hệ thống Xây dựng Đảng</p>
+                <p style="margin-top: 20px; text-align: center; font-size: 12px; color: #aaaaaa;">&copy; ${getVNYear()} Hệ thống Xây dựng Đảng</p>
               </td>
             </tr>
           </table>

@@ -4,6 +4,7 @@
 
 import { processTemplateData, TEMPLATE_TYPES } from './emailTemplateStore';
 import { fetchChiBoList, fetchEmailTemplates } from './apiClient';
+import { getVNDateTimeString } from './dateUtils';
 
 // =============================================
 // SEND EMAIL qua API Route /api/send-email
@@ -93,7 +94,7 @@ export async function testEmailConnection(testEmail) {
 
 Nếu bạn nhận được email này, cấu hình Gmail đã hoạt động thành công! ✅
 
-Thời gian gửi: ${new Date().toLocaleString('vi-VN')}
+Thời gian gửi: ${getVNDateTimeString(new Date(), true)}
 
 Trân trọng,
 Hệ thống tiếp nhận và xử lý hồ sơ xin kết nạp Đảng`,

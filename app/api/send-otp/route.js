@@ -6,6 +6,7 @@
 
 import nodemailer from 'nodemailer';
 import prisma from '../../lib/prisma';
+import { getVNTimeString, getVNYear } from '../../lib/dateUtils';
 
 // In-memory store cho OTP (tồn tại trong Node.js process)
 // Key: email, Value: { otp, expiresAt, attempts }
@@ -117,7 +118,7 @@ export async function POST(request) {
               </div>
 
               <p style="margin:0;color:#aaa;font-size:12px;text-align:center;">
-                Mã sẽ hết hiệu lực lúc <strong>${new Date(expiresAt).toLocaleTimeString('vi-VN')}</strong>
+                Mã sẽ hết hiệu lực lúc <strong>${getVNTimeString(expiresAt)}</strong>
               </p>
             </td>
           </tr>
@@ -125,7 +126,7 @@ export async function POST(request) {
           <tr>
             <td style="background:#f8f9fa;padding:20px 40px;text-align:center;border-top:1px solid #eee;">
               <p style="margin:0;color:#bbb;font-size:11px;">
-                © ${new Date().getFullYear()} Xây dựng Đảng — Đảng bộ Phường Chánh Hưng<br/>
+                © ${getVNYear()} Xây dựng Đảng — Đảng bộ Phường Chánh Hưng<br/>
                 Email này được gửi tự động, vui lòng không trả lời.
               </p>
             </td>
