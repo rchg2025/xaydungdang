@@ -1029,6 +1029,17 @@ input, select, textarea, button {
   border-color: var(--color-danger);
 }
 
+.btn-soft-primary {
+  background: var(--color-info-bg);
+  color: var(--color-info);
+  border-color: rgba(59, 130, 246, 0.25);
+}
+
+.btn-soft-primary:hover:not(:disabled) {
+  background: rgba(59, 130, 246, 0.2);
+  border-color: var(--color-info);
+}
+
 .btn-sm {
   padding: 6px 12px;
   border-radius: 8px;
@@ -1262,6 +1273,17 @@ input, select, textarea, button {
   padding: 5px 8px;
   font-size: 12px;
   justify-content: center;
+}
+
+.table-actions-labeled {
+  grid-template-columns: repeat(2, minmax(96px, 1fr));
+  gap: 6px;
+}
+
+.table-actions-labeled .btn,
+.table-actions-labeled a.btn {
+  padding: 5px 10px;
+  gap: 5px;
 }
 
 /* ---- Modal ---- */
@@ -1623,6 +1645,15 @@ input, select, textarea, button {
     min-width: 30px;
     min-height: 28px;
     padding: 4px 6px;
+  }
+
+  .table-actions-labeled {
+    grid-template-columns: repeat(2, minmax(30px, auto));
+    gap: 4px;
+  }
+
+  .table-actions-labeled .btn-label-desktop {
+    display: none;
   }
 
   .danhmuc-panel {

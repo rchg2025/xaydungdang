@@ -601,7 +601,7 @@ export default function BackupTab({ onAlert, onGoToDrive, onReload, currentUser 
                     <td>{idx + 1}</td>
                     <td>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                        <span style={{ fontFamily: 'monospace', fontSize: 'var(--text-xs)', fontWeight: 600 }}>{f.name}</span>
+                        <span style={{ fontFamily: 'monospace', fontSize: 'var(--text-xs)', fontWeight: 600, wordBreak: 'break-word' }}>{f.name}</span>
                         {idx === 0 && (
                           <span className="status-badge status-da_nhan_phan_hoi">Mới nhất</span>
                         )}
@@ -610,22 +610,24 @@ export default function BackupTab({ onAlert, onGoToDrive, onReload, currentUser 
                     <td style={{ whiteSpace: 'nowrap', fontSize: 'var(--text-xs)' }}>{formatBytes(f.size)}</td>
                     <td style={{ whiteSpace: 'nowrap', fontSize: 'var(--text-xs)' }}>{formatDateTimeVN(f.createdTime)}</td>
                     <td className="col-actions">
-                      <div className="table-actions">
+                      <div className="table-actions table-actions-labeled">
                         <button
                           type="button"
-                          className="btn btn-primary btn-sm"
+                          className="btn btn-soft-primary btn-sm"
                           onClick={() => openDriveRestoreModal(f)}
                           disabled={restoring || deletingId === f.id}
                           title="Khôi phục dữ liệu từ bản sao lưu này"
                         >
-                          ♻️ <span className="btn-label-desktop">Khôi phục</span>
+                          <span>♻️</span>
+                          <span className="btn-label-desktop">Khôi phục</span>
                         </button>
                         <a
                           href={`/api/backup/file?fileId=${encodeURIComponent(f.id)}`}
                           className="btn btn-secondary btn-sm"
                           title="Tải tệp sao lưu về máy"
                         >
-                          ⬇️ <span className="btn-label-desktop">Tải về</span>
+                          <span>⬇️</span>
+                          <span className="btn-label-desktop">Tải về</span>
                         </a>
                         {f.webViewLink && (
                           <a
@@ -635,7 +637,8 @@ export default function BackupTab({ onAlert, onGoToDrive, onReload, currentUser 
                             className="btn btn-secondary btn-sm"
                             title="Mở trên Google Drive"
                           >
-                            🔗 <span className="btn-label-desktop">Drive</span>
+                            <span>🔗</span>
+                            <span className="btn-label-desktop">Drive</span>
                           </a>
                         )}
                         <button
@@ -645,7 +648,8 @@ export default function BackupTab({ onAlert, onGoToDrive, onReload, currentUser 
                           disabled={deletingId === f.id}
                           title="Xóa bản sao lưu khỏi Drive"
                         >
-                          {deletingId === f.id ? '...' : '🗑️'}
+                          <span>{deletingId === f.id ? '...' : '🗑️'}</span>
+                          {deletingId !== f.id && <span className="btn-label-desktop">Xóa</span>}
                         </button>
                       </div>
                     </td>
