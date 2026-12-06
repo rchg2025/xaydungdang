@@ -446,7 +446,7 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
           <>
             {canManageExcel && (
               <>
-                <button className="btn btn-secondary" onClick={async () => await exportImportTemplate(isThanhVien ? currentUser.chiBoDangBo : '')} id="btn-download-template">📄 File mẫu</button>
+                <button className="btn btn-secondary" onClick={async () => await exportImportTemplate(isThanhVien ? currentUser.chiBoDangBo : '', chiBoList)} id="btn-download-template">📄 File mẫu</button>
                 <button className="btn btn-secondary" onClick={() => setShowImportModal(true)} id="btn-import">📥 Nhập Excel</button>
                 <button className="btn btn-secondary" onClick={handleExport} disabled={filtered.length === 0} id="btn-export" title={`Xuất ${filtered.length} hồ sơ hiện tại`}>📤 Xuất Excel ({filtered.length})</button>
               </>
@@ -542,7 +542,7 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
                     </th>
                   )}
                   <th>STT</th>
-                  <th>Họ và Tên</th>
+                  <th style={{ whiteSpace: 'nowrap' }}>Họ và Tên</th>
                   <th>Số Căn cước</th>
                   <th>Ngày Sinh</th>
                   <th>Số Điện Thoại</th>
@@ -578,7 +578,7 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
                         </td>
                       )}
                       <td>{(safePage - 1) * pageSize + i + 1}</td>
-                      <td style={{ fontWeight: 600, minWidth: '130px' }}>{a.hoTen}</td>
+                      <td style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>{a.hoTen}</td>
                       <td style={{ fontSize: 'var(--text-xs)', whiteSpace: 'nowrap' }}>{a.cccd || '—'}</td>
                       <td style={{ fontSize: 'var(--text-xs)', whiteSpace: 'nowrap' }}>{formatNgaySinh(a.ngaySinh)}</td>
                       <td style={{ fontSize: 'var(--text-xs)', whiteSpace: 'nowrap' }}>{a.soDienThoai || '—'}</td>

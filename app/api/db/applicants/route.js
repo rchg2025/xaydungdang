@@ -3,6 +3,7 @@ import prisma from '../../../lib/prisma';
 import { seedDatabase } from '../../../lib/seed';
 import { normalizeDateInput, calculateExpiryDate, getVNTodayISO, getVNDateString } from '../../../lib/dateUtils';
 import { resolveActor, recordAuditLog } from '../../../lib/auditLog';
+import { ensureChiBoExists } from '../../../lib/chiBoSync';
 
 export async function GET(request) {
   try {
@@ -84,6 +85,10 @@ export async function POST(request) {
       return Response.json({ error: 'Thiếu thông tin bắt buộc (Họ và Tên, Chi bộ / Đảng bộ)' }, { status: 400 });
     }
 
+    const resolvedChiBo = isThanhVien
+      ? cleanChiBo
+      : await ensureChiBoExists(cleanChiBo, actor);
+
     // Check duplicate CCCD only when provided
     if (normalizedCccd) {
       const existing = await prisma.applicant.findUnique({ where: { cccd: normalizedCccd } });
@@ -117,7 +122,7 @@ export async function POST(request) {
         ngaySinh: cleanNgaySinh,
         soDienThoai: soDienThoai ? String(soDienThoai).trim() : '',
         email: email ? String(email).trim() : '',
-        chiBoDangBo: cleanChiBo,
+        chiBoDangBo: resolvedChiBo,
         thoiGianHocNhanThucDang: cleanHocNhanThuc,
         thoiGianHetHanNhanThucDang: cleanHetHanNhanThuc,
         ngayTao: getVNTodayISO(),
@@ -148,7 +153,7 @@ export async function POST(request) {
         const approverEmails = approvers.map(a => a.email).filter(Boolean);
         const uniqueEmails = [...new Set(approverEmails)];
         const subject = `[Chờ Duyệt] Hồ sơ quần chúng mới: ${cleanHoTen}`;
-        const message = `Có hồ sơ quần chúng mới được gửi từ Chi bộ/Đảng bộ: ${cleanChiBo}
+        const message = `Có hồ sơ quần chúng mới được gửi từ Chi bộ/Đảng bộ: ${resolvedChiBo}
 
 Thông tin hồ sơ:
 - Họ tên: ${cleanHoTen}

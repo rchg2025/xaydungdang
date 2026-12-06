@@ -2,6 +2,7 @@
 import prisma from '../../../../lib/prisma';
 import { normalizeDateInput, calculateExpiryDate } from '../../../../lib/dateUtils';
 import { resolveActor, diffFields, recordAuditLog } from '../../../../lib/auditLog';
+import { ensureChiBoExists } from '../../../../lib/chiBoSync';
 
 const APPLICANT_FIELD_LABELS = {
   hoTen: 'Họ và Tên',
@@ -94,6 +95,10 @@ export async function PUT(request, { params }) {
         updateData[field] = String(updateData[field]).trim();
       }
     });
+
+    if (actor.actorRole !== 'thanh_vien' && updateData.chiBoDangBo) {
+      updateData.chiBoDangBo = await ensureChiBoExists(updateData.chiBoDangBo, actor);
+    }
 
     if ('ngaySinh' in updateData) {
       updateData.ngaySinh = normalizeDateInput(updateData.ngaySinh);

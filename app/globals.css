@@ -344,7 +344,7 @@ html.dark-theme .hero {
 .hero p {
   font-size: var(--text-sm);
   color: rgba(255, 255, 255, 0.92);
-  max-width: 64ch;
+  max-width: 100%;
   line-height: 1.58;
   margin: 0 auto;
 }

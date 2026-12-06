@@ -241,10 +241,10 @@ export async function exportUnitSummaryToXlsx(unitRows = [], totals = null) {
 // =============================================
 // EXPORT TEMPLATE CHỈ (file mẫu trống)
 // =============================================
-export async function exportImportTemplate(chiBoDangBo = '') {
+export async function exportImportTemplate(chiBoDangBo = '', chiBoList = []) {
   const XLSX = await import('xlsx');
   const rows = [
-    ['LƯU Ý: Điền từ hàng 3 trở đi. Họ và Tên, Chi bộ / Đảng bộ là bắt buộc. Định dạng ngày dd/mm/yyyy (VD: 01/04/2026). Thời gian hết hạn tự động +5 năm nếu để trống.'],
+    ['LƯU Ý: Điền từ hàng 3 trở đi. Họ và Tên, Chi bộ / Đảng bộ là bắt buộc (xem tên chuẩn ở sheet "Danh sách Chi bộ"; nếu nhập tên Chi bộ mới chưa có, hệ thống sẽ tự động thêm mới). Định dạng ngày dd/mm/yyyy (VD: 01/04/2026).'],
     IMPORT_TEMPLATE_HEADERS,
   ];
   if (chiBoDangBo) {
@@ -267,6 +267,42 @@ export async function exportImportTemplate(chiBoDangBo = '') {
 
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, note, 'Mẫu Nhập Liệu');
+
+  // Sheet 2: Danh sách Chi bộ / Đảng bộ hiện có để người dùng copy chính xác
+  const chiBoHeaders = ['STT', 'Tên Chi bộ / Đảng bộ', 'Loại đơn vị', 'Bí thư', 'Số điện thoại', 'Email'];
+  const chiBoRows = [
+    ['HƯỚNG DẪN: Copy chính xác tên ở cột "Tên Chi bộ / Đảng bộ" dán vào cột G của sheet "Mẫu Nhập Liệu" để tránh sai lệch tên đơn vị.'],
+    chiBoHeaders,
+  ];
+  const sortedChiBo = [...(chiBoList || [])].sort((a, b) =>
+    String(a.ten || '').localeCompare(String(b.ten || ''), 'vi')
+  );
+  if (sortedChiBo.length > 0) {
+    sortedChiBo.forEach((cb, idx) => {
+      chiBoRows.push([
+        idx + 1,
+        cb.ten || '',
+        String(cb.ten || '').startsWith('Đảng bộ') ? 'Đảng bộ' : 'Chi bộ',
+        cb.biThu || '',
+        cb.soDienThoai || '',
+        cb.email || '',
+      ]);
+    });
+  } else {
+    chiBoRows.push(['', 'Chưa có danh sách chi bộ', '', '', '', '']);
+  }
+  const chiBoSheet = XLSX.utils.aoa_to_sheet(chiBoRows);
+  chiBoSheet['!cols'] = [
+    { wch: 6 },
+    { wch: 42 },
+    { wch: 14 },
+    { wch: 24 },
+    { wch: 16 },
+    { wch: 28 },
+  ];
+  chiBoSheet['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 5 } }];
+  XLSX.utils.book_append_sheet(wb, chiBoSheet, 'Danh sách Chi bộ');
+
   XLSX.writeFile(wb, 'MauNhapLieuQuanChung.xlsx');
 }
 
@@ -343,7 +379,7 @@ export async function parseXlsxFile(file) {
     let sheetName = workbook.SheetNames[0];
     if (workbook.SheetNames.includes('Danh Sách Quần Chúng')) {
       sheetName = 'Danh Sách Quần Chúng';
-    } else if (workbook.SheetNames.includes('Mẫu Nhập Liệu') && workbook.SheetNames.length === 1) {
+    } else if (workbook.SheetNames.includes('Mẫu Nhập Liệu')) {
       sheetName = 'Mẫu Nhập Liệu';
     }
 
