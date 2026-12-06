@@ -37,6 +37,7 @@ const ACTION_OPTIONS = [
   { value: 'reset', label: '↩️ Đặt lại' },
   { value: 'smart_filter', label: '✨ Lọc thông minh AI' },
   { value: 'analyze', label: '📊 Phân tích Radar AI' },
+  { value: 'chat', label: '💬 Chatbox Hỏi với AI' },
 ];
 
 const ACTION_BADGES = Object.fromEntries(ACTION_OPTIONS.map((o) => [o.value, o.label]));

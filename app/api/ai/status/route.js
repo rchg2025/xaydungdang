@@ -8,6 +8,7 @@ export async function GET() {
       configured: cfg.hasApiKey,
       smartFilterEnabled: cfg.smartFilterEnabled,
       insightsEnabled: cfg.insightsEnabled,
+      chatEnabled: cfg.chatEnabled,
       autoFallback: cfg.autoFallback,
       defaultModel: cfg.defaultModel,
       fastModel: cfg.fastModel,

@@ -298,6 +298,7 @@ export async function fetchGeminiAiStatus() {
       configured: false,
       smartFilterEnabled: false,
       insightsEnabled: false,
+      chatEnabled: false,
     };
   }
   return res.json();
@@ -324,6 +325,13 @@ export async function queryAiSmartFilter(query) {
 
 export async function fetchAiBottleneckInsights() {
   return apiFetch('/api/ai/insights', { method: 'POST' });
+}
+
+export async function sendAiChatMessage({ message, history = [] }) {
+  return apiFetch('/api/ai/chat', {
+    method: 'POST',
+    body: JSON.stringify({ message, history }),
+  });
 }
 
 // =============================================

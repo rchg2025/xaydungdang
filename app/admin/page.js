@@ -36,6 +36,7 @@ import DriveTab from '../components/DriveTab';
 import BackupTab from '../components/BackupTab';
 import GoogleAuthTab from '../components/GoogleAuthTab';
 import GeminiAiTab from '../components/GeminiAiTab';
+import AiChatWidget from '../components/AiChatWidget';
 import ReportTab from '../components/ReportTab';
 import {
   ChartBarIcon,
@@ -1138,6 +1139,7 @@ export default function AdminPage() {
         </footer>
         </main>
       </div>
+      <AiChatWidget currentUser={currentUser} />
     </>
   );
 }

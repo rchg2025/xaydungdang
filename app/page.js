@@ -8,6 +8,7 @@ import ThemeToggle from './components/ThemeToggle';
 import SmartCombobox from './components/SmartCombobox';
 import PublicDashboard from './components/PublicDashboard';
 import Pagination, { DEFAULT_PAGE_SIZE } from './components/Pagination';
+import AiChatWidget from './components/AiChatWidget';
 import { BuildingIcon, LockIcon, SearchIcon, UserIcon } from './components/Icons';
 import { searchApplicantsAPI, fetchStats, fetchChiBoList, getCurrentStep, formatNgaySinh } from './lib/apiClient';
 import { DEFAULT_SMART_FILTERS } from './lib/applicantFilters';
@@ -386,6 +387,7 @@ export default function HomePage() {
       <footer className="footer">
         <p>© {getVNYear()} Xây dựng Đảng — Đảng bộ Phường Chánh Hưng, TP.HCM. Phát triển bởi <a href="https://rongcon.net" target="_blank" rel="noopener noreferrer">Rồng Con HG</a></p>
       </footer>
+      <AiChatWidget />
     </>
   );
 }

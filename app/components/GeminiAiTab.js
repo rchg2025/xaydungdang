@@ -31,6 +31,7 @@ export default function GeminiAiTab({ onAlert, currentUser }) {
     GEMINI_FAST_MODEL: 'gemini-3.5-flash-lite',
     AI_SMART_FILTER_ENABLED: 'true',
     AI_INSIGHTS_ENABLED: 'true',
+    AI_CHAT_ENABLED: 'true',
     AI_MASK_PII: 'true',
     AI_AUTO_FALLBACK: 'true',
     AI_DAILY_LIMIT: '150',
@@ -46,6 +47,7 @@ export default function GeminiAiTab({ onAlert, currentUser }) {
         GEMINI_FAST_MODEL: data.GEMINI_FAST_MODEL || 'gemini-3.5-flash-lite',
         AI_SMART_FILTER_ENABLED: data.AI_SMART_FILTER_ENABLED || 'true',
         AI_INSIGHTS_ENABLED: data.AI_INSIGHTS_ENABLED || 'true',
+        AI_CHAT_ENABLED: data.AI_CHAT_ENABLED || 'true',
         AI_MASK_PII: data.AI_MASK_PII || 'true',
         AI_AUTO_FALLBACK: data.AI_AUTO_FALLBACK || 'true',
         AI_DAILY_LIMIT: data.AI_DAILY_LIMIT || '150',
@@ -326,6 +328,15 @@ export default function GeminiAiTab({ onAlert, currentUser }) {
                 onChange={(e) => setForm((f) => ({ ...f, AI_INSIGHTS_ENABLED: e.target.checked ? 'true' : 'false' }))}
               />
               <span><strong>Radar Điểm nghẽn AI:</strong> Phân tích bước kẹt lâu, Chi bộ chậm tiến độ và hồ sơ sắp hết hạn trên trang Tổng quan.</span>
+            </label>
+
+            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: 'var(--text-sm)' }}>
+              <input
+                type="checkbox"
+                checked={form.AI_CHAT_ENABLED === 'true'}
+                onChange={(e) => setForm((f) => ({ ...f, AI_CHAT_ENABLED: e.target.checked ? 'true' : 'false' }))}
+              />
+              <span><strong>Chatbox Hỏi với AI:</strong> Hiển thị hộp thoại trò chuyện dựa trên dữ liệu Database (tự động lọc theo đơn vị đối với tài khoản Thành viên).</span>
             </label>
 
             <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: 'var(--text-sm)' }}>

@@ -88,6 +88,7 @@ const CONFIG_KEYS = [
   'GEMINI_FAST_MODEL',
   'AI_SMART_FILTER_ENABLED',
   'AI_INSIGHTS_ENABLED',
+  'AI_CHAT_ENABLED',
   'AI_MASK_PII',
   'AI_AUTO_FALLBACK',
   'AI_DAILY_LIMIT',
@@ -124,6 +125,7 @@ export async function getGeminiConfigMap() {
     fastModel,
     smartFilterEnabled: map.AI_SMART_FILTER_ENABLED !== 'false',
     insightsEnabled: map.AI_INSIGHTS_ENABLED !== 'false',
+    chatEnabled: map.AI_CHAT_ENABLED !== 'false',
     maskPii: map.AI_MASK_PII !== 'false',
     autoFallback: map.AI_AUTO_FALLBACK !== 'false',
     dailyLimit: Number.isFinite(dailyLimitNum) && dailyLimitNum >= 0 ? dailyLimitNum : 150,
@@ -144,7 +146,7 @@ export async function getTodayAiUsageCount() {
   return prisma.auditLog.count({
     where: {
       module: 'ai',
-      action: { in: ['smart_filter', 'analyze'] },
+      action: { in: ['smart_filter', 'analyze', 'chat'] },
       createdAt: { gte: vnMidnightUtc },
     },
   });
@@ -167,6 +169,9 @@ export async function checkAiAvailability({ feature = 'general' } = {}) {
   }
   if (feature === 'insights' && !cfg.insightsEnabled) {
     return { ok: false, status: 403, error: 'Tính năng Radar phân tích điểm nghẽn AI đang tắt.' };
+  }
+  if (feature === 'chat' && !cfg.chatEnabled) {
+    return { ok: false, status: 403, error: 'Tính năng Chatbox Hỏi với AI hiện đang tắt trong Cấu hình.' };
   }
   if (cfg.dailyLimit > 0) {
     const usedToday = await getTodayAiUsageCount();
@@ -507,6 +512,88 @@ export async function testGeminiConnection(
       ok: false,
       code: 'EMPTY_OUTPUT',
       reason: 'Model không trả về nội dung.',
+    });
+  }
+
+  throw buildDiagnosticError(attempts, apiKey);
+}
+
+export async function runTextGeminiInteraction({
+  apiKey,
+  model = DEFAULT_GEMINI_MODEL,
+  preferFast = false,
+  autoFallback = true,
+  systemInstruction,
+  input,
+}) {
+  const client = new GoogleGenAI({ apiKey });
+  const candidates = buildModelFallbackChain(model, { preferFast, autoFallback });
+  const attempts = [];
+  let projectTierFailures = 0;
+
+  for (const candidateModel of candidates) {
+    let raw = '';
+    try {
+      const interaction = await client.interactions.create({
+        model: candidateModel,
+        input,
+        system_instruction: systemInstruction,
+        store: false,
+      });
+      raw = String(interaction.output_text || '').trim();
+    } catch (interactionErr) {
+      const classified = classifyGeminiError(interactionErr);
+      if (classified.stopImmediate) {
+        attempts.push({ model: candidateModel, ok: false, code: classified.code, reason: classified.msg.slice(0, 260) });
+        break;
+      }
+      if (classified.code === 'PROJECT_FREE_TIER_UNAVAILABLE') {
+        attempts.push({ model: candidateModel, ok: false, code: classified.code, reason: classified.msg.slice(0, 260) });
+        projectTierFailures += 1;
+        if (projectTierFailures >= 2) break;
+        continue;
+      }
+
+      try {
+        const resp = await client.models.generateContent({
+          model: candidateModel,
+          contents: input,
+          config: { systemInstruction },
+        });
+        raw = String(resp.text || '').trim();
+      } catch (genErr) {
+        const genClass = classifyGeminiError(genErr);
+        attempts.push({
+          model: candidateModel,
+          ok: false,
+          code: genClass.code,
+          reason: genClass.msg.slice(0, 260),
+        });
+        if (genClass.stopImmediate) break;
+        if (genClass.code === 'PROJECT_FREE_TIER_UNAVAILABLE') {
+          projectTierFailures += 1;
+          if (projectTierFailures >= 2) break;
+        }
+        continue;
+      }
+    }
+
+    if (raw && raw.length >= 2) {
+      attempts.push({ model: candidateModel, ok: true });
+      return {
+        text: raw,
+        modelUsed: candidateModel,
+        requestedModel: model,
+        fallbackUsed: candidateModel !== model,
+        attemptedModels: attempts,
+      };
+    }
+
+    attempts.push({
+      model: candidateModel,
+      ok: false,
+      code: 'INCOMPLETE_OUTPUT',
+      reason: 'Model trả về phản hồi trống hoặc chưa hoàn chỉnh.',
     });
   }
 

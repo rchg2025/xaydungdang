@@ -35,6 +35,7 @@ export async function GET(request) {
       GEMINI_FAST_MODEL: cfg.fastModel,
       AI_SMART_FILTER_ENABLED: cfg.smartFilterEnabled ? 'true' : 'false',
       AI_INSIGHTS_ENABLED: cfg.insightsEnabled ? 'true' : 'false',
+      AI_CHAT_ENABLED: cfg.chatEnabled ? 'true' : 'false',
       AI_MASK_PII: cfg.maskPii ? 'true' : 'false',
       AI_AUTO_FALLBACK: cfg.autoFallback ? 'true' : 'false',
       AI_DAILY_LIMIT: String(cfg.dailyLimit),
@@ -75,6 +76,7 @@ export async function POST(request) {
 
     const smartFilterEnabled = body?.AI_SMART_FILTER_ENABLED === false || body?.AI_SMART_FILTER_ENABLED === 'false' ? 'false' : 'true';
     const insightsEnabled = body?.AI_INSIGHTS_ENABLED === false || body?.AI_INSIGHTS_ENABLED === 'false' ? 'false' : 'true';
+    const chatEnabled = body?.AI_CHAT_ENABLED === false || body?.AI_CHAT_ENABLED === 'false' ? 'false' : 'true';
     const maskPii = body?.AI_MASK_PII === false || body?.AI_MASK_PII === 'false' ? 'false' : 'true';
     const autoFallback = body?.AI_AUTO_FALLBACK === false || body?.AI_AUTO_FALLBACK === 'false' ? 'false' : 'true';
 
@@ -98,6 +100,7 @@ export async function POST(request) {
       ['GEMINI_FAST_MODEL', fastModel],
       ['AI_SMART_FILTER_ENABLED', smartFilterEnabled],
       ['AI_INSIGHTS_ENABLED', insightsEnabled],
+      ['AI_CHAT_ENABLED', chatEnabled],
       ['AI_MASK_PII', maskPii],
       ['AI_AUTO_FALLBACK', autoFallback],
       ['AI_DAILY_LIMIT', dailyLimit],
