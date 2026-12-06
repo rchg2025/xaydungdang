@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import {
   createApplicant,
   updateApplicantAPI,
@@ -11,6 +11,8 @@ import {
   updateProcessStepAPI,
   getCurrentStep,
   formatNgaySinh,
+  fetchGeminiAiStatus,
+  ocrApplicantDocument,
 } from '../lib/apiClient';
 import { STATUS_LABELS, STATUSES } from '../lib/constants';
 import { DEFAULT_SMART_FILTERS, filterApplicants, countActiveSmartFilters, getApplicantStatus } from '../lib/applicantFilters';
@@ -90,6 +92,22 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
     thoiGianHocNhanThucDang: '',
     thoiGianHetHanNhanThucDang: '',
   });
+  const [aiStatus, setAiStatus] = useState({ enabled: false, configured: false, ocrEnabled: false });
+  const [ocrLoading, setOcrLoading] = useState(false);
+  const [ocrMessage, setOcrMessage] = useState('');
+  const ocrInputRef = useRef(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchGeminiAiStatus()
+      .then((st) => {
+        if (!cancelled && st) setAiStatus(st);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const hasActiveFilter = countActiveSmartFilters(filters) > 0;
 
@@ -238,6 +256,7 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
   // ---- CRUD ----
   const openAdd = () => {
     setEditingApplicant(null);
+    setOcrMessage('');
     setFormData({
       cccd: '',
       hoTen: '',
@@ -253,6 +272,7 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
 
   const openEdit = (a) => {
     setEditingApplicant(a);
+    setOcrMessage('');
     setFormData({
       cccd: a.cccd || '',
       hoTen: a.hoTen || '',
@@ -264,6 +284,36 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
       thoiGianHetHanNhanThucDang: getEffectiveExpiryDate(a),
     });
     setShowApplicantModal(true);
+  };
+
+  const handleOcrFileChange = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setOcrLoading(true);
+    setOcrMessage('');
+    try {
+      const res = await ocrApplicantDocument(file);
+      const ex = res.extracted || {};
+      setFormData((prev) => ({
+        ...prev,
+        hoTen: ex.hoTen || prev.hoTen,
+        cccd: ex.cccd || prev.cccd,
+        ngaySinh: ex.ngaySinh || prev.ngaySinh,
+        soDienThoai: ex.soDienThoai || prev.soDienThoai,
+        email: ex.email || prev.email,
+        chiBoDangBo: isThanhVien ? prev.chiBoDangBo : ex.chiBoDangBo || prev.chiBoDangBo,
+        thoiGianHocNhanThucDang: ex.thoiGianHocNhanThucDang || prev.thoiGianHocNhanThucDang,
+        thoiGianHetHanNhanThucDang: ex.thoiGianHetHanNhanThucDang || prev.thoiGianHetHanNhanThucDang,
+      }));
+      setOcrMessage(
+        `✅ Đã trích xuất từ "${ex.documentType || 'tài liệu'}" (${res.model})${ex.confidenceNote ? ` — ${ex.confidenceNote}` : ''}`
+      );
+    } catch (err) {
+      onAlert({ type: 'error', message: err.message });
+    } finally {
+      setOcrLoading(false);
+    }
   };
 
   const handleSave = async (e) => {
@@ -681,6 +731,43 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
             </div>
             <form onSubmit={handleSave}>
               <div className="modal-body">
+                {aiStatus.enabled && aiStatus.configured && aiStatus.ocrEnabled && (
+                  <div
+                    style={{
+                      marginBottom: '0.9rem',
+                      padding: '0.7rem 0.85rem',
+                      borderRadius: '10px',
+                      background: 'var(--color-bg-secondary)',
+                      border: '1px dashed var(--color-border)',
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                      <span style={{ fontSize: 'var(--text-xs)', fontWeight: 600 }}>
+                        📷 Quét Giấy chứng nhận NTĐ / CCCD để điền tự động (Gemini AI)
+                      </span>
+                      <input
+                        ref={ocrInputRef}
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp,application/pdf"
+                        style={{ display: 'none' }}
+                        onChange={handleOcrFileChange}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-xs btn-secondary"
+                        disabled={ocrLoading}
+                        onClick={() => ocrInputRef.current?.click()}
+                      >
+                        {ocrLoading ? '⏳ Đang quét...' : '✨ Chọn ảnh / PDF'}
+                      </button>
+                    </div>
+                    {ocrMessage && (
+                      <div style={{ marginTop: '6px', fontSize: '11px', color: '#16a34a', lineHeight: 1.45 }}>
+                        {ocrMessage}
+                      </div>
+                    )}
+                  </div>
+                )}
                 <div className="form-group">
                   <label>Họ và Tên *</label>
                   <input type="text" className="form-input" required

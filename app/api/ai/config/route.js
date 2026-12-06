@@ -36,6 +36,9 @@ export async function GET(request) {
       AI_SMART_FILTER_ENABLED: cfg.smartFilterEnabled ? 'true' : 'false',
       AI_INSIGHTS_ENABLED: cfg.insightsEnabled ? 'true' : 'false',
       AI_CHAT_ENABLED: cfg.chatEnabled ? 'true' : 'false',
+      AI_DRAFTING_ENABLED: cfg.draftingEnabled ? 'true' : 'false',
+      AI_OCR_ENABLED: cfg.ocrEnabled ? 'true' : 'false',
+      AI_RAG_ENABLED: cfg.ragEnabled ? 'true' : 'false',
       AI_MASK_PII: cfg.maskPii ? 'true' : 'false',
       AI_AUTO_FALLBACK: cfg.autoFallback ? 'true' : 'false',
       AI_DAILY_LIMIT: String(cfg.dailyLimit),
@@ -77,6 +80,9 @@ export async function POST(request) {
     const smartFilterEnabled = body?.AI_SMART_FILTER_ENABLED === false || body?.AI_SMART_FILTER_ENABLED === 'false' ? 'false' : 'true';
     const insightsEnabled = body?.AI_INSIGHTS_ENABLED === false || body?.AI_INSIGHTS_ENABLED === 'false' ? 'false' : 'true';
     const chatEnabled = body?.AI_CHAT_ENABLED === false || body?.AI_CHAT_ENABLED === 'false' ? 'false' : 'true';
+    const draftingEnabled = body?.AI_DRAFTING_ENABLED === false || body?.AI_DRAFTING_ENABLED === 'false' ? 'false' : 'true';
+    const ocrEnabled = body?.AI_OCR_ENABLED === false || body?.AI_OCR_ENABLED === 'false' ? 'false' : 'true';
+    const ragEnabled = body?.AI_RAG_ENABLED === false || body?.AI_RAG_ENABLED === 'false' ? 'false' : 'true';
     const maskPii = body?.AI_MASK_PII === false || body?.AI_MASK_PII === 'false' ? 'false' : 'true';
     const autoFallback = body?.AI_AUTO_FALLBACK === false || body?.AI_AUTO_FALLBACK === 'false' ? 'false' : 'true';
 
@@ -101,6 +107,9 @@ export async function POST(request) {
       ['AI_SMART_FILTER_ENABLED', smartFilterEnabled],
       ['AI_INSIGHTS_ENABLED', insightsEnabled],
       ['AI_CHAT_ENABLED', chatEnabled],
+      ['AI_DRAFTING_ENABLED', draftingEnabled],
+      ['AI_OCR_ENABLED', ocrEnabled],
+      ['AI_RAG_ENABLED', ragEnabled],
       ['AI_MASK_PII', maskPii],
       ['AI_AUTO_FALLBACK', autoFallback],
       ['AI_DAILY_LIMIT', dailyLimit],

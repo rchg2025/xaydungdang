@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useMemo } from 'react';
-import { updateProcessStepAPI, getCurrentStep } from '../lib/apiClient';
+import { useState, useMemo, useEffect } from 'react';
+import { fetchGeminiAiStatus, updateProcessStepAPI, getCurrentStep } from '../lib/apiClient';
 import { sendChiBoStatusNotification } from '../lib/emailService';
 import { STATUS_LABELS, STATUSES } from '../lib/constants';
 import { DEFAULT_SMART_FILTERS, filterApplicants, getApplicantStatus } from '../lib/applicantFilters';
@@ -9,6 +9,7 @@ import SmartFilterBar from './SmartFilterBar';
 import SmartCombobox from './SmartCombobox';
 import Pagination, { DEFAULT_PAGE_SIZE } from './Pagination';
 import HistoryModal from './HistoryModal';
+import ProcessAiModals from './ProcessAiModals';
 
 // =============================================
 // Processes Tab — quản lý quy trình từng quần chúng
@@ -21,6 +22,21 @@ export default function ProcessesTab({ applicants, chiBoList = [], userIsAdmin, 
   const [editingStep, setEditingStep] = useState(null); // { applicantId, soThuTu, value, lyDo }
   const [isUpdating, setIsUpdating] = useState(false);
   const [historyTarget, setHistoryTarget] = useState(null);
+  const [aiStatus, setAiStatus] = useState({ enabled: false, configured: false, draftingEnabled: false, ocrEnabled: false });
+  const [emailAiTarget, setEmailAiTarget] = useState(null);
+  const [precheckTarget, setPrecheckTarget] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchGeminiAiStatus()
+      .then((st) => {
+        if (!cancelled && st) setAiStatus(st);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleFiltersChange = (next) => {
     setFilters(next);
@@ -136,7 +152,27 @@ export default function ProcessesTab({ applicants, chiBoList = [], userIsAdmin, 
                     )}
                   </div>
                 </div>
-                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                  {aiStatus.enabled && aiStatus.configured && aiStatus.draftingEnabled && (
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-secondary"
+                      onClick={() => setEmailAiTarget(a)}
+                      title="Dùng Gemini AI soạn email nhắc tiến độ gửi Chi bộ"
+                    >
+                      ✉️ Nhắc việc AI
+                    </button>
+                  )}
+                  {aiStatus.enabled && aiStatus.configured && aiStatus.ocrEnabled && (
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-secondary"
+                      onClick={() => setPrecheckTarget(a)}
+                      title="Tải file PDF/ảnh hồ sơ để Gemini AI tiền kiểm tính đầy đủ"
+                    >
+                      📋 Tiền kiểm AI
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="btn btn-sm btn-secondary"
@@ -262,6 +298,15 @@ export default function ProcessesTab({ applicants, chiBoList = [], userIsAdmin, 
         entityId={historyTarget?.entityId || ''}
         currentUser={currentUser}
         chiBoList={chiBoList}
+      />
+
+      <ProcessAiModals
+        emailApplicant={emailAiTarget}
+        onCloseEmail={() => setEmailAiTarget(null)}
+        precheckApplicant={precheckTarget}
+        onClosePrecheck={() => setPrecheckTarget(null)}
+        chiBoList={chiBoList}
+        onAlert={onAlert}
       />
     </>
   );

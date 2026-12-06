@@ -159,6 +159,7 @@ export default function AiChatWidget({ currentUser }) {
           model: res.model,
           fallbackUsed: Boolean(res.fallbackUsed),
           count: res.scope?.applicantCount,
+          citations: Array.isArray(res.citations) ? res.citations : [],
         },
       ]);
     } catch (err) {
@@ -367,6 +368,26 @@ export default function AiChatWidget({ currentUser }) {
                   }}
                 >
                   <div>{isUser ? m.content : renderFormattedText(m.content)}</div>
+                  {!isUser && Array.isArray(m.citations) && m.citations.length > 0 && (
+                    <div style={{ marginTop: '6px', display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                      {m.citations.slice(0, 3).map((c, cIdx) => (
+                        <span
+                          key={cIdx}
+                          style={{
+                            fontSize: '10px',
+                            padding: '2px 6px',
+                            borderRadius: '6px',
+                            background: 'var(--color-bg-secondary)',
+                            border: '1px solid var(--color-border)',
+                            color: 'var(--color-text-secondary)',
+                          }}
+                          title={c.heading || c.sourceRef}
+                        >
+                          📚 {c.title}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                   {!isUser && m.model && (
                     <div
                       style={{

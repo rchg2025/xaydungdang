@@ -38,6 +38,11 @@ const ACTION_OPTIONS = [
   { value: 'smart_filter', label: '✨ Lọc thông minh AI' },
   { value: 'analyze', label: '📊 Phân tích Radar AI' },
   { value: 'chat', label: '💬 Chatbox Hỏi với AI' },
+  { value: 'draft_email', label: '✉️ AI soạn email nhắc Chi bộ' },
+  { value: 'draft_report', label: '📝 AI dự thảo báo cáo' },
+  { value: 'ocr', label: '📷 AI OCR quét tài liệu' },
+  { value: 'precheck', label: '📋 AI tiền kiểm hồ sơ' },
+  { value: 'rag', label: '📚 Kho tri thức RAG' },
 ];
 
 const ACTION_BADGES = Object.fromEntries(ACTION_OPTIONS.map((o) => [o.value, o.label]));

@@ -15,6 +15,10 @@ import {
   GeminiExecutionError,
   runTextGeminiInteraction,
 } from '../../../lib/geminiAi';
+import {
+  retrieveKnowledgeChunks,
+  seedDefaultPartyKnowledgeIfEmpty,
+} from '../../../lib/knowledgeRag';
 
 const VALID_AUTH_ROLES = new Set(['admin', 'bien_tap_vien', 'thanh_vien']);
 
@@ -294,6 +298,33 @@ export async function POST(request) {
         : h.content,
     }));
 
+    // Retrieve matching regulation/knowledge snippets (RAG)
+    let ragCitations = [];
+    if (avail.config.ragEnabled) {
+      try {
+        await seedDefaultPartyKnowledgeIfEmpty({ apiKey: avail.config.apiKey });
+        const hits = await retrieveKnowledgeChunks(message, {
+          apiKey: avail.config.apiKey,
+          topK: 4,
+        });
+        if (hits.length > 0) {
+          contextPayload.taiLieuNghiepVuLienQuan = hits.map((h) => ({
+            tieuDe: h.title,
+            nguon: h.sourceRef,
+            muc: h.heading,
+            noiDung: h.content,
+          }));
+          ragCitations = hits.map((h) => ({
+            title: h.title,
+            sourceRef: h.sourceRef,
+            heading: h.heading,
+          }));
+        }
+      } catch (ragErr) {
+        console.warn('[AI Chat RAG] fallback without citations:', ragErr.message);
+      }
+    }
+
     const systemInstruction = [
       'Bạn là Trợ lý AI của Hệ thống Theo dõi Tiến độ Phát triển Đảng.',
       'Hãy trả lời bằng tiếng Việt rõ ràng, súc tích, chuẩn văn phong công tác Đảng và BÁM SÁT 100% vào dữ liệu JSON từ Database được cung cấp.',
@@ -307,7 +338,12 @@ export async function POST(request) {
       avail.config.maskPii
         ? '3. Nếu tên hồ sơ trong JSON có dạng [HS-xxx], hãy giữ nguyên mã [HS-xxx] (có dấu ngoặc vuông) khi nhắc tới hồ sơ đó để hệ thống hiển thị lại đúng tên cho cán bộ.'
         : '3. Không đề cập thông tin nhạy cảm không cần thiết.',
-    ].join('\n');
+      ragCitations.length > 0
+        ? '4. Nếu câu hỏi liên quan đến quy trình, thời hạn hay quy định Đảng, hãy dựa vào mục taiLieuNghiepVuLienQuan và trích dẫn rõ tên tài liệu/nguồn.'
+        : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
 
     const conversationText = sanitizedHistory.length > 0
       ? `\nLịch sử hội thoại gần nhất:\n${sanitizedHistory.map((h) => `- ${h.role}: ${h.content}`).join('\n')}\n`
@@ -355,6 +391,7 @@ export async function POST(request) {
       fallbackUsed: aiResult.fallbackUsed,
       attemptedModels: aiResult.attemptedModels,
       scope: scopeMeta,
+      citations: ragCitations,
     });
   } catch (err) {
     if (err instanceof GeminiExecutionError) {

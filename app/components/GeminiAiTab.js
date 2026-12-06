@@ -8,8 +8,10 @@ import {
 } from '../lib/apiClient';
 import SmartCombobox from './SmartCombobox';
 import HistoryModal from './HistoryModal';
+import AiKnowledgePanel from './AiKnowledgePanel';
 
 export default function GeminiAiTab({ onAlert, currentUser }) {
+  const [subTab, setSubTab] = useState('config'); // 'config' | 'knowledge'
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -175,6 +177,29 @@ export default function GeminiAiTab({ onAlert, currentUser }) {
             </span>
           </div>
         </div>
+
+        {/* Sub-tab Switcher */}
+        <div className="dashboard-segmented" style={{ marginBottom: '1.1rem' }}>
+          <button
+            type="button"
+            className={`dashboard-seg-btn ${subTab === 'config' ? 'active' : ''}`}
+            onClick={() => setSubTab('config')}
+          >
+            ⚙️ Cấu hình &amp; Model
+          </button>
+          <button
+            type="button"
+            className={`dashboard-seg-btn ${subTab === 'knowledge' ? 'active' : ''}`}
+            onClick={() => setSubTab('knowledge')}
+          >
+            📚 Kho văn bản Quy định (RAG)
+          </button>
+        </div>
+
+        {subTab === 'knowledge' ? (
+          <AiKnowledgePanel onAlert={onAlert} />
+        ) : (
+          <>
 
         {/* Status Bar */}
         <div className="gmail-status-row" style={{ marginBottom: '1.25rem' }}>
@@ -342,6 +367,33 @@ export default function GeminiAiTab({ onAlert, currentUser }) {
             <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: 'var(--text-sm)' }}>
               <input
                 type="checkbox"
+                checked={form.AI_DRAFTING_ENABLED === 'true'}
+                onChange={(e) => setForm((f) => ({ ...f, AI_DRAFTING_ENABLED: e.target.checked ? 'true' : 'false' }))}
+              />
+              <span><strong>AI Soạn Email &amp; Dự thảo Báo cáo:</strong> Gợi ý nội dung nhắc việc Chi bộ và lập dự thảo báo cáo định kỳ từ số liệu thật.</span>
+            </label>
+
+            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: 'var(--text-sm)' }}>
+              <input
+                type="checkbox"
+                checked={form.AI_OCR_ENABLED === 'true'}
+                onChange={(e) => setForm((f) => ({ ...f, AI_OCR_ENABLED: e.target.checked ? 'true' : 'false' }))}
+              />
+              <span><strong>AI OCR &amp; Tiền kiểm Đa phương thức:</strong> Quét ảnh/PDF Giấy chứng nhận/CCCD điền form và rà soát tính đầy đủ hồ sơ trước khi duyệt bước.</span>
+            </label>
+
+            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: 'var(--text-sm)' }}>
+              <input
+                type="checkbox"
+                checked={form.AI_RAG_ENABLED === 'true'}
+                onChange={(e) => setForm((f) => ({ ...f, AI_RAG_ENABLED: e.target.checked ? 'true' : 'false' }))}
+              />
+              <span><strong>Kho tri thức Nghiệp vụ RAG:</strong> Chatbox tự động tra cứu và trích dẫn nguồn văn bản quy định phát triển Đảng đã nạp.</span>
+            </label>
+
+            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: 'var(--text-sm)' }}>
+              <input
+                type="checkbox"
                 checked={form.AI_AUTO_FALLBACK === 'true'}
                 onChange={(e) => setForm((f) => ({ ...f, AI_AUTO_FALLBACK: e.target.checked ? 'true' : 'false' }))}
               />
@@ -450,6 +502,8 @@ export default function GeminiAiTab({ onAlert, currentUser }) {
               <li>Sao chép khóa (dạng <code>AIza...</code> hoặc <code>AQ...</code>), dán vào ô <strong>Gemini API Key</strong> ở trên, nhấn <strong>Kiểm tra kết nối</strong> rồi bấm <strong>Lưu cấu hình AI</strong>.</li>
             </ol>
           </div>
+        )}
+          </>
         )}
       </div>
 

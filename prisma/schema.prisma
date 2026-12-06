@@ -134,3 +134,29 @@ model BackupLog {
   actorName    String?  @default("")
   createdAt    DateTime @default(now())
 }
+
+model KnowledgeDoc {
+  id        String           @id @default(cuid())
+  title     String
+  category  String           @default("Quy định chung")
+  sourceRef String?          @default("")
+  content   String
+  active    Boolean          @default(true)
+  createdBy String?          @default("")
+  chunks    KnowledgeChunk[]
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+}
+
+model KnowledgeChunk {
+  id            String       @id @default(cuid())
+  docId         String
+  doc           KnowledgeDoc @relation(fields: [docId], references: [id], onDelete: Cascade)
+  chunkIndex    Int
+  heading       String?      @default("")
+  content       String
+  embeddingJson String?      @default("")
+  createdAt     DateTime     @default(now())
+
+  @@index([docId])
+}

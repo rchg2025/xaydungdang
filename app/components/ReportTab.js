@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useMemo } from 'react';
-import { ROLES, getCurrentStep } from '../lib/apiClient';
+import { useState, useMemo, useEffect } from 'react';
+import { ROLES, getCurrentStep, fetchGeminiAiStatus, draftAiProgressReport } from '../lib/apiClient';
 import {
   formatDateDDMMYYYY,
   getEffectiveExpiryDate,
@@ -23,7 +23,7 @@ import Pagination, { DEFAULT_PAGE_SIZE } from './Pagination';
 import SmartFilterBar from './SmartFilterBar';
 import SmartCombobox from './SmartCombobox';
 import ProcessTimeline from './ProcessTimeline';
-import { ChartBarIcon, DownloadIcon, EyeIcon, FileReportIcon } from './Icons';
+import { ChartBarIcon, DownloadIcon, EyeIcon, FileReportIcon, SparklesIcon } from './Icons';
 
 const SORT_OPTIONS = [
   { value: 'newest', label: 'Mới nhất (Ngày nộp)' },
@@ -61,6 +61,50 @@ export default function ReportTab({
   processTemplates = [],
   currentUser,
 }) {
+  const [aiStatus, setAiStatus] = useState({ enabled: false, configured: false, draftingEnabled: false });
+  const [showDraftModal, setShowDraftModal] = useState(false);
+  const [periodLabel, setPeriodLabel] = useState('Tháng 12/2026');
+  const [draftLoading, setDraftLoading] = useState(false);
+  const [draftError, setDraftError] = useState('');
+  const [draftResult, setDraftResult] = useState(null);
+  const [draftCopied, setDraftCopied] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchGeminiAiStatus()
+      .then((st) => {
+        if (!cancelled && st) setAiStatus(st);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleGenerateReportDraft = async () => {
+    setDraftLoading(true);
+    setDraftError('');
+    try {
+      const res = await draftAiProgressReport({ periodLabel, filters });
+      setDraftResult(res);
+    } catch (err) {
+      setDraftError(err.message || 'Không thể tạo dự thảo báo cáo.');
+    } finally {
+      setDraftLoading(false);
+    }
+  };
+
+  const handleDownloadWordDraft = () => {
+    if (!draftResult?.reportText) return;
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${draftResult.title}</title></head><body style="font-family: 'Times New Roman', serif; line-height: 1.6; max-width: 720px; margin: 24px auto;"><h2>${draftResult.title}</h2><pre style="white-space: pre-wrap; font-family: inherit;">${draftResult.reportText.replace(/</g, '&lt;')}</pre></body></html>`;
+    const blob = new Blob([html], { type: 'application/msword;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `du-thao-bao-cao-phat-trien-dang.doc`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
   const isThanhVien = currentUser?.role === ROLES.THANH_VIEN;
   const userChiBo = currentUser?.chiBoDangBo || '';
 
@@ -245,6 +289,18 @@ export default function ReportTab({
             </p>
           </div>
           <div className="report-export-actions">
+            {aiStatus.enabled && aiStatus.configured && aiStatus.draftingEnabled && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => setShowDraftModal(true)}
+                disabled={sortedData.length === 0}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+              >
+                <SparklesIcon size={14} />
+                <span>Dự thảo Báo cáo AI</span>
+              </button>
+            )}
             <button
               type="button"
               className="btn btn-primary btn-sm"
@@ -641,6 +697,97 @@ export default function ReportTab({
             </div>
             <div className="modal-footer">
               <button className="btn btn-secondary" onClick={() => setViewApplicant(null)}>Đóng</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* AI Progress Report Draft Modal */}
+      {showDraftModal && (
+        <div className="modal-overlay" onClick={() => setShowDraftModal(false)}>
+          <div className="modal" style={{ maxWidth: '720px' }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <div>
+                <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '7px' }}>
+                  <SparklesIcon size={18} />
+                  <span>Dự thảo Báo cáo Tiến độ (Gemini AI)</span>
+                </h3>
+                <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', marginTop: '4px' }}>
+                  Sinh văn bản báo cáo dựa trên đúng {sortedData.length} hồ sơ đang lọc hiện tại.
+                </div>
+              </div>
+              <button type="button" className="modal-close" onClick={() => setShowDraftModal(false)}>✕</button>
+            </div>
+            <div className="modal-body" style={{ maxHeight: '72vh', overflowY: 'auto' }}>
+              <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-end', flexWrap: 'wrap', marginBottom: '0.85rem' }}>
+                <div className="form-group" style={{ flex: '1 1 220px', marginBottom: 0 }}>
+                  <label>Kỳ báo cáo</label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    value={periodLabel}
+                    onChange={(e) => setPeriodLabel(e.target.value)}
+                    placeholder="VD: Tháng 12/2026 hoặc Quý IV/2026"
+                  />
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={handleGenerateReportDraft}
+                  disabled={draftLoading || !periodLabel.trim()}
+                >
+                  {draftLoading ? '⏳ AI đang tổng hợp...' : draftResult ? '🔄 Tạo lại dự thảo' : '✨ Tạo dự thảo báo cáo'}
+                </button>
+              </div>
+
+              {draftError && (
+                <div className="alert alert-error" style={{ marginBottom: '0.85rem' }}>
+                  ❌ {draftError}
+                </div>
+              )}
+
+              {draftResult && (
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: 'var(--color-text-muted)', marginBottom: '6px' }}>
+                    <span>{draftResult.title}</span>
+                    <span>{draftResult.model}{draftResult.fallbackUsed ? ' (tự chuyển dự phòng)' : ''}</span>
+                  </div>
+                  <textarea
+                    rows={14}
+                    className="form-input"
+                    value={draftResult.reportText}
+                    onChange={(e) => setDraftResult((r) => ({ ...r, reportText: e.target.value }))}
+                    style={{ fontSize: 'var(--text-xs)', lineHeight: 1.6 }}
+                  />
+                </div>
+              )}
+            </div>
+            <div className="modal-footer" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-secondary"
+                  disabled={!draftResult?.reportText}
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(draftResult.reportText);
+                      setDraftCopied(true);
+                      setTimeout(() => setDraftCopied(false), 2000);
+                    } catch { /* ignore */ }
+                  }}
+                >
+                  {draftCopied ? '✅ Đã sao chép' : '📋 Sao chép văn bản'}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-secondary"
+                  disabled={!draftResult?.reportText}
+                  onClick={handleDownloadWordDraft}
+                >
+                  📄 Tải file Word (.doc)
+                </button>
+              </div>
+              <button type="button" className="btn btn-secondary" onClick={() => setShowDraftModal(false)}>Đóng</button>
             </div>
           </div>
         </div>

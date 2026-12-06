@@ -334,6 +334,93 @@ export async function sendAiChatMessage({ message, history = [] }) {
   });
 }
 
+export async function draftAiReminderEmail({ applicantId, stepNumber, tone, customNote }) {
+  return apiFetch('/api/ai/draft-email', {
+    method: 'POST',
+    body: JSON.stringify({ applicantId, stepNumber, tone, customNote }),
+  });
+}
+
+export async function draftAiProgressReport({ periodLabel, filters }) {
+  return apiFetch('/api/ai/draft-report', {
+    method: 'POST',
+    body: JSON.stringify({ periodLabel, filters }),
+  });
+}
+
+export async function ocrApplicantDocument(file) {
+  const formData = new FormData();
+  formData.append('file', file);
+  const res = await fetch('/api/ai/ocr-applicant', {
+    method: 'POST',
+    headers: getActorHeaders(),
+    body: formData,
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    const err = new Error(data.error || 'Quét tài liệu AI thất bại');
+    if (data.errorCode) err.errorCode = data.errorCode;
+    throw err;
+  }
+  return data;
+}
+
+export async function precheckApplicantDossier({ applicantId, stepNumber, checklistNote, files }) {
+  const formData = new FormData();
+  formData.append('applicantId', applicantId);
+  if (stepNumber) formData.append('stepNumber', String(stepNumber));
+  if (checklistNote) formData.append('checklistNote', checklistNote);
+  for (const f of files || []) {
+    formData.append('files', f);
+  }
+  const res = await fetch('/api/ai/precheck', {
+    method: 'POST',
+    headers: getActorHeaders(),
+    body: formData,
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    const err = new Error(data.error || 'Tiền kiểm hồ sơ AI thất bại');
+    if (data.errorCode) err.errorCode = data.errorCode;
+    throw err;
+  }
+  return data;
+}
+
+export async function fetchKnowledgeDocs() {
+  return apiFetch('/api/ai/knowledge');
+}
+
+export async function seedDefaultKnowledgeDocs() {
+  return apiFetch('/api/ai/knowledge', {
+    method: 'POST',
+    body: JSON.stringify({ action: 'seed' }),
+  });
+}
+
+export async function createKnowledgeDoc(payload) {
+  if (payload instanceof FormData) {
+    const res = await fetch('/api/ai/knowledge', {
+      method: 'POST',
+      headers: getActorHeaders(),
+      body: payload,
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Lưu tài liệu thất bại');
+    return data;
+  }
+  return apiFetch('/api/ai/knowledge', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteKnowledgeDoc(id) {
+  return apiFetch(`/api/ai/knowledge?id=${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}
+
 // =============================================
 // SESSION (localStorage only — per browser)
 // =============================================

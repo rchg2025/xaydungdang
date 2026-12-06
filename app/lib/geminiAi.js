@@ -89,6 +89,9 @@ const CONFIG_KEYS = [
   'AI_SMART_FILTER_ENABLED',
   'AI_INSIGHTS_ENABLED',
   'AI_CHAT_ENABLED',
+  'AI_DRAFTING_ENABLED',
+  'AI_OCR_ENABLED',
+  'AI_RAG_ENABLED',
   'AI_MASK_PII',
   'AI_AUTO_FALLBACK',
   'AI_DAILY_LIMIT',
@@ -126,6 +129,9 @@ export async function getGeminiConfigMap() {
     smartFilterEnabled: map.AI_SMART_FILTER_ENABLED !== 'false',
     insightsEnabled: map.AI_INSIGHTS_ENABLED !== 'false',
     chatEnabled: map.AI_CHAT_ENABLED !== 'false',
+    draftingEnabled: map.AI_DRAFTING_ENABLED !== 'false',
+    ocrEnabled: map.AI_OCR_ENABLED !== 'false',
+    ragEnabled: map.AI_RAG_ENABLED !== 'false',
     maskPii: map.AI_MASK_PII !== 'false',
     autoFallback: map.AI_AUTO_FALLBACK !== 'false',
     dailyLimit: Number.isFinite(dailyLimitNum) && dailyLimitNum >= 0 ? dailyLimitNum : 150,
@@ -146,7 +152,7 @@ export async function getTodayAiUsageCount() {
   return prisma.auditLog.count({
     where: {
       module: 'ai',
-      action: { in: ['smart_filter', 'analyze', 'chat'] },
+      action: { in: ['smart_filter', 'analyze', 'chat', 'draft_email', 'draft_report', 'ocr', 'precheck', 'rag'] },
       createdAt: { gte: vnMidnightUtc },
     },
   });
@@ -172,6 +178,15 @@ export async function checkAiAvailability({ feature = 'general' } = {}) {
   }
   if (feature === 'chat' && !cfg.chatEnabled) {
     return { ok: false, status: 403, error: 'Tính năng Chatbox Hỏi với AI hiện đang tắt trong Cấu hình.' };
+  }
+  if (feature === 'drafting' && !cfg.draftingEnabled) {
+    return { ok: false, status: 403, error: 'Tính năng AI Soạn thảo Email & Dự thảo Báo cáo đang tắt.' };
+  }
+  if (feature === 'ocr' && !cfg.ocrEnabled) {
+    return { ok: false, status: 403, error: 'Tính năng AI OCR & Tiền kiểm hồ sơ đa phương thức đang tắt.' };
+  }
+  if (feature === 'rag' && !cfg.ragEnabled) {
+    return { ok: false, status: 403, error: 'Tính năng Kho tri thức Nghiệp vụ RAG đang tắt.' };
   }
   if (cfg.dailyLimit > 0) {
     const usedToday = await getTodayAiUsageCount();
@@ -595,6 +610,150 @@ export async function runTextGeminiInteraction({
       code: 'INCOMPLETE_OUTPUT',
       reason: 'Model trả về phản hồi trống hoặc chưa hoàn chỉnh.',
     });
+  }
+
+  throw buildDiagnosticError(attempts, apiKey);
+}
+
+/**
+ * Multimodal structured JSON call with automatic Interactions -> generateContent -> model chain fallback.
+ * Supports images (image/png, image/jpeg, image/webp) and PDFs (application/pdf).
+ */
+export async function runMultimodalStructuredGemini({
+  apiKey,
+  model = DEFAULT_GEMINI_MODEL,
+  preferFast = false,
+  autoFallback = true,
+  systemInstruction,
+  promptText,
+  files = [], // [{ mimeType, base64, name }]
+  schema,
+  validateData = null,
+}) {
+  const client = new GoogleGenAI({ apiKey });
+  const candidates = buildModelFallbackChain(model, { preferFast, autoFallback }).filter(
+    (m) => !m.startsWith('gemma-') // Keep multimodal PDF/OCR on Gemini models first
+  );
+  const finalCandidates = candidates.length > 0 ? candidates : [DEFAULT_GEMINI_MODEL];
+  const attempts = [];
+  let projectTierFailures = 0;
+
+  for (const candidateModel of finalCandidates) {
+    let rawText = '';
+    let endpoint = 'interactions-multimodal';
+    try {
+      const interactionInput = [
+        { type: 'text', text: promptText },
+        ...files.map((f) =>
+          f.mimeType === 'application/pdf'
+            ? { type: 'document', data: f.base64, mime_type: f.mimeType }
+            : { type: 'image', data: f.base64, mime_type: f.mimeType }
+        ),
+      ];
+      const interaction = await client.interactions.create({
+        model: candidateModel,
+        input: interactionInput,
+        system_instruction: systemInstruction,
+        store: false,
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema,
+        },
+      });
+      rawText = String(interaction.output_text || '').trim();
+    } catch (interactionErr) {
+      const classified = classifyGeminiError(interactionErr);
+      if (classified.stopImmediate) {
+        attempts.push({ model: candidateModel, ok: false, code: classified.code, reason: classified.msg.slice(0, 260) });
+        break;
+      }
+      if (classified.code === 'PROJECT_FREE_TIER_UNAVAILABLE') {
+        attempts.push({ model: candidateModel, ok: false, code: classified.code, reason: classified.msg.slice(0, 260) });
+        projectTierFailures += 1;
+        if (projectTierFailures >= 2) break;
+        continue;
+      }
+
+      // Fallback on same model to models.generateContent inlineData
+      endpoint = 'generateContent-multimodal';
+      try {
+        const parts = [
+          { text: promptText },
+          ...files.map((f) => ({
+            inlineData: {
+              mimeType: f.mimeType,
+              data: f.base64,
+            },
+          })),
+        ];
+        const resp = await client.models.generateContent({
+          model: candidateModel,
+          contents: [{ role: 'user', parts }],
+          config: {
+            systemInstruction,
+            responseMimeType: 'application/json',
+            responseJsonSchema: schema,
+          },
+        });
+        rawText = String(resp.text || '').trim();
+      } catch (genErr) {
+        const genClass = classifyGeminiError(genErr);
+        attempts.push({
+          model: candidateModel,
+          ok: false,
+          code: genClass.code,
+          reason: genClass.msg.slice(0, 260),
+        });
+        if (genClass.stopImmediate) break;
+        if (genClass.code === 'PROJECT_FREE_TIER_UNAVAILABLE') {
+          projectTierFailures += 1;
+          if (projectTierFailures >= 2) break;
+        }
+        continue;
+      }
+    }
+
+    if (!rawText) {
+      attempts.push({
+        model: candidateModel,
+        ok: false,
+        code: 'EMPTY_OUTPUT',
+        reason: 'Model không trích xuất được nội dung từ tài liệu.',
+      });
+      continue;
+    }
+
+    try {
+      const parsed = extractJsonFromText(rawText);
+      if (typeof validateData === 'function') {
+        const check = validateData(parsed);
+        if (!check?.ok) {
+          attempts.push({
+            model: candidateModel,
+            ok: false,
+            code: 'INCOMPLETE_OUTPUT',
+            reason: check?.reason || 'JSON trích xuất chưa đầy đủ.',
+          });
+          continue;
+        }
+      }
+      attempts.push({ model: candidateModel, ok: true, endpoint });
+      return {
+        data: parsed,
+        modelUsed: candidateModel,
+        requestedModel: model,
+        fallbackUsed: candidateModel !== model,
+        attemptedModels: attempts,
+      };
+    } catch (parseErr) {
+      attempts.push({
+        model: candidateModel,
+        ok: false,
+        code: 'INVALID_JSON',
+        reason: parseErr.message,
+      });
+    }
   }
 
   throw buildDiagnosticError(attempts, apiKey);
