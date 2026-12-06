@@ -283,6 +283,45 @@ export async function exchangeGoogleSession() {
 }
 
 // =============================================
+// GEMINI AI ASSISTANT & ANALYTICS
+// =============================================
+export async function fetchGeminiAiStatus() {
+  const res = await fetch('/api/ai/status');
+  if (!res.ok) {
+    return {
+      enabled: false,
+      configured: false,
+      smartFilterEnabled: false,
+      insightsEnabled: false,
+    };
+  }
+  return res.json();
+}
+
+export async function fetchGeminiAiConfig() {
+  return apiFetch('/api/ai/config');
+}
+
+export async function saveGeminiAiConfig(data) {
+  return apiFetch('/api/ai/config', { method: 'POST', body: JSON.stringify(data) });
+}
+
+export async function testGeminiAiConfig(data = {}) {
+  return apiFetch('/api/ai/test', { method: 'POST', body: JSON.stringify(data) });
+}
+
+export async function queryAiSmartFilter(query) {
+  return apiFetch('/api/ai/smart-filter', {
+    method: 'POST',
+    body: JSON.stringify({ query }),
+  });
+}
+
+export async function fetchAiBottleneckInsights() {
+  return apiFetch('/api/ai/insights', { method: 'POST' });
+}
+
+// =============================================
 // SESSION (localStorage only — per browser)
 // =============================================
 const SESSION_KEY = 'xaydungdang_session';

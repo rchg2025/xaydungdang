@@ -35,6 +35,7 @@ import EmailTemplateTab from '../components/EmailTemplateTab';
 import DriveTab from '../components/DriveTab';
 import BackupTab from '../components/BackupTab';
 import GoogleAuthTab from '../components/GoogleAuthTab';
+import GeminiAiTab from '../components/GeminiAiTab';
 import ReportTab from '../components/ReportTab';
 import {
   ChartBarIcon,
@@ -50,6 +51,7 @@ import {
   SearchIcon,
   ShieldIcon,
   SlidersIcon,
+  SparklesIcon,
   UserIcon,
   UsersIcon,
   WorkflowIcon,
@@ -77,7 +79,7 @@ export default function AdminPage() {
       const hash = window.location.hash.replace('#', '');
       if (hash && hash !== 'history') {
         setActiveTab(hash);
-        if (hash === 'email' || hash === 'drive' || hash === 'backup' || hash === 'google') {
+        if (hash === 'email' || hash === 'drive' || hash === 'backup' || hash === 'google' || hash === 'gemini') {
           setConfigMenuOpen(true);
         }
       } else if (hash === 'history') {
@@ -93,7 +95,7 @@ export default function AdminPage() {
     window.location.hash = tab;
     setActiveTab(tab);
     setMobileMenuOpen(false);
-    if (tab === 'email' || tab === 'drive' || tab === 'backup' || tab === 'google') {
+    if (tab === 'email' || tab === 'drive' || tab === 'backup' || tab === 'google' || tab === 'gemini') {
       setConfigMenuOpen(true);
     }
   };
@@ -762,7 +764,7 @@ export default function AdminPage() {
   }
 
   // ====== ADMIN DASHBOARD ======
-  const isConfigActive = activeTab === 'email' || activeTab === 'drive' || activeTab === 'backup' || activeTab === 'google';
+  const isConfigActive = activeTab === 'email' || activeTab === 'drive' || activeTab === 'backup' || activeTab === 'google' || activeTab === 'gemini';
 
   const primaryMenuItems = [
     { id: 'dashboard', icon: <ChartBarIcon size={16} />, label: 'Tổng quan', show: true },
@@ -784,6 +786,7 @@ export default function AdminPage() {
         { id: 'drive', icon: <CloudIcon size={15} />, label: 'Lưu trữ (Drive)' },
         { id: 'backup', icon: <DatabaseIcon size={15} />, label: 'Sao lưu định kỳ' },
         { id: 'google', icon: <KeyIcon size={15} />, label: 'Đăng nhập Google' },
+        { id: 'gemini', icon: <SparklesIcon size={15} />, label: 'Trợ lý Gemini AI' },
       ]
     : [];
 
@@ -798,6 +801,7 @@ export default function AdminPage() {
     drive: { icon: <CloudIcon size={17} />, title: 'Lưu trữ (Google Drive)', group: 'Cấu hình' },
     backup: { icon: <DatabaseIcon size={17} />, title: 'Sao lưu định kỳ (Google Drive)', group: 'Cấu hình' },
     google: { icon: <KeyIcon size={17} />, title: 'Đăng nhập bằng Google (OAuth 2.0)', group: 'Cấu hình' },
+    gemini: { icon: <SparklesIcon size={17} />, title: 'Cấu hình Trợ lý Gemini AI', group: 'Cấu hình' },
   }[activeTab] || { icon: <ChartBarIcon size={17} />, title: 'Tổng quan', group: 'Theo dõi' };
 
   return (
@@ -1041,6 +1045,9 @@ export default function AdminPage() {
         )}
         {activeTab === 'google' && userIsAdmin && (
           <GoogleAuthTab onAlert={setAlert} currentUser={currentUser} />
+        )}
+        {activeTab === 'gemini' && userIsAdmin && (
+          <GeminiAiTab onAlert={setAlert} currentUser={currentUser} />
         )}
 
         {/* ====== PROFILE MODAL ====== */}

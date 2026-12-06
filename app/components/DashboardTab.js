@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useMemo } from 'react';
-import { getCurrentStep, ROLES } from '../lib/apiClient';
+import { useState, useMemo, useEffect } from 'react';
+import { fetchGeminiAiStatus, getCurrentStep, ROLES } from '../lib/apiClient';
 import { formatDateDDMMYYYY } from '../lib/dateUtils';
 import {
   DEFAULT_SMART_FILTERS,
@@ -11,6 +11,7 @@ import {
 import ProcessTimeline from './ProcessTimeline';
 import SmartFilterBar from './SmartFilterBar';
 import DashboardVisuals from './DashboardVisuals';
+import AiInsightsPanel from './AiInsightsPanel';
 import Pagination, { DEFAULT_PAGE_SIZE } from './Pagination';
 
 // =============================================
@@ -27,6 +28,19 @@ export default function DashboardTab({
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [viewApplicant, setViewApplicant] = useState(null);
   const [filters, setFilters] = useState({ ...DEFAULT_SMART_FILTERS });
+  const [aiStatus, setAiStatus] = useState({ enabled: false, configured: false, insightsEnabled: false });
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchGeminiAiStatus()
+      .then((st) => {
+        if (!cancelled && st) setAiStatus(st);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const isThanhVien = currentUser?.role === ROLES.THANH_VIEN;
 
@@ -83,6 +97,17 @@ export default function DashboardTab({
           hideChiBoChart={isThanhVien}
         />
       </div>
+
+      {/* Gemini AI Bottleneck & Risk Radar */}
+      {aiStatus.enabled && aiStatus.configured && aiStatus.insightsEnabled && (
+        <AiInsightsPanel
+          onApplyFilter={handleFiltersChange}
+          onSelectApplicantName={(name) =>
+            handleFiltersChange({ ...DEFAULT_SMART_FILTERS, searchTerm: name })
+          }
+          hideChiBoActions={isThanhVien}
+        />
+      )}
 
       {/* Filtered Applicant List */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '1.5rem 0 0.75rem', flexWrap: 'wrap', gap: '8px' }}>

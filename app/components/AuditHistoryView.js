@@ -16,6 +16,7 @@ const MODULE_LABELS = {
   email_template: '📧 Mẫu email',
   config: '🛠️ Cấu hình hệ thống',
   backup: '💾 Sao lưu & Phục hồi',
+  ai: '🤖 Trợ lý Gemini AI',
 };
 
 const MODULE_OPTIONS = Object.entries(MODULE_LABELS).map(([value, label]) => ({
@@ -34,6 +35,8 @@ const ACTION_OPTIONS = [
   { value: 'sync', label: '🔁 Đồng bộ' },
   { value: 'restore', label: '♻️ Khôi phục dữ liệu' },
   { value: 'reset', label: '↩️ Đặt lại' },
+  { value: 'smart_filter', label: '✨ Lọc thông minh AI' },
+  { value: 'analyze', label: '📊 Phân tích Radar AI' },
 ];
 
 const ACTION_BADGES = Object.fromEntries(ACTION_OPTIONS.map((o) => [o.value, o.label]));
