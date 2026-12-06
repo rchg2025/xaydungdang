@@ -21,6 +21,7 @@ import {
 import Pagination, { DEFAULT_PAGE_SIZE } from './Pagination';
 import SmartCombobox from './SmartCombobox';
 import HistoryModal from './HistoryModal';
+import { SearchIcon } from './Icons';
 
 // =============================================
 // Danh Mục Tab Component
@@ -396,13 +397,23 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload, currentU
           {/* Search */}
           <div className="toolbar" style={{ marginBottom: '1rem' }}>
             <div className="toolbar-search">
-              <span className="toolbar-search-icon">🔍</span>
+              <span className="toolbar-search-icon"><SearchIcon size={15} /></span>
               <input
                 type="text"
                 placeholder="Tìm kiếm bước quy trình..."
                 value={stepSearch}
                 onChange={(e) => { setStepSearch(e.target.value); setStepPage(1); }}
               />
+              {stepSearch && (
+                <button
+                  type="button"
+                  className="smart-search-clear"
+                  onClick={() => { setStepSearch(''); setStepPage(1); }}
+                  title="Xóa từ khóa"
+                >
+                  ✕
+                </button>
+              )}
             </div>
             <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)' }}>
               {filteredSteps.length} / {steps.length} bước
@@ -681,13 +692,23 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload, currentU
           {/* Search + count */}
           <div className="toolbar" style={{ marginBottom: '1rem' }}>
             <div className="toolbar-search">
-              <span className="toolbar-search-icon">🔍</span>
+              <span className="toolbar-search-icon"><SearchIcon size={15} /></span>
               <input
                 type="text"
                 placeholder="Tìm kiếm chi bộ, bí thư..."
                 value={chiBoSearch}
                 onChange={(e) => { setChiBoSearch(e.target.value); setChiBoPage(1); }}
               />
+              {chiBoSearch && (
+                <button
+                  type="button"
+                  className="smart-search-clear"
+                  onClick={() => { setChiBoSearch(''); setChiBoPage(1); }}
+                  title="Xóa từ khóa"
+                >
+                  ✕
+                </button>
+              )}
             </div>
             <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)' }}>
               {filteredChiBo.length} / {chiBoList.length} đơn vị

@@ -16,6 +16,7 @@ import SmartCombobox from './SmartCombobox';
 import Pagination, { DEFAULT_PAGE_SIZE } from './Pagination';
 import HistoryModal from './HistoryModal';
 import AuditHistoryView from './AuditHistoryView';
+import { SearchIcon } from './Icons';
 
 // =============================================
 // User Management Tab Component (Admin only)
@@ -368,13 +369,23 @@ Quản trị viên Hệ thống`
           {/* Toolbar */}
           <div className="toolbar">
             <div className="toolbar-search">
-              <span className="toolbar-search-icon">🔍</span>
+              <span className="toolbar-search-icon"><SearchIcon size={15} /></span>
               <input
                 type="text"
                 placeholder="Tìm theo tên, username, email..."
                 value={searchTerm}
                 onChange={(e) => { setSearchTerm(e.target.value); setPage(1); }}
               />
+              {searchTerm && (
+                <button
+                  type="button"
+                  className="smart-search-clear"
+                  onClick={() => { setSearchTerm(''); setPage(1); }}
+                  title="Xóa từ khóa"
+                >
+                  ✕
+                </button>
+              )}
             </div>
             <div className="toolbar-actions">
               <button className="btn btn-secondary" onClick={handleDownloadTemplate} title="Tải mẫu Excel trống">⬇️ Tải mẫu</button>
