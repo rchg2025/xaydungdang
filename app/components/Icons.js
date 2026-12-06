@@ -269,3 +269,43 @@ export function EyeIcon({ size = 16, className = '' }) {
     </Svg>
   );
 }
+
+export function KeyIcon({ size = 16, className = '' }) {
+  return (
+    <Svg size={size} className={className}>
+      <circle cx="7.5" cy="15.5" r="4.5" />
+      <path d="m21 2-9.6 9.6" />
+      <path d="m15.5 7.5 3 3L22 7l-3-3" />
+    </Svg>
+  );
+}
+
+export function GoogleIcon({ size = 18, className = '' }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      className={className}
+      style={{ flexShrink: 0, display: 'inline-block', verticalAlign: 'middle' }}
+    >
+      <path
+        fill="#EA4335"
+        d="M12 5.04c1.94 0 3.51.68 4.6 1.72l3.44-3.44C17.95 1.39 15.23 0 12 0 7.31 0 3.25 2.69 1.27 6.61l4 3.1C6.22 6.86 8.87 5.04 12 5.04Z"
+      />
+      <path
+        fill="#4285F4"
+        d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58l3.87 3.01c2.26-2.09 3.55-5.17 3.55-8.83Z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.27 14.29A7.18 7.18 0 0 1 4.9 12c0-.79.14-1.56.37-2.29l-4-3.1A11.97 11.97 0 0 0 0 12c0 1.94.46 3.77 1.27 5.39l4-3.1Z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.24 0 5.95-1.08 7.94-2.9l-3.87-3.01c-1.08.72-2.45 1.15-4.07 1.15-3.13 0-5.78-1.82-6.73-4.67l-4 3.1C3.25 21.31 7.31 24 12 24Z"
+      />
+    </svg>
+  );
+}

@@ -258,6 +258,31 @@ export async function restoreBackupFromFile(formData) {
 }
 
 // =============================================
+// GOOGLE OAUTH LOGIN
+// =============================================
+export async function fetchGoogleAuthStatus() {
+  const res = await fetch('/api/auth/google/status');
+  if (!res.ok) return { enabled: false, configured: false };
+  return res.json();
+}
+
+export async function fetchGoogleAuthConfig() {
+  return apiFetch('/api/auth/google/config');
+}
+
+export async function saveGoogleAuthConfig(data) {
+  return apiFetch('/api/auth/google/config', { method: 'POST', body: JSON.stringify(data) });
+}
+
+export async function testGoogleAuthConfig(data) {
+  return apiFetch('/api/auth/google/test', { method: 'POST', body: JSON.stringify(data) });
+}
+
+export async function exchangeGoogleSession() {
+  return apiFetch('/api/auth/google/session', { method: 'POST' });
+}
+
+// =============================================
 // SESSION (localStorage only — per browser)
 // =============================================
 const SESSION_KEY = 'xaydungdang_session';

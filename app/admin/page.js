@@ -12,6 +12,8 @@ import {
   fetchUser,
   loginAPI,
   updateUserAPI,
+  fetchGoogleAuthStatus,
+  exchangeGoogleSession,
   getCurrentUser,
   setCurrentUser as saveSession,
   logout as logoutSession,
@@ -32,6 +34,7 @@ import UserManagementTab from '../components/UserManagementTab';
 import EmailTemplateTab from '../components/EmailTemplateTab';
 import DriveTab from '../components/DriveTab';
 import BackupTab from '../components/BackupTab';
+import GoogleAuthTab from '../components/GoogleAuthTab';
 import ReportTab from '../components/ReportTab';
 import {
   ChartBarIcon,
@@ -39,6 +42,8 @@ import {
   DatabaseIcon,
   FileReportIcon,
   FolderIcon,
+  GoogleIcon,
+  KeyIcon,
   LockIcon,
   LogOutIcon,
   MailIcon,
@@ -58,6 +63,8 @@ export default function AdminPage() {
   const [usernameInput, setUsernameInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
   const [loginError, setLoginError] = useState('');
+  const [googleAuthStatus, setGoogleAuthStatus] = useState({ enabled: false, configured: false });
+  const [googleLoginLoading, setGoogleLoginLoading] = useState(false);
   const [showForgotPwd, setShowForgotPwd] = useState(false);
   const [activeTab, setActiveTab] = useState('dashboard');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -70,7 +77,7 @@ export default function AdminPage() {
       const hash = window.location.hash.replace('#', '');
       if (hash && hash !== 'history') {
         setActiveTab(hash);
-        if (hash === 'email' || hash === 'drive' || hash === 'backup') {
+        if (hash === 'email' || hash === 'drive' || hash === 'backup' || hash === 'google') {
           setConfigMenuOpen(true);
         }
       } else if (hash === 'history') {
@@ -86,7 +93,7 @@ export default function AdminPage() {
     window.location.hash = tab;
     setActiveTab(tab);
     setMobileMenuOpen(false);
-    if (tab === 'email' || tab === 'drive' || tab === 'backup') {
+    if (tab === 'email' || tab === 'drive' || tab === 'backup' || tab === 'google') {
       setConfigMenuOpen(true);
     }
   };
@@ -180,8 +187,39 @@ export default function AdminPage() {
     }
   };
 
-  // ---- Init + refresh authoritative user session ----
+  // ---- Init + refresh authoritative user session + handle Google OAuth return ----
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const googleError = params.get('google_error');
+    const googleLogin = params.get('google_login');
+
+    if (googleError) {
+      setLoginError(googleError);
+      const cleanUrl = window.location.pathname + window.location.hash;
+      window.history.replaceState({}, '', cleanUrl);
+    }
+
+    fetchGoogleAuthStatus().then(setGoogleAuthStatus).catch(() => {});
+
+    if (googleLogin === '1') {
+      setGoogleLoginLoading(true);
+      exchangeGoogleSession()
+        .then((googleUser) => {
+          saveSession(googleUser);
+          setCurrentUser(googleUser);
+          setLoginError('');
+        })
+        .catch((err) => {
+          setLoginError(err.message || 'Đăng nhập Google thất bại');
+        })
+        .finally(() => {
+          setGoogleLoginLoading(false);
+          const cleanUrl = window.location.pathname + window.location.hash;
+          window.history.replaceState({}, '', cleanUrl);
+        });
+      return;
+    }
+
     const user = getCurrentUser();
     if (user) {
       if (!user.id) {
@@ -672,6 +710,43 @@ export default function AdminPage() {
                       onChange={e => setPasswordInput(e.target.value)} required />
                   </div>
                   <button type="submit" className="btn btn-primary btn-block mt-2">Đăng nhập</button>
+                  {googleAuthStatus.enabled && googleAuthStatus.configured && (
+                    <>
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '10px',
+                          margin: '14px 0',
+                          color: 'var(--color-text-muted)',
+                          fontSize: 'var(--text-xs)',
+                        }}
+                      >
+                        <span style={{ flex: 1, height: '1px', background: 'var(--color-border)' }} />
+                        <span>hoặc</span>
+                        <span style={{ flex: 1, height: '1px', background: 'var(--color-border)' }} />
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-block"
+                        disabled={googleLoginLoading}
+                        onClick={() => {
+                          setGoogleLoginLoading(true);
+                          window.location.href = '/api/auth/google';
+                        }}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: '10px',
+                          fontWeight: 600,
+                        }}
+                      >
+                        <GoogleIcon size={18} />
+                        <span>{googleLoginLoading ? 'Đang xác thực Google...' : 'Đăng nhập bằng Google'}</span>
+                      </button>
+                    </>
+                  )}
                   <div className="forgot-pwd-link">
                     <button type="button" onClick={openForgotPwd} className="link-btn">
                       Quên mật khẩu?
@@ -687,7 +762,7 @@ export default function AdminPage() {
   }
 
   // ====== ADMIN DASHBOARD ======
-  const isConfigActive = activeTab === 'email' || activeTab === 'drive' || activeTab === 'backup';
+  const isConfigActive = activeTab === 'email' || activeTab === 'drive' || activeTab === 'backup' || activeTab === 'google';
 
   const primaryMenuItems = [
     { id: 'dashboard', icon: <ChartBarIcon size={16} />, label: 'Tổng quan', show: true },
@@ -708,6 +783,7 @@ export default function AdminPage() {
         { id: 'email', icon: <MailIcon size={15} />, label: 'Cấu hình Email' },
         { id: 'drive', icon: <CloudIcon size={15} />, label: 'Lưu trữ (Drive)' },
         { id: 'backup', icon: <DatabaseIcon size={15} />, label: 'Sao lưu định kỳ' },
+        { id: 'google', icon: <KeyIcon size={15} />, label: 'Đăng nhập Google' },
       ]
     : [];
 
@@ -721,6 +797,7 @@ export default function AdminPage() {
     email: { icon: <MailIcon size={17} />, title: 'Cấu hình Email', group: 'Cấu hình' },
     drive: { icon: <CloudIcon size={17} />, title: 'Lưu trữ (Google Drive)', group: 'Cấu hình' },
     backup: { icon: <DatabaseIcon size={17} />, title: 'Sao lưu định kỳ (Google Drive)', group: 'Cấu hình' },
+    google: { icon: <KeyIcon size={17} />, title: 'Đăng nhập bằng Google (OAuth 2.0)', group: 'Cấu hình' },
   }[activeTab] || { icon: <ChartBarIcon size={17} />, title: 'Tổng quan', group: 'Theo dõi' };
 
   return (
@@ -961,6 +1038,9 @@ export default function AdminPage() {
             onReload={loadData}
             currentUser={currentUser}
           />
+        )}
+        {activeTab === 'google' && userIsAdmin && (
+          <GoogleAuthTab onAlert={setAlert} currentUser={currentUser} />
         )}
 
         {/* ====== PROFILE MODAL ====== */}
