@@ -274,56 +274,79 @@ input, select, textarea, button {
 }
 
 
-/* ---- Editorial Institutional Masthead ---- */
+/* ---- Editorial Institutional Masthead (Đỏ - Vàng - Trắng, Canh giữa) ---- */
 .hero {
   position: relative;
-  padding: 1.75rem 1.5rem 1.25rem;
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-bg-secondary);
+  padding: 2.25rem 1.5rem 2rem;
+  background: linear-gradient(135deg, #9e1520 0%, #c41e2a 55%, #b31925 100%);
+  border-bottom: 3px solid #f5c518;
   margin-bottom: 1.5rem;
+  text-align: center;
+}
+
+html.dark-theme .hero {
+  background: linear-gradient(135deg, #6e0f17 0%, #991823 55%, #7e111b 100%);
+  border-bottom-color: #eab308;
 }
 
 .hero-inner {
-  max-width: 100%;
+  max-width: 880px;
+  margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
+  align-items: center;
+  gap: 0.6rem;
 }
 
 .hero-eyebrow {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
   font-size: 11px;
   font-weight: 700;
-  color: var(--color-primary);
+  color: #fde047;
+  background: rgba(0, 0, 0, 0.16);
+  border: 1px solid rgba(253, 224, 71, 0.42);
+  padding: 4px 14px;
+  border-radius: var(--radius-sm);
   text-transform: uppercase;
   letter-spacing: 0.09em;
 }
 
-.hero-eyebrow-rule {
-  display: inline-block;
-  width: 24px;
-  height: 3px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, var(--color-primary) 65%, var(--color-accent) 65%);
+.hero-eyebrow-star {
+  color: #fde047;
+  font-size: 11px;
+  line-height: 1;
 }
 
 .hero h1 {
-  font-size: clamp(1.5rem, 3vw, 2rem);
+  font-size: clamp(1.55rem, 3.2vw, 2.2rem);
   font-weight: 800;
-  line-height: 1.22;
-  letter-spacing: -0.025em;
-  color: var(--color-text-primary);
+  line-height: 1.24;
+  letter-spacing: -0.02em;
+  color: #ffffff;
   margin: 0;
+}
+
+.hero h1 .hero-highlight {
+  color: #fde047;
+}
+
+.hero-divider {
+  width: 56px;
+  height: 2px;
+  background: #f5c518;
+  border-radius: 2px;
+  margin: 2px auto;
 }
 
 .hero p {
   font-size: var(--text-sm);
-  color: var(--color-text-secondary);
-  max-width: 68ch;
-  line-height: 1.55;
-  margin: 0;
+  color: rgba(255, 255, 255, 0.92);
+  max-width: 64ch;
+  line-height: 1.58;
+  margin: 0 auto;
 }
 
 .status-dot {

@@ -162,10 +162,13 @@ export default function HomePage() {
       <section className="hero">
         <div className="hero-inner">
           <div className="hero-eyebrow">
-            <span className="hero-eyebrow-rule" />
+            <span className="hero-eyebrow-star" aria-hidden="true">★</span>
             <span>Đảng bộ Phường Chánh Hưng · TP. Hồ Chí Minh</span>
           </div>
-          <h1>Tra cứu Quy trình tiếp nhận hồ sơ Kết nạp Đảng</h1>
+          <h1>
+            Tra cứu Quy trình tiếp nhận hồ sơ <span className="hero-highlight">Kết nạp Đảng</span>
+          </h1>
+          <div className="hero-divider" aria-hidden="true" />
           <p>
             Theo dõi nhanh tiến độ xử lý hồ sơ kết nạp Đảng viên bằng số CCCD, họ và tên (hỗ trợ không dấu) hoặc đơn vị Chi bộ / Đảng bộ cơ sở.
           </p>
