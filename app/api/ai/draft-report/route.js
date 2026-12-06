@@ -5,14 +5,94 @@ import {
   filterApplicants,
   computeApplicantDashboardStats,
 } from '../../../lib/applicantFilters';
+import { getVNDateParts } from '../../../lib/dateUtils';
 import {
   buildBottleneckSnapshot,
   checkAiAvailability,
   GeminiExecutionError,
-  runTextGeminiInteraction,
+  runStructuredGeminiInteraction,
 } from '../../../lib/geminiAi';
 
 const VALID_ROLES = new Set(['admin', 'bien_tap_vien', 'thanh_vien']);
+
+const DRAFT_REPORT_SCHEMA = {
+  type: 'object',
+  properties: {
+    trichYeu: {
+      type: 'string',
+      description: 'Trích yếu ngắn gọn cho tiêu đề BÁO CÁO (bắt đầu bằng chữ thường, vd: "về tình hình thực hiện công tác phát triển Đảng kỳ tháng 12/2026")',
+    },
+    sections: {
+      type: 'array',
+      description: 'Đúng 4 phần I, II, III, IV theo bố cục báo cáo công tác Đảng',
+      items: {
+        type: 'object',
+        properties: {
+          heading: { type: 'string', description: 'VD: "I. TÌNH HÌNH CHUNG VÀ KẾT QUẢ THỰC HIỆN"' },
+          items: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                subHeading: { type: 'string', description: 'Mục nhỏ đánh số (vd: "1. Kết quả tiếp nhận và xử lý hồ sơ") hoặc chuỗi rỗng' },
+                paragraphs: {
+                  type: 'array',
+                  items: { type: 'string' },
+                  description: 'Các đoạn văn bản thuần tiếng Việt, KHÔNG dùng ký tự markdown ** hoặc * hoặc #',
+                },
+                bullets: {
+                  type: 'array',
+                  items: { type: 'string' },
+                  description: 'Các ý gạch đầu dòng ngắn gọn (không tự thêm dấu - ở đầu), KHÔNG dùng **',
+                },
+              },
+              required: ['subHeading', 'paragraphs', 'bullets'],
+            },
+          },
+        },
+        required: ['heading', 'items'],
+      },
+    },
+    noiNhan: {
+      type: 'array',
+      items: { type: 'string' },
+      description: 'Danh sách nơi nhận chuẩn thể thức Đảng (ví dụ: ["Thường trực Đảng ủy phường (để báo cáo),", "Các Chi bộ trực thuộc (để phối hợp thực hiện),", "Lưu Văn phòng."])',
+    },
+  },
+  required: ['trichYeu', 'sections', 'noiNhan'],
+};
+
+function stripMarkdownTokens(str) {
+  return String(str || '')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/\*([^*]+)\*/g, '$1')
+    .replace(/^#{1,6}\s+/gm, '')
+    .trim();
+}
+
+function renderCleanPlainText(data) {
+  const lines = [];
+  for (const sec of data.sections || []) {
+    const h = stripMarkdownTokens(sec.heading);
+    if (h) {
+      if (lines.length > 0) lines.push('');
+      lines.push(h);
+    }
+    for (const item of sec.items || []) {
+      const sub = stripMarkdownTokens(item.subHeading);
+      if (sub) lines.push(sub);
+      for (const p of item.paragraphs || []) {
+        const cleanP = stripMarkdownTokens(p);
+        if (cleanP) lines.push(cleanP);
+      }
+      for (const b of item.bullets || []) {
+        const cleanB = stripMarkdownTokens(b).replace(/^[-•*]\s+/, '');
+        if (cleanB) lines.push(`- ${cleanB}`);
+      }
+    }
+  }
+  return lines.join('\n');
+}
 
 export async function POST(request) {
   try {
@@ -55,7 +135,7 @@ export async function POST(request) {
     const payload = {
       kyBaoCao: periodLabel,
       ngayLapVN: snapshot.generatedAtVN,
-      phamVi: isMember ? `Chi bộ / Đảng bộ: ${actor.actorChiBo}` : 'Toàn Đảng bộ Phường Chánh Hưng',
+      phamVi: isMember ? `Chi bộ / Đảng bộ: ${actor.actorChiBo}` : 'Đảng bộ Phường Chánh Hưng',
       tongSoHoSoTrongKy: filtered.length,
       tongSoHoSoToanPhamVi: allApplicants.length,
       thongKeTrangThai: snapshot.statusSummary,
@@ -66,23 +146,69 @@ export async function POST(request) {
     };
 
     const systemInstruction = [
-      'Bạn là Chuyên viên tổng hợp công tác Xây dựng Đảng. Hãy soạn một DỰ THẢO BÁO CÁO KẾT QUẢ CÔNG TÁC PHÁT TRIỂN ĐẢNG bằng tiếng Việt chuẩn mực hành chính Đảng.',
-      'Cấu trúc gồm 4 phần rõ ràng:',
-      'I. TÌNH HÌNH CHUNG & KẾT QUẢ THỰC HIỆN (nêu chính xác các con số tổng hồ sơ, hoàn thành/kết nạp, đang xử lý, chờ xử lý, đã học nhận thức Đảng)',
-      'II. TIẾN ĐỘ THEO CÁC BƯỚC QUY TRÌNH VÀ CÁC CHI BỘ / ĐẢNG BỘ (chỉ ra đơn vị làm tốt và đơn vị còn nhiều hồ sơ tồn đọng)',
-      'III. HẠN CHẾ, TỒN ĐỌNG & CẢNH BÁO THỜI HẠN (nêu rõ số liệu hồ sơ quá 14/30 ngày tại bước hoặc sắp hết hạn/hết hạn chứng nhận Nhận thức Đảng)',
-      'IV. PHƯƠNG HƯỚNG, NHIỆM VỤ TRỌNG TÂM TRONG THỜI GIAN TỚI (kiến nghị cụ thể, thiết thực).',
-      'Quy tắc: Tuyệt đối chỉ sử dụng đúng số liệu trong JSON được cung cấp, KHÔNG bịa tên cá nhân hay con số ngoài dữ liệu.',
+      'Bạn là Chuyên viên tổng hợp công tác Xây dựng Đảng. Hãy lập DỰ THẢO BÁO CÁO KẾT QUẢ CÔNG TÁC PHÁT TRIỂN ĐẢNG theo đúng thể thức văn bản của Đảng (Hướng dẫn số 05-HD/VPTW).',
+      'Trả về JSON có cấu trúc sạch, văn phong hành chính Đảng chuẩn mực, câu văn mạch lạc, không chèn ký tự Markdown (tuyệt đối KHÔNG dùng **, *, #, ---).',
+      'Bố cục gồm đúng 4 phần trong mảng sections:',
+      '- I. TÌNH HÌNH CHUNG VÀ KẾT QUẢ THỰC HIỆN',
+      '- II. TIẾN ĐỘ THEO CÁC BƯỚC QUY TRÌNH VÀ ĐƠN VỊ CHI BỘ',
+      '- III. HẠN CHẾ, TỒN ĐỌNG VÀ CẢNH BÁO THỜI HẠN',
+      '- IV. PHƯƠNG HƯỚNG, NHIỆM VỤ TRỌNG TÂM THỜI GIAN TỚI',
+      'Quy tắc: Chỉ dùng chính xác số liệu và tên đơn vị có trong JSON đầu vào, KHÔNG bịa tên cá nhân hay số liệu ngoài dữ liệu.',
     ].join('\n');
 
-    const aiResult = await runTextGeminiInteraction({
+    const aiResult = await runStructuredGeminiInteraction({
       apiKey: avail.config.apiKey,
       model: avail.config.defaultModel,
       preferFast: false,
       autoFallback: avail.config.autoFallback,
       systemInstruction,
       input: JSON.stringify(payload),
+      schema: DRAFT_REPORT_SCHEMA,
+      validateData: (d) =>
+        d && Array.isArray(d.sections) && d.sections.length > 0 && String(d.trichYeu || '').trim()
+          ? { ok: true }
+          : { ok: false, reason: 'JSON dự thảo báo cáo chưa đủ phần nội dung.' },
     });
+
+    const cleanTrichYeu = stripMarkdownTokens(aiResult.data.trichYeu);
+    const cleanNoiNhan = Array.isArray(aiResult.data.noiNhan)
+      ? aiResult.data.noiNhan.map((s) => stripMarkdownTokens(s)).filter(Boolean)
+      : [
+          'Thường trực Đảng ủy phường (để báo cáo),',
+          'Các Chi bộ trực thuộc (để phối hợp thực hiện),',
+          'Lưu Văn phòng.',
+        ];
+    const cleanText = renderCleanPlainText(aiResult.data);
+
+    const vnParts = getVNDateParts(new Date());
+    const pad2 = (n) => String(n).padStart(2, '0');
+    const placeAndDate = `Phường Chánh Hưng, ngày ${pad2(vnParts.day)} tháng ${pad2(vnParts.month)} năm ${vnParts.year}`;
+
+    const docMeta = isMember
+      ? {
+          parentOrg: 'ĐẢNG ỦY PHƯỜNG CHÁNH HƯNG',
+          issuingOrg: (actor.actorChiBo || 'CHI BỘ CƠ SỞ').toUpperCase(),
+          docNumber: 'Số     -BC/CB',
+          placeAndDate,
+          docType: 'BÁO CÁO',
+          trichYeu: cleanTrichYeu,
+          noiNhan: cleanNoiNhan,
+          signerHeader: 'T/M CHI ỦY',
+          signerRole: 'BÍ THƯ',
+          signerName: actor.actorName || '',
+        }
+      : {
+          parentOrg: 'ĐẢNG ỦY PHƯỜNG CHÁNH HƯNG',
+          issuingOrg: 'BAN XÂY DỰNG ĐẢNG',
+          docNumber: 'Số     -BC/BXDĐ',
+          placeAndDate,
+          docType: 'BÁO CÁO',
+          trichYeu: cleanTrichYeu,
+          noiNhan: cleanNoiNhan,
+          signerHeader: 'T/L BAN THƯỜNG VỤ',
+          signerRole: 'TRƯỞNG BAN XÂY DỰNG ĐẢNG',
+          signerName: '',
+        };
 
     await recordAuditLog({
       module: 'ai',
@@ -94,8 +220,9 @@ export async function POST(request) {
     });
 
     return Response.json({
-      title: `BÁO CÁO TÌNH HÌNH PHÁT TRIỂN ĐẢNG — ${periodLabel.toUpperCase()}`,
-      reportText: aiResult.text,
+      title: `BÁO CÁO ${cleanTrichYeu}`,
+      reportText: cleanText,
+      docMeta,
       generatedAtVN: snapshot.generatedAtVN,
       scopeCount: filtered.length,
       model: aiResult.modelUsed,

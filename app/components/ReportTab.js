@@ -19,6 +19,7 @@ import {
   exportApplicantsToXlsx,
   exportUnitSummaryToXlsx,
 } from '../lib/excelUtils';
+import { generatePartyReportDocxBlob } from '../lib/docxReportExport';
 import Pagination, { DEFAULT_PAGE_SIZE } from './Pagination';
 import SmartFilterBar from './SmartFilterBar';
 import SmartCombobox from './SmartCombobox';
@@ -68,6 +69,7 @@ export default function ReportTab({
   const [draftError, setDraftError] = useState('');
   const [draftResult, setDraftResult] = useState(null);
   const [draftCopied, setDraftCopied] = useState(false);
+  const [docxDownloading, setDocxDownloading] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -94,16 +96,26 @@ export default function ReportTab({
     }
   };
 
-  const handleDownloadWordDraft = () => {
+  const handleDownloadWordDraft = async () => {
     if (!draftResult?.reportText) return;
-    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${draftResult.title}</title></head><body style="font-family: 'Times New Roman', serif; line-height: 1.6; max-width: 720px; margin: 24px auto;"><h2>${draftResult.title}</h2><pre style="white-space: pre-wrap; font-family: inherit;">${draftResult.reportText.replace(/</g, '&lt;')}</pre></body></html>`;
-    const blob = new Blob([html], { type: 'application/msword;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `du-thao-bao-cao-phat-trien-dang.doc`;
-    a.click();
-    URL.revokeObjectURL(url);
+    setDocxDownloading(true);
+    try {
+      const blob = await generatePartyReportDocxBlob({
+        reportText: draftResult.reportText,
+        docMeta: draftResult.docMeta || {},
+        periodLabel,
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'du-thao-bao-cao-phat-trien-dang.docx';
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setDraftError(err.message || 'Không thể xuất file .docx.');
+    } finally {
+      setDocxDownloading(false);
+    }
   };
   const isThanhVien = currentUser?.role === ROLES.THANH_VIEN;
   const userChiBo = currentUser?.chiBoDangBo || '';
@@ -748,10 +760,46 @@ export default function ReportTab({
 
               {draftResult && (
                 <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: 'var(--color-text-muted)', marginBottom: '6px' }}>
-                    <span>{draftResult.title}</span>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: 'var(--color-text-muted)', marginBottom: '6px', gap: '8px', flexWrap: 'wrap' }}>
+                    <span>Thể thức chuẩn Hướng dẫn 05-HD/VPTW (Khổ A4 · Times New Roman · 14pt)</span>
                     <span>{draftResult.model}{draftResult.fallbackUsed ? ' (tự chuyển dự phòng)' : ''}</span>
                   </div>
+                  {draftResult.docMeta && (
+                    <div
+                      style={{
+                        padding: '0.65rem 0.8rem',
+                        borderRadius: '8px',
+                        background: 'var(--color-bg-secondary)',
+                        border: '1px solid var(--color-border)',
+                        marginBottom: '8px',
+                        fontSize: 'var(--text-xs)',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap', marginBottom: '6px' }}>
+                        <div>
+                          <strong>{draftResult.docMeta.parentOrg}</strong> · <strong>{draftResult.docMeta.issuingOrg}</strong> ({draftResult.docMeta.docNumber})
+                        </div>
+                        <div style={{ fontStyle: 'italic' }}>
+                          <strong>ĐẢNG CỘNG SẢN VIỆT NAM</strong> · {draftResult.docMeta.placeAndDate}
+                        </div>
+                      </div>
+                      <div className="form-group" style={{ marginBottom: 0 }}>
+                        <label style={{ fontSize: '11px' }}>Trích yếu Báo cáo (hiển thị dưới chữ BÁO CÁO)</label>
+                        <input
+                          type="text"
+                          className="form-input"
+                          style={{ fontSize: 'var(--text-xs)', padding: '5px 8px' }}
+                          value={draftResult.docMeta.trichYeu || ''}
+                          onChange={(e) =>
+                            setDraftResult((r) => ({
+                              ...r,
+                              docMeta: { ...(r.docMeta || {}), trichYeu: e.target.value },
+                            }))
+                          }
+                        />
+                      </div>
+                    </div>
+                  )}
                   <textarea
                     rows={14}
                     className="form-input"
@@ -780,11 +828,11 @@ export default function ReportTab({
                 </button>
                 <button
                   type="button"
-                  className="btn btn-sm btn-secondary"
-                  disabled={!draftResult?.reportText}
+                  className="btn btn-sm btn-primary"
+                  disabled={!draftResult?.reportText || docxDownloading}
                   onClick={handleDownloadWordDraft}
                 >
-                  📄 Tải file Word (.doc)
+                  {docxDownloading ? '⏳ Đang tạo .docx...' : '📄 Tải file Word (.docx)'}
                 </button>
               </div>
               <button type="button" className="btn btn-secondary" onClick={() => setShowDraftModal(false)}>Đóng</button>
