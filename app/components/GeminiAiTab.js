@@ -16,6 +16,7 @@ export default function GeminiAiTab({ onAlert, currentUser }) {
   const [showKey, setShowKey] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+  const [testDiag, setTestDiag] = useState(null);
 
   const [apiKeyInput, setApiKeyInput] = useState('');
   const [maskedKey, setMaskedKey] = useState('');
@@ -31,6 +32,7 @@ export default function GeminiAiTab({ onAlert, currentUser }) {
     AI_SMART_FILTER_ENABLED: 'true',
     AI_INSIGHTS_ENABLED: 'true',
     AI_MASK_PII: 'true',
+    AI_AUTO_FALLBACK: 'true',
     AI_DAILY_LIMIT: '150',
   });
 
@@ -45,6 +47,7 @@ export default function GeminiAiTab({ onAlert, currentUser }) {
         AI_SMART_FILTER_ENABLED: data.AI_SMART_FILTER_ENABLED || 'true',
         AI_INSIGHTS_ENABLED: data.AI_INSIGHTS_ENABLED || 'true',
         AI_MASK_PII: data.AI_MASK_PII || 'true',
+        AI_AUTO_FALLBACK: data.AI_AUTO_FALLBACK || 'true',
         AI_DAILY_LIMIT: data.AI_DAILY_LIMIT || '150',
       });
       setMaskedKey(data.GEMINI_API_KEY_MASKED || '');
@@ -100,13 +103,28 @@ export default function GeminiAiTab({ onAlert, currentUser }) {
 
   const handleTest = async () => {
     setTesting(true);
+    setTestDiag(null);
     try {
       const res = await testGeminiAiConfig({
         GEMINI_API_KEY: apiKeyInput.trim(),
         model: form.GEMINI_FAST_MODEL,
+        autoFallback: form.AI_AUTO_FALLBACK === 'true',
+      });
+      setTestDiag({
+        ok: true,
+        message: res.message,
+        winningModel: res.winningModel,
+        fallbackUsed: res.fallbackUsed,
+        attempts: res.attempts || [],
       });
       onAlert?.({ type: 'success', message: res.message || 'Kết nối Gemini API thành công!' });
     } catch (err) {
+      setTestDiag({
+        ok: false,
+        message: err.message,
+        errorCode: err.errorCode || '',
+        attempts: err.attempts || [],
+      });
       onAlert?.({ type: 'error', message: err.message });
     } finally {
       setTesting(false);
@@ -313,6 +331,15 @@ export default function GeminiAiTab({ onAlert, currentUser }) {
             <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: 'var(--text-sm)' }}>
               <input
                 type="checkbox"
+                checked={form.AI_AUTO_FALLBACK === 'true'}
+                onChange={(e) => setForm((f) => ({ ...f, AI_AUTO_FALLBACK: e.target.checked ? 'true' : 'false' }))}
+              />
+              <span><strong>Tự động đổi Model dự phòng (Khuyên dùng):</strong> Khi model đang chọn gặp lỗi quá tải (429/503), không hỗ trợ hoặc trả về kết quả chưa hoàn chỉnh, hệ thống tự động chuyển lần lượt qua các model khác cho đến khi có câu trả lời hoàn chỉnh.</span>
+            </label>
+
+            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: 'var(--text-sm)' }}>
+              <input
+                type="checkbox"
                 checked={form.AI_MASK_PII === 'true'}
                 onChange={(e) => setForm((f) => ({ ...f, AI_MASK_PII: e.target.checked ? 'true' : 'false' }))}
               />
@@ -345,6 +372,54 @@ export default function GeminiAiTab({ onAlert, currentUser }) {
           </div>
         </form>
 
+        {testDiag && (
+          <div
+            style={{
+              marginTop: '1.1rem',
+              padding: '0.95rem 1.1rem',
+              borderRadius: '10px',
+              background: testDiag.ok ? 'rgba(22, 163, 74, 0.08)' : 'rgba(220, 38, 38, 0.08)',
+              border: `1px solid ${testDiag.ok ? 'rgba(22, 163, 74, 0.35)' : 'rgba(220, 38, 38, 0.35)'}`,
+              fontSize: 'var(--text-sm)',
+              lineHeight: 1.55,
+            }}
+          >
+            <div style={{ fontWeight: 700, marginBottom: '6px' }}>
+              {testDiag.ok
+                ? `✅ Kết nối thành công qua model: ${testDiag.winningModel}${testDiag.fallbackUsed ? ' (đã tự động chuyển model dự phòng)' : ''}`
+                : '❌ Chẩn đoán kết nối Gemini API'}
+            </div>
+            <div>{testDiag.message}</div>
+            {testDiag.errorCode === 'PROJECT_FREE_TIER_UNAVAILABLE' && (
+              <div style={{ marginTop: '8px', paddingTop: '8px', borderTop: '1px dashed rgba(220, 38, 38, 0.3)', fontSize: 'var(--text-xs)' }}>
+                <strong>Gợi ý xử lý nhanh (theo quy định của Google AI Studio):</strong>
+                <ul style={{ margin: '4px 0 0', paddingLeft: '1.2rem' }}>
+                  <li>
+                    <strong>Cách 1 (Miễn phí):</strong> Mở{' '}
+                    <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">
+                      aistudio.google.com/apikey
+                    </a>{' '}
+                    → nhấn <strong>Create API key</strong> → chọn <strong>Create API key in new project</strong> (không chọn lại Project Google Cloud cũ bị hạn chế free tier).
+                  </li>
+                  <li>
+                    <strong>Cách 2 (Giữ nguyên key hiện tại):</strong> Mở{' '}
+                    <a href="https://aistudio.google.com/billing" target="_blank" rel="noreferrer">
+                      aistudio.google.com/billing
+                    </a>{' '}
+                    và gắn tài khoản thanh toán (Cloud Billing) cho project đang liên kết với API Key này.
+                  </li>
+                </ul>
+              </div>
+            )}
+            {Array.isArray(testDiag.attempts) && testDiag.attempts.length > 0 && (
+              <div style={{ marginTop: '8px', fontSize: 'var(--text-xs)', color: 'var(--color-text-secondary)' }}>
+                <strong>Chuỗi model đã kiểm tra:</strong>{' '}
+                {testDiag.attempts.map((a) => `${a.model} (${a.ok ? 'OK' : a.code || 'Lỗi'})`).join(' → ')}
+              </div>
+            )}
+          </div>
+        )}
+
         {showGuide && (
           <div
             style={{
@@ -360,8 +435,8 @@ export default function GeminiAiTab({ onAlert, currentUser }) {
             <h4 style={{ margin: '0 0 8px' }}>Hướng dẫn tạo Gemini API Key</h4>
             <ol style={{ margin: 0, paddingLeft: '1.25rem' }}>
               <li>Truy cập <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Google AI Studio (aistudio.google.com/apikey)</a> và đăng nhập tài khoản Google.</li>
-              <li>Nhấn <strong>Create API key</strong>, chọn hoặc tạo Google Cloud Project mới.</li>
-              <li>Sao chép khóa dạng <code>AIza...</code>, dán vào ô <strong>Gemini API Key</strong> ở trên, nhấn <strong>Kiểm tra kết nối</strong> rồi bấm <strong>Lưu cấu hình AI</strong>.</li>
+              <li>Nhấn <strong>Create API key</strong> → ưu tiên chọn <strong>Create API key in new project</strong> (nếu dùng project cũ chưa bật thanh toán có thể bị Google báo lỗi <code>403 free tier is not available</code>).</li>
+              <li>Sao chép khóa (dạng <code>AIza...</code> hoặc <code>AQ...</code>), dán vào ô <strong>Gemini API Key</strong> ở trên, nhấn <strong>Kiểm tra kết nối</strong> rồi bấm <strong>Lưu cấu hình AI</strong>.</li>
             </ol>
           </div>
         )}

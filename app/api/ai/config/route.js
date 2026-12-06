@@ -36,6 +36,7 @@ export async function GET(request) {
       AI_SMART_FILTER_ENABLED: cfg.smartFilterEnabled ? 'true' : 'false',
       AI_INSIGHTS_ENABLED: cfg.insightsEnabled ? 'true' : 'false',
       AI_MASK_PII: cfg.maskPii ? 'true' : 'false',
+      AI_AUTO_FALLBACK: cfg.autoFallback ? 'true' : 'false',
       AI_DAILY_LIMIT: String(cfg.dailyLimit),
       models: GEMINI_MODELS,
       usage: {
@@ -75,6 +76,7 @@ export async function POST(request) {
     const smartFilterEnabled = body?.AI_SMART_FILTER_ENABLED === false || body?.AI_SMART_FILTER_ENABLED === 'false' ? 'false' : 'true';
     const insightsEnabled = body?.AI_INSIGHTS_ENABLED === false || body?.AI_INSIGHTS_ENABLED === 'false' ? 'false' : 'true';
     const maskPii = body?.AI_MASK_PII === false || body?.AI_MASK_PII === 'false' ? 'false' : 'true';
+    const autoFallback = body?.AI_AUTO_FALLBACK === false || body?.AI_AUTO_FALLBACK === 'false' ? 'false' : 'true';
 
     const parsedLimit = Number.parseInt(String(body?.AI_DAILY_LIMIT ?? '150'), 10);
     const dailyLimit = Number.isFinite(parsedLimit) && parsedLimit >= 0 ? String(parsedLimit) : '150';
@@ -97,6 +99,7 @@ export async function POST(request) {
       ['AI_SMART_FILTER_ENABLED', smartFilterEnabled],
       ['AI_INSIGHTS_ENABLED', insightsEnabled],
       ['AI_MASK_PII', maskPii],
+      ['AI_AUTO_FALLBACK', autoFallback],
       ['AI_DAILY_LIMIT', dailyLimit],
     ];
 

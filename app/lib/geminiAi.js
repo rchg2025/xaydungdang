@@ -1,5 +1,5 @@
 // =============================================
-// Server-side Gemini AI Integration & PII-Safe Analytics Helpers
+// Server-side Gemini AI Integration, Auto Model Fallback & PII-Safe Analytics
 // =============================================
 
 import { GoogleGenAI } from '@google/genai';
@@ -25,6 +25,11 @@ export const GEMINI_MODELS = [
     tier: 'fast',
   },
   {
+    id: 'gemini-3.1-flash-lite',
+    label: 'Gemini 3.1 Flash-Lite (Siêu nhẹ)',
+    tier: 'fast',
+  },
+  {
     id: 'gemini-4-argon',
     label: 'Gemini 4 Argon (Phân tích chuyên sâu nhanh)',
     tier: 'reasoning',
@@ -35,14 +40,46 @@ export const GEMINI_MODELS = [
     tier: 'frontier',
   },
   {
-    id: 'gemini-3.1-flash-lite',
-    label: 'Gemini 3.1 Flash-Lite (Siêu nhẹ)',
-    tier: 'fast',
+    id: 'gemini-4-carbon',
+    label: 'Gemini 4 Carbon (Suy luận phức tạp tối đa)',
+    tier: 'frontier',
+  },
+  {
+    id: 'gemma-4-31b-it',
+    label: 'Gemma 4 31B IT (Model mở dự phòng)',
+    tier: 'open',
+  },
+  {
+    id: 'gemma-4-26b-a4b-it',
+    label: 'Gemma 4 26B A4B IT (Model mở MoE dự phòng)',
+    tier: 'open',
   },
 ];
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-4-hydrogen';
 export const DEFAULT_FAST_MODEL = 'gemini-3.5-flash-lite';
+
+const FAST_PRIORITY_ORDER = [
+  'gemini-3.5-flash-lite',
+  'gemini-3.1-flash-lite',
+  'gemini-4-hydrogen',
+  'gemini-4-argon',
+  'gemini-4-neon',
+  'gemma-4-31b-it',
+  'gemma-4-26b-a4b-it',
+  'gemini-4-carbon',
+];
+
+const DEEP_PRIORITY_ORDER = [
+  'gemini-4-hydrogen',
+  'gemini-4-argon',
+  'gemini-4-neon',
+  'gemini-3.5-flash-lite',
+  'gemini-3.1-flash-lite',
+  'gemini-4-carbon',
+  'gemma-4-31b-it',
+  'gemma-4-26b-a4b-it',
+];
 
 const CONFIG_KEYS = [
   'GEMINI_ENABLED',
@@ -52,6 +89,7 @@ const CONFIG_KEYS = [
   'AI_SMART_FILTER_ENABLED',
   'AI_INSIGHTS_ENABLED',
   'AI_MASK_PII',
+  'AI_AUTO_FALLBACK',
   'AI_DAILY_LIMIT',
 ];
 
@@ -87,6 +125,7 @@ export async function getGeminiConfigMap() {
     smartFilterEnabled: map.AI_SMART_FILTER_ENABLED !== 'false',
     insightsEnabled: map.AI_INSIGHTS_ENABLED !== 'false',
     maskPii: map.AI_MASK_PII !== 'false',
+    autoFallback: map.AI_AUTO_FALLBACK !== 'false',
     dailyLimit: Number.isFinite(dailyLimitNum) && dailyLimitNum >= 0 ? dailyLimitNum : 150,
   };
 }
@@ -101,7 +140,6 @@ export function maskSecretValue(secret) {
 export async function getTodayAiUsageCount() {
   const parts = getVNDateParts(new Date());
   if (!parts) return 0;
-  // VN midnight in UTC (UTC+7 => subtract 7 hours)
   const vnMidnightUtc = new Date(Date.UTC(parts.year, parts.month - 1, parts.day, 0, 0, 0) - 7 * 60 * 60 * 1000);
   return prisma.auditLog.count({
     where: {
@@ -160,50 +198,319 @@ export function extractJsonFromText(rawText) {
     if (firstBrace !== -1 && lastBrace > firstBrace) {
       return JSON.parse(text.slice(firstBrace, lastBrace + 1));
     }
-    throw new Error('Không thể phân tích kết quả JSON từ Gemini AI.');
+    throw new Error('Không thể phân tích kết quả JSON hoàn chỉnh từ Gemini AI.');
   }
+}
+
+export function buildModelFallbackChain(primaryModel, { preferFast = false, autoFallback = true } = {}) {
+  const baseOrder = preferFast ? FAST_PRIORITY_ORDER : DEEP_PRIORITY_ORDER;
+  if (!autoFallback) {
+    return [primaryModel || baseOrder[0]];
+  }
+  const seen = new Set();
+  const chain = [];
+  for (const m of [primaryModel, ...baseOrder]) {
+    if (m && !seen.has(m)) {
+      seen.add(m);
+      chain.push(m);
+    }
+  }
+  return chain;
+}
+
+function classifyGeminiError(err) {
+  const msg = String(err?.message || err || '');
+  const lower = msg.toLowerCase();
+  if (
+    lower.includes('free tier is not available for this project') ||
+    lower.includes('free_tier_verification_required') ||
+    lower.includes('project-unavailable') ||
+    (lower.includes('403') && lower.includes('billing'))
+  ) {
+    return { code: 'PROJECT_FREE_TIER_UNAVAILABLE', stopAfterProbe: true, msg };
+  }
+  if (
+    lower.includes('api_key_invalid') ||
+    lower.includes('api key not valid') ||
+    lower.includes('api key expired')
+  ) {
+    return { code: 'INVALID_API_KEY', stopImmediate: true, msg };
+  }
+  if (lower.includes('429') || lower.includes('resource_exhausted') || lower.includes('quota')) {
+    return { code: 'RATE_LIMIT', msg };
+  }
+  if (lower.includes('404') || lower.includes('not found') || lower.includes('not supported')) {
+    return { code: 'MODEL_UNAVAILABLE', msg };
+  }
+  if (lower.includes('503') || lower.includes('unavailable') || lower.includes('overloaded')) {
+    return { code: 'SERVICE_UNAVAILABLE', msg };
+  }
+  return { code: 'MODEL_ERROR', msg };
+}
+
+export class GeminiExecutionError extends Error {
+  constructor(message, { errorCode = 'ALL_MODELS_FAILED', attempts = [], status = 502 } = {}) {
+    super(message);
+    this.name = 'GeminiExecutionError';
+    this.errorCode = errorCode;
+    this.attempts = attempts;
+    this.status = status;
+  }
+}
+
+function buildDiagnosticError(attempts, apiKey) {
+  const keyPrefix = String(apiKey || '').trim().slice(0, 6);
+  const testedList = attempts.map((a) => a.model).join(', ');
+  const codes = new Set(attempts.map((a) => a.code));
+
+  if (codes.has('INVALID_API_KEY')) {
+    return new GeminiExecutionError(
+      'Gemini API Key không hợp lệ hoặc đã hết hạn. Vui lòng tạo lại API Key mới trong Google AI Studio.',
+      { errorCode: 'INVALID_API_KEY', attempts, status: 400 }
+    );
+  }
+
+  if (codes.has('PROJECT_FREE_TIER_UNAVAILABLE')) {
+    return new GeminiExecutionError(
+      `Project Google Cloud chứa API Key (${keyPrefix}...) không khả dụng ở gói Free Tier nên mọi model (${testedList}) đều bị Google từ chối với mã 403. Cách khắc phục: (1) Vào Google AI Studio → Create API key → chọn tạo trong Project mới (New project) để lấy khóa mới, hoặc (2) Bật Cloud Billing cho project này tại aistudio.google.com/billing.`,
+      { errorCode: 'PROJECT_FREE_TIER_UNAVAILABLE', attempts, status: 403 }
+    );
+  }
+
+  const lastReason = attempts[attempts.length - 1]?.reason || 'Không rõ lỗi';
+  return new GeminiExecutionError(
+    `Đã tự động thử ${attempts.length} model (${testedList}) nhưng đều chưa nhận được phản hồi hoàn chỉnh. Lỗi gần nhất: ${lastReason}`,
+    { errorCode: 'ALL_MODELS_FAILED', attempts, status: 502 }
+  );
+}
+
+async function callSingleModelStructured(client, { model, systemInstruction, input, schema }) {
+  // 1. Primary path: Interactions API (GA v1) with JSON schema
+  try {
+    const interaction = await client.interactions.create({
+      model,
+      input,
+      system_instruction: systemInstruction,
+      store: false,
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema,
+      },
+    });
+    const raw = String(interaction.output_text || '').trim();
+    if (raw) {
+      return {
+        data: extractJsonFromText(raw),
+        interactionId: interaction.id || '',
+        status: interaction.status || 'completed',
+        endpoint: 'interactions',
+      };
+    }
+  } catch (interactionErr) {
+    const classified = classifyGeminiError(interactionErr);
+    if (classified.stopImmediate || classified.code === 'PROJECT_FREE_TIER_UNAVAILABLE') {
+      throw interactionErr;
+    }
+    // Fall through to models.generateContent for this model (e.g. Gemma 4 or interaction schema quirk)
+  }
+
+  // 2. Fallback path on same model: models.generateContent with responseJsonSchema
+  try {
+    const response = await client.models.generateContent({
+      model,
+      contents: input,
+      config: {
+        systemInstruction,
+        responseMimeType: 'application/json',
+        responseJsonSchema: schema,
+      },
+    });
+    const raw = String(response.text || '').trim();
+    if (raw) {
+      return {
+        data: extractJsonFromText(raw),
+        interactionId: '',
+        status: 'completed',
+        endpoint: 'generateContent',
+      };
+    }
+  } catch (genErr) {
+    const classified = classifyGeminiError(genErr);
+    if (classified.stopImmediate || classified.code === 'PROJECT_FREE_TIER_UNAVAILABLE') {
+      throw genErr;
+    }
+    // 3. Final fallback for open models (like Gemma 4) that may reject responseMimeType JSON enforcement
+    if (model.startsWith('gemma-')) {
+      const promptWithSchema = `${input}\n\nYÊU CẦU ĐỊNH DẠNG: Chỉ trả về duy nhất 1 JSON object hợp lệ khớp cấu trúc sau, không giải thích thêm:\n${JSON.stringify(schema)}`;
+      const plainResp = await client.models.generateContent({
+        model,
+        contents: promptWithSchema,
+        config: { systemInstruction },
+      });
+      const rawPlain = String(plainResp.text || '').trim();
+      return {
+        data: extractJsonFromText(rawPlain),
+        interactionId: '',
+        status: 'completed',
+        endpoint: 'generateContent-plain',
+      };
+    }
+    throw genErr;
+  }
+
+  throw new Error(`Model ${model} không trả về dữ liệu hoàn chỉnh.`);
 }
 
 export async function runStructuredGeminiInteraction({
   apiKey,
   model = DEFAULT_GEMINI_MODEL,
+  preferFast = false,
+  autoFallback = true,
   systemInstruction,
   input,
   schema,
+  validateData = null,
 }) {
   const client = new GoogleGenAI({ apiKey });
-  const interaction = await client.interactions.create({
-    model,
-    input,
-    system_instruction: systemInstruction,
-    store: false,
-    response_format: {
-      type: 'text',
-      mime_type: 'application/json',
-      schema,
-    },
-  });
+  const candidates = buildModelFallbackChain(model, { preferFast, autoFallback });
+  const attempts = [];
+  let projectTierFailures = 0;
 
-  const data = extractJsonFromText(interaction.output_text);
-  return {
-    data,
-    interactionId: interaction.id || '',
-    status: interaction.status || 'completed',
-  };
+  for (const candidateModel of candidates) {
+    try {
+      const result = await callSingleModelStructured(client, {
+        model: candidateModel,
+        systemInstruction,
+        input,
+        schema,
+      });
+
+      if (typeof validateData === 'function') {
+        const check = validateData(result.data);
+        if (!check?.ok) {
+          attempts.push({
+            model: candidateModel,
+            ok: false,
+            code: 'INCOMPLETE_OUTPUT',
+            reason: check?.reason || 'Phản hồi JSON chưa đầy đủ',
+          });
+          continue;
+        }
+      }
+
+      attempts.push({ model: candidateModel, ok: true, endpoint: result.endpoint });
+      return {
+        data: result.data,
+        modelUsed: candidateModel,
+        requestedModel: model,
+        fallbackUsed: candidateModel !== model,
+        attemptedModels: attempts,
+        interactionId: result.interactionId,
+        status: result.status,
+      };
+    } catch (err) {
+      const classified = classifyGeminiError(err);
+      attempts.push({
+        model: candidateModel,
+        ok: false,
+        code: classified.code,
+        reason: classified.msg.slice(0, 260),
+      });
+      if (classified.stopImmediate) {
+        break;
+      }
+      if (classified.code === 'PROJECT_FREE_TIER_UNAVAILABLE') {
+        projectTierFailures += 1;
+        // Probe at most 2 different model tiers before short-circuiting project billing block
+        if (projectTierFailures >= 2) {
+          break;
+        }
+      }
+    }
+  }
+
+  throw buildDiagnosticError(attempts, apiKey);
 }
 
-export async function testGeminiConnection(apiKey, model = DEFAULT_FAST_MODEL) {
+export async function testGeminiConnection(
+  apiKey,
+  model = DEFAULT_FAST_MODEL,
+  { autoFallback = true } = {}
+) {
   const client = new GoogleGenAI({ apiKey });
-  const interaction = await client.interactions.create({
-    model,
-    input: 'Trả về đúng chuỗi OK để xác nhận kết nối.',
-    system_instruction: 'Reply concisely with OK.',
-    store: false,
-  });
-  return {
-    text: String(interaction.output_text || '').trim(),
-    model,
-  };
+  const candidates = buildModelFallbackChain(model, { preferFast: true, autoFallback });
+  const attempts = [];
+  let projectTierFailures = 0;
+
+  for (const candidateModel of candidates) {
+    let raw = '';
+    try {
+      const interaction = await client.interactions.create({
+        model: candidateModel,
+        input: 'Trả về đúng chuỗi OK để xác nhận kết nối.',
+        system_instruction: 'Reply concisely with OK.',
+        store: false,
+      });
+      raw = String(interaction.output_text || '').trim();
+    } catch (interactionErr) {
+      const classified = classifyGeminiError(interactionErr);
+      if (classified.stopImmediate) {
+        attempts.push({ model: candidateModel, ok: false, code: classified.code, reason: classified.msg.slice(0, 260) });
+        break;
+      }
+      if (classified.code === 'PROJECT_FREE_TIER_UNAVAILABLE') {
+        attempts.push({ model: candidateModel, ok: false, code: classified.code, reason: classified.msg.slice(0, 260) });
+        projectTierFailures += 1;
+        if (projectTierFailures >= 2) break;
+        continue;
+      }
+
+      // Try models.generateContent on this candidate model as well
+      try {
+        const resp = await client.models.generateContent({
+          model: candidateModel,
+          contents: 'Trả về đúng chuỗi OK để xác nhận kết nối.',
+        });
+        raw = String(resp.text || '').trim();
+      } catch (genErr) {
+        const genClass = classifyGeminiError(genErr);
+        attempts.push({
+          model: candidateModel,
+          ok: false,
+          code: genClass.code,
+          reason: genClass.msg.slice(0, 260),
+        });
+        if (genClass.stopImmediate) break;
+        if (genClass.code === 'PROJECT_FREE_TIER_UNAVAILABLE') {
+          projectTierFailures += 1;
+          if (projectTierFailures >= 2) break;
+        }
+        continue;
+      }
+    }
+
+    if (raw) {
+      attempts.push({ model: candidateModel, ok: true });
+      return {
+        success: true,
+        text: raw,
+        model: candidateModel,
+        requestedModel: model,
+        fallbackUsed: candidateModel !== model,
+        attempts,
+      };
+    }
+
+    attempts.push({
+      model: candidateModel,
+      ok: false,
+      code: 'EMPTY_OUTPUT',
+      reason: 'Model không trả về nội dung.',
+    });
+  }
+
+  throw buildDiagnosticError(attempts, apiKey);
 }
 
 function getTodayVNDate() {
@@ -252,7 +559,6 @@ function getApplicantCurrentStepInfo(applicant) {
     };
   }
 
-  // Determine anchor date: active step's ngayCapNhat, or previous completed step's ngayCapNhat, or applicant.ngayTao
   const idx = ordered.findIndex((s) => s.soThuTu === active.soThuTu);
   const prevStep = idx > 0 ? ordered[idx - 1] : null;
   const lastDateStr = active.ngayCapNhat || prevStep?.ngayCapNhat || applicant?.ngayTao || '';
@@ -269,8 +575,6 @@ function getApplicantCurrentStepInfo(applicant) {
 
 /**
  * Compute aggregate bottleneck, expiry, and anonymized risk data from applicants.
- * Returns both AI-safe anonymized payloads (no CCCD/phone/email/name) and
- * a local hydration map so the authenticated Admin UI can inspect flagged cases.
  */
 export function buildBottleneckSnapshot(applicants = [], processTemplates = [], { maskPii = true } = {}) {
   const today = getTodayVNDate();
@@ -376,7 +680,6 @@ export function buildBottleneckSnapshot(applicants = [], processTemplates = [], 
         cbEntry.expiryRiskCount += 1;
       }
 
-      // Score urgency locally so we send top risk items cleanly within context
       let riskScore = 0;
       if (expStatus === 'expired') riskScore += 100;
       else if (expStatus === 'expiring_soon') riskScore += 60;

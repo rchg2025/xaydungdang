@@ -63,7 +63,12 @@ export default function SmartFilterBar({
       };
       onChange(nextFilters);
       setExpanded(true);
-      setAiMessage(res.explanation || 'Đã áp dụng bộ lọc từ câu hỏi AI.');
+      const fallbackTag = res.fallbackUsed
+        ? ` (tự động chuyển sang ${res.model})`
+        : res.model
+        ? ` (${res.model})`
+        : '';
+      setAiMessage((res.explanation || 'Đã áp dụng bộ lọc từ câu hỏi AI.') + fallbackTag);
     } catch (err) {
       setAiError(err.message || 'Không thể lọc bằng AI.');
     } finally {

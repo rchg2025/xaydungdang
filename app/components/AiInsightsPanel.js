@@ -125,7 +125,10 @@ export default function AiInsightsPanel({
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px', fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)' }}>
               <strong>📋 Nhận định tổng quan</strong>
-              <span>Ngày {result.generatedAtVN} · Model: {result.model}</span>
+              <span>
+                Ngày {result.generatedAtVN} · Model: {result.model}
+                {result.fallbackUsed ? ' (tự động chuyển dự phòng)' : ''}
+              </span>
             </div>
             <div>{insights.executiveSummary}</div>
           </div>

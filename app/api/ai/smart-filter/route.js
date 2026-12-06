@@ -2,6 +2,7 @@ import prisma from '../../../lib/prisma';
 import { resolveActor, recordAuditLog } from '../../../lib/auditLog';
 import {
   checkAiAvailability,
+  GeminiExecutionError,
   runStructuredGeminiInteraction,
 } from '../../../lib/geminiAi';
 import { DEFAULT_SMART_FILTERS, STATUS_FILTER_OPTIONS } from '../../../lib/applicantFilters';
@@ -102,13 +103,22 @@ export async function POST(request) {
       `Câu yêu cầu tìm kiếm của cán bộ: "${query}"`,
     ].join('\n');
 
-    const { data } = await runStructuredGeminiInteraction({
+    const aiResult = await runStructuredGeminiInteraction({
       apiKey: avail.config.apiKey,
       model: avail.config.fastModel,
+      preferFast: true,
+      autoFallback: avail.config.autoFallback,
       systemInstruction,
       input: promptInput,
       schema: SMART_FILTER_SCHEMA,
+      validateData: (parsed) => {
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          return { ok: false, reason: 'Dữ liệu lọc không phải JSON object hợp lệ.' };
+        }
+        return { ok: true };
+      },
     });
+    const { data, modelUsed, fallbackUsed, attemptedModels } = aiResult;
 
     const sanitizedFilters = {
       ...DEFAULT_SMART_FILTERS,
@@ -132,15 +142,23 @@ export async function POST(request) {
       entityName: 'Lọc thông minh AI',
       chiBoDangBo: actor.actorChiBo || '',
       actor,
-      summary: `Dùng AI lọc hồ sơ: "${query.slice(0, 100)}"`,
+      summary: `Dùng AI (${modelUsed}${fallbackUsed ? ', tự chuyển dự phòng' : ''}) lọc hồ sơ: "${query.slice(0, 100)}"`,
     });
 
     return Response.json({
       filters: sanitizedFilters,
       explanation: String(data?.explanation || 'Đã áp dụng bộ lọc từ yêu cầu ngôn ngữ tự nhiên.'),
-      model: avail.config.fastModel,
+      model: modelUsed,
+      fallbackUsed,
+      attemptedModels,
     });
   } catch (err) {
+    if (err instanceof GeminiExecutionError) {
+      return Response.json(
+        { error: err.message, errorCode: err.errorCode, attempts: err.attempts },
+        { status: err.status }
+      );
+    }
     return Response.json({ error: `Lỗi Lọc thông minh AI: ${err.message}` }, { status: 500 });
   }
 }

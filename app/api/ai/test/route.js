@@ -2,6 +2,7 @@ import { resolveActor } from '../../../lib/auditLog';
 import {
   DEFAULT_FAST_MODEL,
   GEMINI_MODELS,
+  GeminiExecutionError,
   getGeminiConfigMap,
   testGeminiConnection,
 } from '../../../lib/geminiAi';
@@ -22,6 +23,10 @@ export async function POST(request) {
     const cfg = await getGeminiConfigMap();
     const apiKey = String(body?.GEMINI_API_KEY || '').trim() || cfg.apiKey;
     const model = VALID_MODELS.has(body?.model) ? body.model : cfg.fastModel || DEFAULT_FAST_MODEL;
+    const autoFallback =
+      body?.autoFallback === undefined
+        ? cfg.autoFallback
+        : body.autoFallback === true || body.autoFallback === 'true';
 
     if (!apiKey) {
       return Response.json(
@@ -30,12 +35,30 @@ export async function POST(request) {
       );
     }
 
-    const res = await testGeminiConnection(apiKey, model);
+    const res = await testGeminiConnection(apiKey, model, { autoFallback });
+    const msg = res.fallbackUsed
+      ? `Model ${res.requestedModel} tạm không khả dụng, hệ thống đã tự động chuyển sang ${res.model} và kết nối thành công! ("${res.text}")`
+      : `Kết nối Gemini API thành công (${res.model})! Phản hồi: "${res.text || 'OK'}"`;
+
     return Response.json({
       success: true,
-      message: `Kết nối Gemini API thành công (${res.model})! Phản hồi: "${res.text || 'OK'}"`,
+      message: msg,
+      winningModel: res.model,
+      requestedModel: res.requestedModel,
+      fallbackUsed: res.fallbackUsed,
+      attempts: res.attempts,
     });
   } catch (err) {
+    if (err instanceof GeminiExecutionError) {
+      return Response.json(
+        {
+          error: err.message,
+          errorCode: err.errorCode,
+          attempts: err.attempts,
+        },
+        { status: err.status }
+      );
+    }
     return Response.json(
       { error: `Không thể kết nối Gemini API: ${err.message}` },
       { status: 400 }

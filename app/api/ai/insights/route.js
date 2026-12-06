@@ -3,6 +3,7 @@ import { resolveActor, recordAuditLog } from '../../../lib/auditLog';
 import {
   buildBottleneckSnapshot,
   checkAiAvailability,
+  GeminiExecutionError,
   runStructuredGeminiInteraction,
 } from '../../../lib/geminiAi';
 
@@ -120,13 +121,25 @@ export async function POST(request) {
       danhSachHoSoRuiRoCao: snapshot.topRiskForAi,
     };
 
-    const { data } = await runStructuredGeminiInteraction({
+    const aiResult = await runStructuredGeminiInteraction({
       apiKey: avail.config.apiKey,
       model: avail.config.defaultModel,
+      preferFast: false,
+      autoFallback: avail.config.autoFallback,
       systemInstruction,
       input: JSON.stringify(aiPayload),
       schema: INSIGHTS_SCHEMA,
+      validateData: (parsed) => {
+        if (!parsed || typeof parsed !== 'object') {
+          return { ok: false, reason: 'JSON phản hồi trống.' };
+        }
+        if (!String(parsed.executiveSummary || '').trim()) {
+          return { ok: false, reason: 'Thiếu nhận định tổng quan executiveSummary.' };
+        }
+        return { ok: true };
+      },
     });
+    const { data, modelUsed, fallbackUsed, attemptedModels } = aiResult;
 
     // Hydrate anonymized refIds locally on server for authorized admin UI
     const hydratedPriorityCases = (Array.isArray(data?.priorityCases) ? data.priorityCases : [])
@@ -184,12 +197,14 @@ export async function POST(request) {
       entityName: 'Radar Điểm nghẽn AI',
       chiBoDangBo: isThanhVien ? actor.actorChiBo || '' : '',
       actor,
-      summary: `Phân tích AI tiến độ ${applicants.length} hồ sơ (ẩn danh PII: ${avail.config.maskPii ? 'Bật' : 'Tắt'})`,
+      summary: `Phân tích AI (${modelUsed}${fallbackUsed ? ', tự chuyển dự phòng' : ''}) tiến độ ${applicants.length} hồ sơ (ẩn danh PII: ${avail.config.maskPii ? 'Bật' : 'Tắt'})`,
     });
 
     return Response.json({
       generatedAtVN: snapshot.generatedAtVN,
-      model: avail.config.defaultModel,
+      model: modelUsed,
+      fallbackUsed,
+      attemptedModels,
       piiMasked: avail.config.maskPii,
       metrics: {
         statusSummary: snapshot.statusSummary,
@@ -204,6 +219,12 @@ export async function POST(request) {
       },
     });
   } catch (err) {
+    if (err instanceof GeminiExecutionError) {
+      return Response.json(
+        { error: err.message, errorCode: err.errorCode, attempts: err.attempts },
+        { status: err.status }
+      );
+    }
     return Response.json({ error: `Lỗi Radar phân tích AI: ${err.message}` }, { status: 500 });
   }
 }

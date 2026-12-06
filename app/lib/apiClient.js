@@ -32,7 +32,12 @@ async function apiFetch(url, options = {}) {
     },
   });
   const data = await res.json();
-  if (!res.ok) throw new Error(data.error || 'Lỗi không xác định');
+  if (!res.ok) {
+    const err = new Error(data.error || 'Lỗi không xác định');
+    if (data.errorCode) err.errorCode = data.errorCode;
+    if (data.attempts) err.attempts = data.attempts;
+    throw err;
+  }
   return data;
 }
 
