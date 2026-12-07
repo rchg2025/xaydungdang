@@ -5,11 +5,13 @@ import { fetchGeminiAiStatus, updateProcessStepAPI, getCurrentStep } from '../li
 import { sendChiBoStatusNotification } from '../lib/emailService';
 import { STATUS_LABELS, STATUSES } from '../lib/constants';
 import { DEFAULT_SMART_FILTERS, filterApplicants, getApplicantStatus } from '../lib/applicantFilters';
+import { getProbationMeta } from '../lib/dateUtils';
 import SmartFilterBar from './SmartFilterBar';
 import SmartCombobox from './SmartCombobox';
 import Pagination, { DEFAULT_PAGE_SIZE } from './Pagination';
 import HistoryModal from './HistoryModal';
 import ProcessAiModals from './ProcessAiModals';
+import ApplicantDocumentsModal from './ApplicantDocumentsModal';
 
 // =============================================
 // Processes Tab — quản lý quy trình từng quần chúng
@@ -25,6 +27,8 @@ export default function ProcessesTab({ applicants, chiBoList = [], userIsAdmin, 
   const [aiStatus, setAiStatus] = useState({ enabled: false, configured: false, draftingEnabled: false, ocrEnabled: false });
   const [emailAiTarget, setEmailAiTarget] = useState(null);
   const [precheckTarget, setPrecheckTarget] = useState(null);
+  const [precheckSeedDocs, setPrecheckSeedDocs] = useState({ docIds: [], step: '' });
+  const [docApplicant, setDocApplicant] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -150,9 +154,36 @@ export default function ProcessesTab({ applicants, chiBoList = [], userIsAdmin, 
                     ) : (
                       <span className="status-badge status-dang_xu_ly">Bước {step}/{(a.quyTrinh || []).length} · {progress}%</span>
                     )}
+                    {(a.nguoiHuongDan1 || a.nguoiHuongDan2) && (
+                      <span>🤝 {[a.nguoiHuongDan1, a.nguoiHuongDan2].filter(Boolean).join(', ')}</span>
+                    )}
+                    {(() => {
+                      const pm = getProbationMeta(a);
+                      if (pm.status === 'overdue') {
+                        return <span className="status-badge status-huy_ho_so">⏰ Quá hạn 12th dự bị</span>;
+                      }
+                      if (pm.status === 'due_soon') {
+                        return <span className="status-badge status-da_gui">⏰ Còn {pm.daysRemaining}ng chuyển chính thức</span>;
+                      }
+                      if (pm.status === 'official') {
+                        return <span className="status-badge status-da_nhan_phan_hoi">🎖️ Chính thức ({pm.officialDate})</span>;
+                      }
+                      if (pm.dueDate) {
+                        return <span>🎖️ Dự bị → {pm.dueDate}</span>;
+                      }
+                      return null;
+                    })()}
                   </div>
                 </div>
                 <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-secondary"
+                    onClick={() => setDocApplicant(a)}
+                    title="Quản lý tệp hồ sơ PDF / ảnh chụp trên Google Drive"
+                  >
+                    📁 Hồ sơ số{(a._count?.documents || 0) > 0 ? ` (${a._count.documents})` : ''}
+                  </button>
                   {aiStatus.enabled && aiStatus.configured && aiStatus.draftingEnabled && (
                     <button
                       type="button"
@@ -167,8 +198,11 @@ export default function ProcessesTab({ applicants, chiBoList = [], userIsAdmin, 
                     <button
                       type="button"
                       className="btn btn-sm btn-secondary"
-                      onClick={() => setPrecheckTarget(a)}
-                      title="Tải file PDF/ảnh hồ sơ để Gemini AI tiền kiểm tính đầy đủ"
+                      onClick={() => {
+                        setPrecheckSeedDocs({ docIds: [], step: '' });
+                        setPrecheckTarget(a);
+                      }}
+                      title="Chọn tài liệu từ Drive hoặc tải file mới để Gemini AI tiền kiểm"
                     >
                       📋 Tiền kiểm AI
                     </button>
@@ -304,9 +338,27 @@ export default function ProcessesTab({ applicants, chiBoList = [], userIsAdmin, 
         emailApplicant={emailAiTarget}
         onCloseEmail={() => setEmailAiTarget(null)}
         precheckApplicant={precheckTarget}
+        initialPrecheckDocIds={precheckSeedDocs.docIds}
+        initialPrecheckStep={precheckSeedDocs.step}
         onClosePrecheck={() => setPrecheckTarget(null)}
         chiBoList={chiBoList}
         onAlert={onAlert}
+      />
+
+      <ApplicantDocumentsModal
+        applicant={docApplicant}
+        onClose={() => setDocApplicant(null)}
+        canPrecheck={Boolean(aiStatus.enabled && aiStatus.configured && aiStatus.ocrEnabled)}
+        onQuickPrecheck={(applicantObj, docIds, stepNumber) => {
+          setDocApplicant(null);
+          setPrecheckSeedDocs({
+            docIds: docIds || [],
+            step: stepNumber > 0 ? String(stepNumber) : '',
+          });
+          setPrecheckTarget(applicantObj);
+        }}
+        onAlert={onAlert}
+        onDocumentsChanged={() => onReload()}
       />
     </>
   );

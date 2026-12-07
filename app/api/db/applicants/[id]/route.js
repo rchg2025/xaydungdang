@@ -1,6 +1,6 @@
 // API: /api/db/applicants/[id] — GET, PUT, DELETE
 import prisma from '../../../../lib/prisma';
-import { normalizeDateInput, calculateExpiryDate } from '../../../../lib/dateUtils';
+import { normalizeDateInput, calculateExpiryDate, calculateProbationEndDate } from '../../../../lib/dateUtils';
 import { resolveActor, diffFields, recordAuditLog } from '../../../../lib/auditLog';
 import { ensureChiBoExists } from '../../../../lib/chiBoSync';
 
@@ -13,6 +13,12 @@ const APPLICANT_FIELD_LABELS = {
   chiBoDangBo: 'Chi bộ / Đảng bộ',
   thoiGianHocNhanThucDang: 'Thời gian học lớp nhận thức Đảng',
   thoiGianHetHanNhanThucDang: 'Thời gian hết hạn',
+  ngayKetNapDuBi: 'Ngày kết nạp (Dự bị)',
+  ngayChuyenChinhThucDuKien: 'Dự kiến chuyển chính thức (12 tháng)',
+  ngayChuyenChinhThuc: 'Ngày công nhận chính thức',
+  soTheDangQuyetDinh: 'Số QĐ / Thẻ Đảng',
+  nguoiHuongDan1: 'Đảng viên giúp đỡ 1',
+  nguoiHuongDan2: 'Đảng viên giúp đỡ 2',
   trangThaiDuyet: 'Trạng thái duyệt',
   lyDoTuChoi: 'Lý do từ chối',
 };
@@ -27,6 +33,9 @@ export async function GET(request, { params }) {
       include: {
         quyTrinh: {
           orderBy: { soThuTu: 'asc' }
+        },
+        _count: {
+          select: { documents: true }
         }
       }
     });
@@ -75,7 +84,7 @@ export async function PUT(request, { params }) {
 
     // Update applicant
     // Do not update quyTrinh from this endpoint, only base fields
-    const { quyTrinh, ...rawUpdateData } = body;
+    const { quyTrinh, documents, _count, ...rawUpdateData } = body;
     const updateData = { ...rawUpdateData };
     if (actor.actorRole === 'thanh_vien') {
       updateData.chiBoDangBo = actor.actorChiBo;
@@ -94,7 +103,7 @@ export async function PUT(request, { params }) {
       updateData.cccd = normalizedCccd;
     }
 
-    ['hoTen', 'soDienThoai', 'email', 'chiBoDangBo', 'lyDoTuChoi'].forEach((field) => {
+    ['hoTen', 'soDienThoai', 'email', 'chiBoDangBo', 'lyDoTuChoi', 'soTheDangQuyetDinh', 'nguoiHuongDan1', 'nguoiHuongDan2'].forEach((field) => {
       if (field in updateData && updateData[field] !== undefined && updateData[field] !== null) {
         updateData[field] = String(updateData[field]).trim();
       }
@@ -116,13 +125,28 @@ export async function PUT(request, { params }) {
     if ('thoiGianHocNhanThucDang' in updateData && !updateData.thoiGianHetHanNhanThucDang) {
       updateData.thoiGianHetHanNhanThucDang = calculateExpiryDate(updateData.thoiGianHocNhanThucDang);
     }
-    
+    if ('ngayKetNapDuBi' in updateData) {
+      updateData.ngayKetNapDuBi = normalizeDateInput(updateData.ngayKetNapDuBi);
+    }
+    if ('ngayChuyenChinhThucDuKien' in updateData) {
+      updateData.ngayChuyenChinhThucDuKien = normalizeDateInput(updateData.ngayChuyenChinhThucDuKien);
+    }
+    if ('ngayKetNapDuBi' in updateData && !updateData.ngayChuyenChinhThucDuKien) {
+      updateData.ngayChuyenChinhThucDuKien = calculateProbationEndDate(updateData.ngayKetNapDuBi, 12);
+    }
+    if ('ngayChuyenChinhThuc' in updateData) {
+      updateData.ngayChuyenChinhThuc = normalizeDateInput(updateData.ngayChuyenChinhThuc);
+    }
+
     const applicant = await prisma.applicant.update({
       where: { id },
       data: updateData,
       include: {
         quyTrinh: {
           orderBy: { soThuTu: 'asc' }
+        },
+        _count: {
+          select: { documents: true }
         }
       }
     });

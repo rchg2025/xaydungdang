@@ -6,6 +6,7 @@ import {
   formatDateDDMMYYYY,
   getEffectiveExpiryDate,
   getExpiryStatus,
+  getProbationMeta,
   parseFlexibleDate,
 } from '../lib/dateUtils';
 import {
@@ -570,24 +571,41 @@ export default function ReportTab({
                             {st === 'cho_xu_ly' && <span className="status-badge status-chua_bat_dau">Chờ xử lý</span>}
                           </td>
                           <td style={{ fontSize: 'var(--text-xs)', whiteSpace: 'nowrap' }}>
-                            {completion.isCompleted ? (
-                              completion.date ? (
-                                <div>
-                                  <div style={{ fontWeight: 600, color: '#10b981' }}>
-                                    {formatDateDDMMYYYY(completion.date)}
-                                  </div>
-                                  {completion.time && (
-                                    <div style={{ color: 'var(--color-text-muted)', fontSize: '11px' }}>
-                                      {completion.time}
+                            {(() => {
+                              const pm = getProbationMeta(a);
+                              return (
+                                <>
+                                  {completion.isCompleted ? (
+                                    completion.date ? (
+                                      <div>
+                                        <div style={{ fontWeight: 600, color: '#10b981' }}>
+                                          {formatDateDDMMYYYY(completion.date)}
+                                        </div>
+                                        {completion.time && (
+                                          <div style={{ color: 'var(--color-text-muted)', fontSize: '11px' }}>
+                                            {completion.time}
+                                          </div>
+                                        )}
+                                      </div>
+                                    ) : (
+                                      <span style={{ color: '#10b981' }}>Đã xong</span>
+                                    )
+                                  ) : (
+                                    <span style={{ color: 'var(--color-text-muted)' }}>—</span>
+                                  )}
+                                  {pm.status === 'official' && (
+                                    <div style={{ color: '#15803d', fontSize: '11px', marginTop: '2px' }}>
+                                      🎖️ Chính thức: {pm.officialDate}
                                     </div>
                                   )}
-                                </div>
-                              ) : (
-                                <span style={{ color: '#10b981' }}>Đã xong</span>
-                              )
-                            ) : (
-                              <span style={{ color: 'var(--color-text-muted)' }}>—</span>
-                            )}
+                                  {(pm.status === 'overdue' || pm.status === 'due_soon') && (
+                                    <div style={{ color: pm.status === 'overdue' ? '#dc2626' : '#d97706', fontSize: '11px', marginTop: '2px' }}>
+                                      ⏰ Hạn 12th: {pm.dueDate}
+                                    </div>
+                                  )}
+                                </>
+                              );
+                            })()}
                           </td>
                           <td style={{ fontSize: 'var(--text-xs)', whiteSpace: 'nowrap', color: 'var(--color-text-muted)' }}>
                             {formatDateDDMMYYYY(a.ngayTao)}

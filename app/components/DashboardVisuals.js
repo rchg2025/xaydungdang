@@ -709,6 +709,36 @@ export default function DashboardVisuals({
               );
             })}
           </div>
+
+          {stats.probationCounts && (
+            <div className="dashboard-expiry-list" style={{ marginTop: '0.85rem', paddingTop: '0.75rem', borderTop: '1px dashed var(--color-border)' }}>
+              <div className="dashboard-expiry-heading">Theo dõi Đảng viên Dự bị (12 tháng)</div>
+              <div className="dashboard-chip-row">
+                <button
+                  type="button"
+                  className={`dashboard-mini-pill ${filters.probationStatus === 'in_probation' ? 'active' : ''}`}
+                  onClick={() => updateField('probationStatus', filters.probationStatus === 'in_probation' ? '' : 'in_probation')}
+                >
+                  Đang dự bị: <strong>{(stats.probationCounts.in_probation || 0) + (stats.probationCounts.approaching || 0)}</strong>
+                </button>
+                <button
+                  type="button"
+                  className={`dashboard-mini-pill ${filters.probationStatus === 'due_or_overdue' ? 'active' : ''}`}
+                  style={((stats.probationCounts.due_soon || 0) + (stats.probationCounts.overdue || 0)) > 0 ? { borderColor: '#d97706', color: '#b45309' } : undefined}
+                  onClick={() => updateField('probationStatus', filters.probationStatus === 'due_or_overdue' ? '' : 'due_or_overdue')}
+                >
+                  Sắp / quá hạn 12th: <strong>{(stats.probationCounts.due_soon || 0) + (stats.probationCounts.overdue || 0)}</strong>
+                </button>
+                <button
+                  type="button"
+                  className={`dashboard-mini-pill ${filters.probationStatus === 'official' ? 'active' : ''}`}
+                  onClick={() => updateField('probationStatus', filters.probationStatus === 'official' ? '' : 'official')}
+                >
+                  Đã chính thức: <strong>{stats.probationCounts.official || 0}</strong>
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Top Chi bo / Dang bo Horizontal Bar Chart */}

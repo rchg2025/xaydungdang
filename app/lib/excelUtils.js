@@ -4,7 +4,14 @@
 
 import { STATUSES } from './constants';
 import { getApplicantStatus, getCompletionInfo } from './applicantFilters';
-import { normalizeDateInput, calculateExpiryDate, getEffectiveExpiryDate, getVNTodayISO, getVNDateString } from './dateUtils';
+import {
+  normalizeDateInput,
+  calculateExpiryDate,
+  getEffectiveExpiryDate,
+  getEffectiveProbationEndDate,
+  getVNTodayISO,
+  getVNDateString,
+} from './dateUtils';
 
 // ---- Tiêu đề cột xuất file ----
 const EXPORT_HEADERS = [
@@ -23,6 +30,12 @@ const EXPORT_HEADERS = [
   'Trạng Thái',
   'Ngày Hoàn Thành / Kết Nạp',
   'Giờ Cập Nhật Bước Cuối',
+  'Đảng viên giúp đỡ 1',
+  'Đảng viên giúp đỡ 2',
+  'Ngày kết nạp (Dự bị)',
+  'Hạn chuyển chính thức (12 tháng)',
+  'Ngày công nhận chính thức',
+  'Số QĐ / Thẻ Đảng',
 ];
 
 // Tiêu đề cột import (khớp mẫu mới)
@@ -92,6 +105,12 @@ export async function exportApplicantsToXlsx(applicants, label) {
       'Trạng Thái': getOverallStatus(a),
       'Ngày Hoàn Thành / Kết Nạp': completion.isCompleted ? normalizeDateInput(completion.date) : '',
       'Giờ Cập Nhật Bước Cuối': completion.isCompleted ? completion.time : '',
+      'Đảng viên giúp đỡ 1': a.nguoiHuongDan1 || '',
+      'Đảng viên giúp đỡ 2': a.nguoiHuongDan2 || '',
+      'Ngày kết nạp (Dự bị)': normalizeDateInput(a.ngayKetNapDuBi),
+      'Hạn chuyển chính thức (12 tháng)': getEffectiveProbationEndDate(a),
+      'Ngày công nhận chính thức': normalizeDateInput(a.ngayChuyenChinhThuc),
+      'Số QĐ / Thẻ Đảng': a.soTheDangQuyetDinh || '',
     };
   });
 
@@ -114,6 +133,12 @@ export async function exportApplicantsToXlsx(applicants, label) {
     { wch: 16 },  // Trạng Thái
     { wch: 24 },  // Ngày Hoàn Thành / Kết Nạp
     { wch: 20 },  // Giờ Cập Nhật Bước Cuối
+    { wch: 24 },  // Đảng viên giúp đỡ 1
+    { wch: 24 },  // Đảng viên giúp đỡ 2
+    { wch: 20 },  // Ngày kết nạp (Dự bị)
+    { wch: 26 },  // Hạn chuyển chính thức (12 tháng)
+    { wch: 24 },  // Ngày công nhận chính thức
+    { wch: 20 },  // Số QĐ / Thẻ Đảng
   ];
 
   // --- Sheet 2: Chi tiết quy trình ---

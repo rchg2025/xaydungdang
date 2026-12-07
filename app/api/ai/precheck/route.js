@@ -1,6 +1,7 @@
 import prisma from '../../../lib/prisma';
 import { resolveActor, recordAuditLog } from '../../../lib/auditLog';
-import { getEffectiveExpiryDate, getExpiryStatus } from '../../../lib/dateUtils';
+import { getEffectiveExpiryDate, getExpiryStatus, getProbationMeta } from '../../../lib/dateUtils';
+import { createDriveClient, downloadDriveFileBuffer } from '../../../lib/driveClient';
 import { STATUSES, STATUS_LABELS } from '../../../lib/constants';
 import {
   checkAiAvailability,
@@ -64,14 +65,34 @@ export async function POST(request) {
     const checklistNote = String(formData.get('checklistNote') || '').trim().slice(0, 400);
     const uploaded = formData.getAll('files').filter((f) => f && typeof f.arrayBuffer === 'function');
 
+    // Parse optional saved Google Drive document IDs
+    let driveDocIds = [];
+    const rawDriveIds = formData.getAll('driveDocIds');
+    for (const item of rawDriveIds) {
+      const s = String(item || '').trim();
+      if (!s) continue;
+      if (s.startsWith('[')) {
+        try {
+          const parsed = JSON.parse(s);
+          if (Array.isArray(parsed)) driveDocIds.push(...parsed.map((x) => String(x).trim()).filter(Boolean));
+        } catch {
+          // ignore malformed json
+        }
+      } else {
+        driveDocIds.push(s);
+      }
+    }
+    driveDocIds = [...new Set(driveDocIds)];
+
     if (!applicantId) {
       return Response.json({ error: 'Thiếu mã hồ sơ quần chúng.' }, { status: 400 });
     }
-    if (uploaded.length === 0) {
-      return Response.json({ error: 'Vui lòng đính kèm ít nhất 1 file PDF hoặc ảnh chụp hồ sơ.' }, { status: 400 });
+    const totalCount = uploaded.length + driveDocIds.length;
+    if (totalCount === 0) {
+      return Response.json({ error: 'Vui lòng đính kèm ít nhất 1 file từ máy hoặc chọn tài liệu đã lưu trên Drive.' }, { status: 400 });
     }
-    if (uploaded.length > MAX_FILES) {
-      return Response.json({ error: `Tối đa ${MAX_FILES} tệp cho mỗi lần tiền kiểm.` }, { status: 400 });
+    if (totalCount > MAX_FILES) {
+      return Response.json({ error: `Tối đa ${MAX_FILES} tệp cho mỗi lần tiền kiểm (bao gồm cả file từ Drive).` }, { status: 400 });
     }
 
     const encodedFiles = [];
@@ -87,12 +108,39 @@ export async function POST(request) {
       encodedFiles.push({ mimeType, base64: buf.toString('base64'), name: file.name || 'dossier' });
     }
 
-    const applicant = await prisma.applicant.findUnique({
-      where: { id: applicantId },
+    const applicant = await prisma.applicant.findFirst({
+      where: { id: applicantId, deletedAt: null },
       include: { quyTrinh: { orderBy: { soThuTu: 'asc' } } },
     });
     if (!applicant) {
       return Response.json({ error: 'Không tìm thấy hồ sơ quần chúng.' }, { status: 404 });
+    }
+
+    if (driveDocIds.length > 0) {
+      const dbDocs = await prisma.applicantDocument.findMany({
+        where: { id: { in: driveDocIds }, applicantId: applicant.id },
+      });
+      if (dbDocs.length !== driveDocIds.length) {
+        return Response.json({ error: 'Có tài liệu Drive không thuộc hồ sơ này hoặc đã bị xóa.' }, { status: 400 });
+      }
+      const { drive } = await createDriveClient({ readonly: true });
+      for (const doc of dbDocs) {
+        const downloaded = await downloadDriveFileBuffer(drive, doc.driveFileId);
+        const mimeType = ALLOWED_MIME.has(downloaded.mimeType)
+          ? downloaded.mimeType
+          : String(doc.mimeType || '').toLowerCase();
+        if (!ALLOWED_MIME.has(mimeType)) {
+          return Response.json({ error: `Tài liệu "${doc.tenTaiLieu}" trên Drive không phải PDF/JPG/PNG/WEBP.` }, { status: 400 });
+        }
+        if (downloaded.buffer.length > MAX_FILE_BYTES) {
+          return Response.json({ error: `Tài liệu "${doc.tenTaiLieu}" trên Drive vượt quá 8 MB để AI xử lý trực tiếp.` }, { status: 400 });
+        }
+        encodedFiles.push({
+          mimeType,
+          base64: downloaded.buffer.toString('base64'),
+          name: `${doc.tenTaiLieu} (${doc.fileName})`,
+        });
+      }
     }
 
     const ordered = applicant.quyTrinh || [];
@@ -102,6 +150,7 @@ export async function POST(request) {
 
     const effExpiry = getEffectiveExpiryDate(applicant);
     const expStatus = getExpiryStatus(effExpiry);
+    const probationMeta = getProbationMeta(applicant);
 
     const dbProfile = {
       hoTen: applicant.hoTen,
@@ -111,6 +160,11 @@ export async function POST(request) {
       thoiGianHocNhanThucDang: applicant.thoiGianHocNhanThucDang || '',
       thoiGianHetHanNhanThucDang: effExpiry || '',
       tinhTrangHanNhanThucDang: expStatus,
+      nguoiHuongDan1: applicant.nguoiHuongDan1 || '',
+      nguoiHuongDan2: applicant.nguoiHuongDan2 || '',
+      ngayKetNapDuBi: applicant.ngayKetNapDuBi || '',
+      ngayChuyenChinhThucDuKien: probationMeta.dueDate || '',
+      tinhTrangDuBi: probationMeta.status,
       buocDangKiemTra: stepObj ? `Bước ${stepObj.soThuTu}/${ordered.length}: ${stepObj.tenQuyTrinh}` : 'Tổng thể hồ sơ',
       trangThaiBuoc: stepObj ? STATUS_LABELS[stepObj.trangThai] || stepObj.trangThai : '',
       yeuCauBoSungCanBo: checklistNote,

@@ -4,7 +4,7 @@
 
 import { STATUSES } from './constants';
 import { getCurrentStep } from './apiClient';
-import { getEffectiveExpiryDate, getExpiryStatus } from './dateUtils';
+import { getEffectiveExpiryDate, getExpiryStatus, getProbationMeta } from './dateUtils';
 import { matchesSmartVietnamese, normalizeVietnamese } from './textUtils';
 
 export const DEFAULT_SMART_FILTERS = {
@@ -14,6 +14,7 @@ export const DEFAULT_SMART_FILTERS = {
   step: '',
   hocNhanThuc: '',
   hanNhanThuc: '',
+  probationStatus: '',
   dateFrom: '',
   dateTo: '',
   completedFrom: '',
@@ -117,6 +118,7 @@ export function filterApplicants(applicants, filters = DEFAULT_SMART_FILTERS) {
     step = '',
     hocNhanThuc = '',
     hanNhanThuc = '',
+    probationStatus = '',
     dateFrom = '',
     dateTo = '',
     completedFrom = '',
@@ -131,7 +133,9 @@ export function filterApplicants(applicants, filters = DEFAULT_SMART_FILTERS) {
       const matchChiBo = matchesSmartVietnamese(a.chiBoDangBo, normSearch);
       const matchSdt = (a.soDienThoai || '').toLowerCase().includes(normSearch);
       const matchEmail = (a.email || '').toLowerCase().includes(normSearch);
-      if (!matchName && !matchCccd && !matchChiBo && !matchSdt && !matchEmail) return false;
+      const matchMentor = matchesSmartVietnamese(a.nguoiHuongDan1 || '', normSearch) || matchesSmartVietnamese(a.nguoiHuongDan2 || '', normSearch);
+      const matchDecision = (a.soTheDangQuyetDinh || '').toLowerCase().includes(normSearch);
+      if (!matchName && !matchCccd && !matchChiBo && !matchSdt && !matchEmail && !matchMentor && !matchDecision) return false;
     }
 
     if (chiBo) {
@@ -155,6 +159,15 @@ export function filterApplicants(applicants, filters = DEFAULT_SMART_FILTERS) {
       if (expStatus !== hanNhanThuc) return false;
     }
 
+    if (probationStatus) {
+      const pm = getProbationMeta(a);
+      if (probationStatus === 'due_or_overdue') {
+        if (pm.status !== 'due_soon' && pm.status !== 'overdue') return false;
+      } else if (pm.status !== probationStatus) {
+        return false;
+      }
+    }
+
     if (dateFrom && (a.ngayTao || '') < dateFrom) return false;
     if (dateTo && (a.ngayTao || '') > dateTo) return false;
 
@@ -176,6 +189,7 @@ export function countActiveSmartFilters(filters = DEFAULT_SMART_FILTERS) {
     (filters.step ? 1 : 0) +
     (filters.hocNhanThuc ? 1 : 0) +
     (filters.hanNhanThuc ? 1 : 0) +
+    (filters.probationStatus ? 1 : 0) +
     (filters.dateFrom ? 1 : 0) +
     (filters.dateTo ? 1 : 0) +
     (filters.completedFrom ? 1 : 0) +
@@ -214,6 +228,7 @@ export function computeApplicantDashboardStats(applicants = [], templates = []) 
   let daHoc = 0;
   let chuaHoc = 0;
   const hanNhanThuc = { valid: 0, expiring_soon: 0, expired: 0, none: 0 };
+  const probationCounts = { in_probation: 0, approaching: 0, due_soon: 0, overdue: 0, official: 0, none: 0 };
   const chiBoMap = new Map();
 
   applicants.forEach((a) => {
@@ -238,6 +253,9 @@ export function computeApplicantDashboardStats(applicants = [], templates = []) 
 
     const expStatus = getExpiryStatus(getEffectiveExpiryDate(a));
     hanNhanThuc[expStatus] = (hanNhanThuc[expStatus] || 0) + 1;
+
+    const probStatus = getProbationMeta(a).status;
+    probationCounts[probStatus] = (probationCounts[probStatus] || 0) + 1;
 
     const cbName = (a.chiBoDangBo || 'Chưa phân loại').trim();
     if (!chiBoMap.has(cbName)) {
@@ -306,6 +324,7 @@ export function computeApplicantDashboardStats(applicants = [], templates = []) 
     avgProgress: tongSo > 0 ? Math.round(totalProgressSum / tongSo) : 0,
     hocNhanThuc: { daHoc, chuaHoc },
     hanNhanThuc,
+    probationCounts,
     stepStats,
     chiBoStats,
   };

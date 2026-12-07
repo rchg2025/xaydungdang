@@ -20,8 +20,10 @@ import {
   formatDateDDMMYYYY,
   normalizeDateInput,
   calculateExpiryDate,
+  calculateProbationEndDate,
   getEffectiveExpiryDate,
   getExpiryStatus,
+  getProbationMeta,
 } from '../lib/dateUtils';
 import { exportApplicantsToXlsx, exportImportTemplate, parseXlsxFile } from '../lib/excelUtils';
 import { sendChiBoStatusNotification } from '../lib/emailService';
@@ -31,6 +33,7 @@ import ProcessTimeline from './ProcessTimeline';
 import Pagination, { DEFAULT_PAGE_SIZE } from './Pagination';
 import HistoryModal from './HistoryModal';
 import TrashModal from './TrashModal';
+import ApplicantDocumentsModal from './ApplicantDocumentsModal';
 
 // =============================================
 // Applicant Tab
@@ -60,6 +63,7 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
   const [selectedApplicant, setSelectedApplicant] = useState(null);
   const [historyTarget, setHistoryTarget] = useState(null);
   const [showTrashModal, setShowTrashModal] = useState(false);
+  const [docApplicant, setDocApplicant] = useState(null);
 
   // Bulk selection & actions
   const [selectedIds, setSelectedIds] = useState([]);
@@ -93,6 +97,12 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
     chiBoDangBo: '',
     thoiGianHocNhanThucDang: '',
     thoiGianHetHanNhanThucDang: '',
+    ngayKetNapDuBi: '',
+    ngayChuyenChinhThucDuKien: '',
+    ngayChuyenChinhThuc: '',
+    soTheDangQuyetDinh: '',
+    nguoiHuongDan1: '',
+    nguoiHuongDan2: '',
   });
   const [aiStatus, setAiStatus] = useState({ enabled: false, configured: false, ocrEnabled: false });
   const [ocrLoading, setOcrLoading] = useState(false);
@@ -268,6 +278,12 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
       chiBoDangBo: isThanhVien ? currentUser.chiBoDangBo : '',
       thoiGianHocNhanThucDang: '',
       thoiGianHetHanNhanThucDang: '',
+      ngayKetNapDuBi: '',
+      ngayChuyenChinhThucDuKien: '',
+      ngayChuyenChinhThuc: '',
+      soTheDangQuyetDinh: '',
+      nguoiHuongDan1: '',
+      nguoiHuongDan2: '',
     });
     setShowApplicantModal(true);
   };
@@ -284,6 +300,12 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
       chiBoDangBo: a.chiBoDangBo || '',
       thoiGianHocNhanThucDang: normalizeDateInput(a.thoiGianHocNhanThucDang),
       thoiGianHetHanNhanThucDang: getEffectiveExpiryDate(a),
+      ngayKetNapDuBi: normalizeDateInput(a.ngayKetNapDuBi),
+      ngayChuyenChinhThucDuKien: normalizeDateInput(a.ngayChuyenChinhThucDuKien) || calculateProbationEndDate(a.ngayKetNapDuBi, 12),
+      ngayChuyenChinhThuc: normalizeDateInput(a.ngayChuyenChinhThuc),
+      soTheDangQuyetDinh: a.soTheDangQuyetDinh || '',
+      nguoiHuongDan1: a.nguoiHuongDan1 || '',
+      nguoiHuongDan2: a.nguoiHuongDan2 || '',
     });
     setShowApplicantModal(true);
   };
@@ -678,6 +700,43 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
                                 {stepInfo.name}
                               </span>
                             )}
+                            {(() => {
+                              const pm = getProbationMeta(a);
+                              if (pm.status === 'overdue') {
+                                return (
+                                  <span className="status-badge status-huy_ho_so" style={{ fontSize: '10px', marginTop: '3px' }}>
+                                    ⏰ Quá hạn 12th dự bị ({pm.dueDate})
+                                  </span>
+                                );
+                              }
+                              if (pm.status === 'due_soon') {
+                                return (
+                                  <span className="status-badge" style={{ fontSize: '10px', marginTop: '3px', backgroundColor: 'var(--color-warning-bg)', color: 'var(--color-warning)' }}>
+                                    ⏰ Sắp chuyển chính thức (còn {pm.daysRemaining} ngày)
+                                  </span>
+                                );
+                              }
+                              if (pm.status === 'official') {
+                                return (
+                                  <span className="status-badge status-da_nhan_phan_hoi" style={{ fontSize: '10px', marginTop: '3px' }}>
+                                    🎖️ Chính thức ({pm.officialDate})
+                                  </span>
+                                );
+                              }
+                              if (pm.status === 'in_probation' || pm.status === 'approaching') {
+                                return (
+                                  <span style={{ fontSize: '10px', color: 'var(--color-text-muted)', marginTop: '2px' }}>
+                                    🎖️ Dự bị đến {pm.dueDate}
+                                  </span>
+                                );
+                              }
+                              return null;
+                            })()}
+                            {(a.nguoiHuongDan1 || a.nguoiHuongDan2) && (
+                              <span style={{ fontSize: '10px', color: 'var(--color-text-muted)' }}>
+                                🤝 ĐV hướng dẫn: {[a.nguoiHuongDan1, a.nguoiHuongDan2].filter(Boolean).join(', ')}
+                              </span>
+                            )}
                           </div>
                         )}
                       </td>
@@ -701,6 +760,13 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
                               {canEditProcess ? '📋' : '👁️'}
                             </button>
                           )}
+                          <button
+                            className="btn btn-sm btn-secondary"
+                            onClick={() => setDocApplicant(a)}
+                            title="Mở Kho tài liệu số Google Drive của hồ sơ"
+                          >
+                            📁{(a._count?.documents || 0) > 0 ? ` ${a._count.documents}` : ''}
+                          </button>
                           <button
                             className="btn btn-sm btn-secondary"
                             onClick={() => setHistoryTarget({
@@ -849,6 +915,93 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
                       onChange={e => setFormData({ ...formData, thoiGianHetHanNhanThucDang: e.target.value })}
                       placeholder="dd/mm/yyyy (tự động tính)"
                     />
+                  </div>
+                </div>
+
+                {/* Dự bị 12 tháng & Đảng viên hướng dẫn */}
+                <div
+                  style={{
+                    marginTop: '0.75rem',
+                    paddingTop: '0.75rem',
+                    borderTop: '1px dashed var(--color-border)',
+                  }}
+                >
+                  <div style={{ fontSize: 'var(--text-xs)', fontWeight: 700, color: 'var(--color-primary)', marginBottom: '0.6rem' }}>
+                    🎖️ Theo dõi Kết nạp Dự bị (12 tháng) &amp; Đảng viên giúp đỡ
+                  </div>
+                  <div className="form-row">
+                    <div className="form-group">
+                      <label>Đảng viên chính thức giúp đỡ 1</label>
+                      <input
+                        type="text"
+                        className="form-input"
+                        value={formData.nguoiHuongDan1}
+                        onChange={(e) => setFormData({ ...formData, nguoiHuongDan1: e.target.value })}
+                        placeholder="Họ tên Đảng viên giúp đỡ 1"
+                      />
+                    </div>
+                    <div className="form-group">
+                      <label>Đảng viên chính thức giúp đỡ 2</label>
+                      <input
+                        type="text"
+                        className="form-input"
+                        value={formData.nguoiHuongDan2}
+                        onChange={(e) => setFormData({ ...formData, nguoiHuongDan2: e.target.value })}
+                        placeholder="Họ tên Đảng viên giúp đỡ 2"
+                      />
+                    </div>
+                  </div>
+                  <div className="form-row">
+                    <div className="form-group">
+                      <label>Ngày kết nạp (Đảng viên dự bị)</label>
+                      <input
+                        type="text"
+                        className="form-input"
+                        value={formData.ngayKetNapDuBi}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          const autoDue = calculateProbationEndDate(val, 12);
+                          setFormData({
+                            ...formData,
+                            ngayKetNapDuBi: val,
+                            ngayChuyenChinhThucDuKien: autoDue || formData.ngayChuyenChinhThucDuKien,
+                          });
+                        }}
+                        placeholder="dd/mm/yyyy"
+                      />
+                    </div>
+                    <div className="form-group">
+                      <label>Dự kiến chuyển chính thức (+12 tháng)</label>
+                      <input
+                        type="text"
+                        className="form-input"
+                        value={formData.ngayChuyenChinhThucDuKien}
+                        onChange={(e) => setFormData({ ...formData, ngayChuyenChinhThucDuKien: e.target.value })}
+                        placeholder="dd/mm/yyyy (tự động +12 tháng)"
+                      />
+                    </div>
+                  </div>
+                  <div className="form-row">
+                    <div className="form-group">
+                      <label>Ngày công nhận chính thức (nếu đã xét)</label>
+                      <input
+                        type="text"
+                        className="form-input"
+                        value={formData.ngayChuyenChinhThuc}
+                        onChange={(e) => setFormData({ ...formData, ngayChuyenChinhThuc: e.target.value })}
+                        placeholder="dd/mm/yyyy"
+                      />
+                    </div>
+                    <div className="form-group">
+                      <label>Số Quyết định / Số thẻ Đảng</label>
+                      <input
+                        type="text"
+                        className="form-input"
+                        value={formData.soTheDangQuyetDinh}
+                        onChange={(e) => setFormData({ ...formData, soTheDangQuyetDinh: e.target.value })}
+                        placeholder="VD: 123-QĐ/ĐU"
+                      />
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1180,6 +1333,15 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
         userIsAdmin={userIsAdmin}
         onAlert={onAlert}
         onRestored={() => onReload()}
+      />
+
+      {/* ====== DIGITAL DOSSIER GOOGLE DRIVE MODAL ====== */}
+      <ApplicantDocumentsModal
+        applicant={docApplicant}
+        onClose={() => setDocApplicant(null)}
+        canPrecheck={false}
+        onAlert={onAlert}
+        onDocumentsChanged={() => onReload()}
       />
     </>
   );

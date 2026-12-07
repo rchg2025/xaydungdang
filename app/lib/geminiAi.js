@@ -8,6 +8,7 @@ import { STATUSES, STATUS_LABELS } from './constants';
 import {
   getEffectiveExpiryDate,
   getExpiryStatus,
+  getProbationMeta,
   getVNDateParts,
   parseFlexibleDate,
 } from './dateUtils';
@@ -835,6 +836,7 @@ export function buildBottleneckSnapshot(applicants = [], processTemplates = [], 
   };
 
   const expirySummary = { valid: 0, expiringSoon: 0, expired: 0, none: 0 };
+  const probationSummary = { inProbation: 0, approaching: 0, dueSoon: 0, overdue: 0, official: 0 };
 
   const stepMap = new Map();
   for (const tpl of processTemplates) {
@@ -871,6 +873,13 @@ export function buildBottleneckSnapshot(applicants = [], processTemplates = [], 
 
     const parsedExp = parseFlexibleDate(effExpiry);
     const daysUntilExpiry = parsedExp ? diffDaysBetween(today, parsedExp.date) : null;
+
+    const probation = getProbationMeta(a);
+    if (probation.status === 'official') probationSummary.official += 1;
+    else if (probation.status === 'overdue') probationSummary.overdue += 1;
+    else if (probation.status === 'due_soon') probationSummary.dueSoon += 1;
+    else if (probation.status === 'approaching') probationSummary.approaching += 1;
+    else if (probation.status === 'in_probation') probationSummary.inProbation += 1;
 
     const stepInfo = getApplicantCurrentStepInfo(a);
     const parsedStepDate = parseFlexibleDate(stepInfo.lastDateStr) || parseFlexibleDate(a.ngayTao);
@@ -922,13 +931,15 @@ export function buildBottleneckSnapshot(applicants = [], processTemplates = [], 
           cbEntry.staleCount += 1;
         }
       }
-      if (expStatus === 'expired' || expStatus === 'expiring_soon') {
+      if (expStatus === 'expired' || expStatus === 'expiring_soon' || probation.status === 'overdue' || probation.status === 'due_soon') {
         cbEntry.expiryRiskCount += 1;
       }
 
       let riskScore = 0;
       if (expStatus === 'expired') riskScore += 100;
       else if (expStatus === 'expiring_soon') riskScore += 60;
+      if (probation.status === 'overdue') riskScore += 95;
+      else if (probation.status === 'due_soon') riskScore += 55;
       if (daysInStep !== null && daysInStep >= 30) riskScore += 45 + Math.min(daysInStep, 180) / 10;
       else if (daysInStep !== null && daysInStep >= 14) riskScore += 20;
       if (a.trangThaiDuyet === 'cho_duyet') riskScore += 15;
@@ -1004,6 +1015,7 @@ export function buildBottleneckSnapshot(applicants = [], processTemplates = [], 
     generatedAtVN: getVNDateParts(new Date())?.dmyStr || '',
     statusSummary,
     expirySummary,
+    probationSummary,
     stepBottlenecks,
     chiBoMetrics,
     topRiskForAi,

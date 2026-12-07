@@ -194,3 +194,63 @@ export function getExpiryStatus(expiryStr) {
   if (diffDays <= 180) return 'expiring_soon';
   return 'valid';
 }
+
+/**
+ * Add calendar months (default +12 months for party probation period) formatted as dd/mm/yyyy.
+ */
+export function calculateProbationEndDate(val, months = 12) {
+  const parsed = parseFlexibleDate(val);
+  if (!parsed) return '';
+
+  const totalMonths = (parsed.month - 1) + months;
+  const targetYear = parsed.year + Math.floor(totalMonths / 12);
+  const targetMonth = (totalMonths % 12) + 1;
+  const maxDayInMonth = new Date(targetYear, targetMonth, 0).getDate();
+  const targetDay = Math.min(parsed.day, maxDayInMonth);
+
+  return `${pad2(targetDay)}/${pad2(targetMonth)}/${targetYear}`;
+}
+
+export function getEffectiveProbationEndDate(applicant) {
+  const stored = normalizeDateInput(applicant?.ngayChuyenChinhThucDuKien);
+  if (stored) return stored;
+  return calculateProbationEndDate(applicant?.ngayKetNapDuBi, 12);
+}
+
+/**
+ * Compute probationary lifecycle status in Asia/Ho_Chi_Minh (UTC+7):
+ * - 'official': already became official member (ngayChuyenChinhThuc set)
+ * - 'overdue': past expected transfer date without official date
+ * - 'due_soon': <= 30 days remaining until 12-month mark
+ * - 'approaching': 31..90 days remaining
+ * - 'in_probation': > 90 days remaining
+ * - 'none': not yet admitted as probationary member
+ */
+export function getProbationMeta(applicant) {
+  const officialDate = normalizeDateInput(applicant?.ngayChuyenChinhThuc);
+  const startDate = normalizeDateInput(applicant?.ngayKetNapDuBi);
+  const dueDate = getEffectiveProbationEndDate(applicant);
+
+  if (officialDate) {
+    return { status: 'official', startDate, dueDate, officialDate, daysRemaining: null };
+  }
+
+  const parsedDue = parseFlexibleDate(dueDate);
+  if (!parsedDue) {
+    if (startDate) {
+      return { status: 'in_probation', startDate, dueDate: '', officialDate: '', daysRemaining: null };
+    }
+    return { status: 'none', startDate: '', dueDate: '', officialDate: '', daysRemaining: null };
+  }
+
+  const vnNow = getVNDateParts(new Date());
+  const today = new Date(vnNow.year, vnNow.month - 1, vnNow.day);
+  const diffDays = Math.floor((parsedDue.date - today) / (1000 * 60 * 60 * 24));
+
+  let status = 'in_probation';
+  if (diffDays < 0) status = 'overdue';
+  else if (diffDays <= 30) status = 'due_soon';
+  else if (diffDays <= 90) status = 'approaching';
+
+  return { status, startDate, dueDate, officialDate: '', daysRemaining: diffDays };
+}

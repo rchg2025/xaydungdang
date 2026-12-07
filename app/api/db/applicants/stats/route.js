@@ -20,6 +20,7 @@ export async function GET(request) {
     const step = (searchParams.get('step') || '').trim();
     const hocNhanThuc = (searchParams.get('hocNhanThuc') || '').trim();
     const hanNhanThuc = (searchParams.get('hanNhanThuc') || '').trim();
+    const probationStatus = (searchParams.get('probationStatus') || '').trim();
     const dateFrom = (searchParams.get('dateFrom') || '').trim();
     const dateTo = (searchParams.get('dateTo') || '').trim();
 
@@ -31,6 +32,9 @@ export async function GET(request) {
           ngayTao: true,
           thoiGianHocNhanThucDang: true,
           thoiGianHetHanNhanThucDang: true,
+          ngayKetNapDuBi: true,
+          ngayChuyenChinhThucDuKien: true,
+          ngayChuyenChinhThuc: true,
           quyTrinh: {
             orderBy: { soThuTu: 'asc' },
             select: {
@@ -57,6 +61,7 @@ export async function GET(request) {
       step,
       hocNhanThuc,
       hanNhanThuc,
+      probationStatus,
       dateFrom,
       dateTo,
     };

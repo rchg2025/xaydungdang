@@ -388,13 +388,16 @@ export async function ocrApplicantDocument(file) {
   return data;
 }
 
-export async function precheckApplicantDossier({ applicantId, stepNumber, checklistNote, files }) {
+export async function precheckApplicantDossier({ applicantId, stepNumber, checklistNote, files, driveDocIds }) {
   const formData = new FormData();
   formData.append('applicantId', applicantId);
   if (stepNumber) formData.append('stepNumber', String(stepNumber));
   if (checklistNote) formData.append('checklistNote', checklistNote);
   for (const f of files || []) {
     formData.append('files', f);
+  }
+  if (Array.isArray(driveDocIds) && driveDocIds.length > 0) {
+    formData.append('driveDocIds', JSON.stringify(driveDocIds));
   }
   const res = await fetch('/api/ai/precheck', {
     method: 'POST',
@@ -408,6 +411,42 @@ export async function precheckApplicantDossier({ applicantId, stepNumber, checkl
     throw err;
   }
   return data;
+}
+
+// =============================================
+// DIGITAL DOSSIER DOCUMENTS (GOOGLE DRIVE)
+// =============================================
+export async function fetchApplicantDocumentsAPI(applicantId) {
+  return apiFetch(`${API}/applicants/${encodeURIComponent(applicantId)}/documents`);
+}
+
+export async function uploadApplicantDocumentAPI(applicantId, { file, tenTaiLieu, loaiTaiLieu, soThuTu = 0 }) {
+  const formData = new FormData();
+  formData.append('file', file);
+  if (tenTaiLieu) formData.append('tenTaiLieu', tenTaiLieu);
+  if (loaiTaiLieu) formData.append('loaiTaiLieu', loaiTaiLieu);
+  formData.append('soThuTu', String(soThuTu || 0));
+
+  const res = await fetch(`${API}/applicants/${encodeURIComponent(applicantId)}/documents`, {
+    method: 'POST',
+    headers: getActorHeaders(),
+    body: formData,
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Tải tài liệu lên Drive thất bại');
+  return data;
+}
+
+export async function deleteApplicantDocumentAPI(applicantId, docId) {
+  return apiFetch(
+    `${API}/applicants/${encodeURIComponent(applicantId)}/documents?docId=${encodeURIComponent(docId)}`,
+    { method: 'DELETE' }
+  );
+}
+
+export function getApplicantDocumentFileUrl(docId, { download = false } = {}) {
+  if (!docId) return '';
+  return `/api/drive/file/${encodeURIComponent(docId)}${download ? '?download=1' : ''}`;
 }
 
 export async function fetchKnowledgeDocs() {

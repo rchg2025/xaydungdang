@@ -67,14 +67,42 @@ model Applicant {
   ngayTao                    String
   trangThaiDuyet             String        @default("da_duyet") // cho_duyet, da_duyet, tu_choi
   lyDoTuChoi                 String?       @default("")
-  nguoiTaoEmail              String?       @default("")
+  nguoiTaoEmail              String?             @default("")
+  ngayKetNapDuBi             String?             @default("")
+  ngayChuyenChinhThucDuKien  String?             @default("")
+  ngayChuyenChinhThuc        String?             @default("")
+  soTheDangQuyetDinh         String?             @default("")
+  nguoiHuongDan1             String?             @default("")
+  nguoiHuongDan2             String?             @default("")
   quyTrinh                   ProcessStep[]
+  documents                  ApplicantDocument[]
   deletedAt                  DateTime?
-  deletedBy                  String?       @default("")
-  createdAt                  DateTime      @default(now())
-  updatedAt                  DateTime      @updatedAt
+  deletedBy                  String?             @default("")
+  createdAt                  DateTime            @default(now())
+  updatedAt                  DateTime            @updatedAt
 
   @@index([deletedAt])
+}
+
+model ApplicantDocument {
+  id               String    @id @default(cuid())
+  applicantId      String
+  applicant        Applicant @relation(fields: [applicantId], references: [id], onDelete: Cascade)
+  soThuTu          Int       @default(0) // 0 = Tài liệu chung; 1..N = Gắn theo bước quy trình
+  loaiTaiLieu      String    @default("khac")
+  tenTaiLieu       String
+  fileName         String
+  mimeType         String    @default("application/pdf")
+  sizeBytes        Int       @default(0)
+  driveFileId      String
+  driveFolderId    String?   @default("")
+  driveWebViewLink String?   @default("")
+  uploadedBy       String?   @default("")
+  uploadedRole     String?   @default("")
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([applicantId, soThuTu])
 }
 
 model ProcessStep {

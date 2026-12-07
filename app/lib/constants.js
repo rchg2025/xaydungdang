@@ -58,3 +58,29 @@ export const DEFAULT_PROCESS_STEPS = [
 
 // Danh sách Chi bộ/Đảng bộ — giờ quản lý hoàn toàn qua database
 // (Không còn hardcode ở đây)
+
+export const DOCUMENT_TYPE_OPTIONS = [
+  { value: 'don_xin_vao_dang', label: 'Đơn xin vào Đảng' },
+  { value: 'ly_lich', label: 'Lý lịch của người xin vào Đảng' },
+  { value: 'nhan_thuc_dang', label: 'Giấy chứng nhận Nhận thức về Đảng' },
+  { value: 'gioi_thieu', label: 'Giấy giới thiệu Đảng viên chính thức' },
+  { value: 'tham_tra', label: 'Phiếu thẩm tra / Xác minh lý lịch' },
+  { value: 'nghi_quyet', label: 'Nghị quyết Chi bộ / Đoàn thể' },
+  { value: 'quyet_dinh', label: 'Quyết định Kết nạp / Công nhận chính thức' },
+  { value: 'tu_kiem_du_bi', label: 'Bản tự kiểm điểm / Nhận xét Dự bị 12 tháng' },
+  { value: 'khac', label: 'Tài liệu khác' },
+];
+
+export const DOCUMENT_TYPE_LABELS = DOCUMENT_TYPE_OPTIONS.reduce((acc, o) => {
+  acc[o.value] = o.label;
+  return acc;
+}, {});
+
+export const PROBATION_STATUS_LABELS = {
+  none: 'Chưa kết nạp',
+  in_probation: 'Đang dự bị',
+  approaching: 'Sắp đến kỳ (≤ 90 ngày)',
+  due_soon: 'Sắp hết hạn 12 tháng (≤ 30 ngày)',
+  overdue: 'Quá hạn chuyển chính thức',
+  official: 'Đã công nhận chính thức',
+};

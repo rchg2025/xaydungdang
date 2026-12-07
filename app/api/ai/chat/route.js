@@ -4,6 +4,7 @@ import { STATUSES, STATUS_LABELS } from '../../../lib/constants';
 import {
   getEffectiveExpiryDate,
   getExpiryStatus,
+  getProbationMeta,
   getVNDateParts,
   parseFlexibleDate,
 } from '../../../lib/dateUtils';
@@ -179,6 +180,7 @@ export async function POST(request) {
       const overall = getApplicantStatus(a);
       const effExpiry = getEffectiveExpiryDate(a);
       const expStatus = getExpiryStatus(effExpiry);
+      const probation = getProbationMeta(a);
       const parsedLast = parseFlexibleDate(stepMeta.lastDate) || parseFlexibleDate(a.ngayTao);
       const daysAtStep = parsedLast ? Math.max(0, Math.floor((today - parsedLast.date) / 86400000)) : null;
 
@@ -191,7 +193,10 @@ export async function POST(request) {
       if ((normQuery.includes('het han') || normQuery.includes('nhan thuc')) && (expStatus === 'expired' || expStatus === 'expiring_soon')) {
         score += 35;
       }
-      if (expStatus === 'expired' || expStatus === 'expiring_soon') score += 10;
+      if ((normQuery.includes('du bi') || normQuery.includes('chinh thuc') || normQuery.includes('12 thang')) && (probation.status === 'due_soon' || probation.status === 'overdue' || probation.status === 'in_probation' || probation.status === 'approaching')) {
+        score += 35;
+      }
+      if (expStatus === 'expired' || expStatus === 'expiring_soon' || probation.status === 'overdue' || probation.status === 'due_soon') score += 10;
 
       return {
         score,
@@ -210,6 +215,12 @@ export async function POST(request) {
           ngayHocNhanThucDang: a.thoiGianHocNhanThucDang || '',
           hanNhanThucDang: effExpiry || '',
           tinhTrangHan: expStatus,
+          tinhTrangDuBi: probation.status,
+          ngayKetNapDuBi: probation.startDate || '',
+          hanChuyenChinhThuc: probation.dueDate || '',
+          ngayChuyenChinhThuc: probation.officialDate || '',
+          soNgayConLaiDuBi: probation.daysRemaining,
+          soDangVienHuongDan: [a.nguoiHuongDan1, a.nguoiHuongDan2].filter(Boolean).length,
           ngayTao: a.ngayTao,
         },
       };

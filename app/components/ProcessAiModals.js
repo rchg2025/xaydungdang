@@ -4,7 +4,9 @@ import { useState, useEffect } from 'react';
 import {
   draftAiReminderEmail,
   precheckApplicantDossier,
+  fetchApplicantDocumentsAPI,
 } from '../lib/apiClient';
+import { DOCUMENT_TYPE_LABELS } from '../lib/constants';
 import SmartCombobox from './SmartCombobox';
 import { SparklesIcon } from './Icons';
 
@@ -25,6 +27,8 @@ export default function ProcessAiModals({
   emailApplicant,
   onCloseEmail,
   precheckApplicant,
+  initialPrecheckDocIds = [],
+  initialPrecheckStep = '',
   onClosePrecheck,
   chiBoList = [],
   onAlert,
@@ -56,20 +60,39 @@ export default function ProcessAiModals({
   const [precheckStep, setPrecheckStep] = useState('');
   const [checklistNote, setChecklistNote] = useState('');
   const [precheckFiles, setPrecheckFiles] = useState([]);
+  const [driveDocs, setDriveDocs] = useState([]);
+  const [driveDocsLoading, setDriveDocsLoading] = useState(false);
+  const [selectedDriveDocIds, setSelectedDriveDocIds] = useState([]);
   const [precheckLoading, setPrecheckLoading] = useState(false);
   const [precheckRes, setPrecheckRes] = useState(null);
 
   useEffect(() => {
     if (!precheckApplicant) return;
+    let cancelled = false;
     const steps = precheckApplicant.quyTrinh || [];
     const active = steps.find((s) => s.trangThai !== 'da_nhan_phan_hoi') || steps[steps.length - 1];
     Promise.resolve().then(() => {
-      setPrecheckStep(active ? String(active.soThuTu) : '');
+      setPrecheckStep(initialPrecheckStep ? String(initialPrecheckStep) : (active ? String(active.soThuTu) : ''));
       setChecklistNote('');
       setPrecheckFiles([]);
+      setSelectedDriveDocIds(Array.isArray(initialPrecheckDocIds) ? initialPrecheckDocIds.slice(0, 4) : []);
       setPrecheckRes(null);
+      setDriveDocsLoading(true);
     });
-  }, [precheckApplicant]);
+    fetchApplicantDocumentsAPI(precheckApplicant.id)
+      .then((list) => {
+        if (!cancelled) setDriveDocs(Array.isArray(list) ? list : []);
+      })
+      .catch(() => {
+        if (!cancelled) setDriveDocs([]);
+      })
+      .finally(() => {
+        if (!cancelled) setDriveDocsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [precheckApplicant, initialPrecheckDocIds, initialPrecheckStep]);
 
   const handleGenerateEmail = async () => {
     if (!emailApplicant) return;
@@ -131,9 +154,19 @@ export default function ProcessAiModals({
     }
   };
 
+  const toggleDriveDoc = (docId) => {
+    setSelectedDriveDocIds((prev) =>
+      prev.includes(docId) ? prev.filter((x) => x !== docId) : [...prev, docId].slice(0, 4)
+    );
+  };
+
   const handleRunPrecheck = async (e) => {
     e.preventDefault();
-    if (!precheckApplicant || precheckFiles.length === 0) return;
+    if (!precheckApplicant || (precheckFiles.length === 0 && selectedDriveDocIds.length === 0)) return;
+    if (precheckFiles.length + selectedDriveDocIds.length > 4) {
+      onAlert?.({ type: 'error', message: 'Tổng số tệp từ máy và Google Drive tối đa 4 tệp mỗi lần kiểm tra.' });
+      return;
+    }
     setPrecheckLoading(true);
     try {
       const res = await precheckApplicantDossier({
@@ -141,6 +174,7 @@ export default function ProcessAiModals({
         stepNumber: precheckStep ? Number(precheckStep) : undefined,
         checklistNote,
         files: precheckFiles,
+        driveDocIds: selectedDriveDocIds,
       });
       setPrecheckRes(res);
     } catch (err) {
@@ -302,7 +336,60 @@ export default function ProcessAiModals({
                 </div>
 
                 <div className="form-group">
-                  <label>Tải ảnh chụp hoặc file PDF bộ hồ sơ (tối đa 4 tệp, mỗi tệp &le; 8 MB)</label>
+                  <label>☁️ Chọn nhanh từ Kho tài liệu Google Drive của hồ sơ (không cần tải lại từ máy)</label>
+                  {driveDocsLoading ? (
+                    <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)' }}>⏳ Đang tải danh sách tệp trên Drive...</div>
+                  ) : driveDocs.length === 0 ? (
+                    <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)' }}>
+                      Chưa có tệp nào trong Kho tài liệu số của hồ sơ này. Bạn có thể tải tệp mới ở khung dưới.
+                    </div>
+                  ) : (
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '6px',
+                        maxHeight: '150px',
+                        overflowY: 'auto',
+                        padding: '8px 10px',
+                        borderRadius: '8px',
+                        border: '1px solid var(--color-border)',
+                        background: 'var(--color-bg-secondary)',
+                      }}
+                    >
+                      {driveDocs.map((d) => {
+                        const checked = selectedDriveDocIds.includes(d.id);
+                        return (
+                          <label
+                            key={d.id}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '8px',
+                              fontSize: 'var(--text-xs)',
+                              cursor: 'pointer',
+                              margin: 0,
+                              fontWeight: checked ? 600 : 400,
+                            }}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => toggleDriveDoc(d.id)}
+                            />
+                            <span>{d.tenTaiLieu}</span>
+                            <span style={{ color: 'var(--color-text-muted)' }}>
+                              ({d.soThuTu > 0 ? `Bước ${d.soThuTu}` : 'Chung'} · {DOCUMENT_TYPE_LABELS[d.loaiTaiLieu] || d.loaiTaiLieu})
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                <div className="form-group">
+                  <label>Hoặc tải thêm ảnh / PDF từ máy (tổng tối đa 4 tệp, mỗi tệp &le; 8 MB)</label>
                   <input
                     type="file"
                     multiple

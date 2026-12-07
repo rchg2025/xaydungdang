@@ -1,7 +1,7 @@
 // API: /api/db/applicants — GET all, POST new
 import prisma from '../../../lib/prisma';
 import { seedDatabase } from '../../../lib/seed';
-import { normalizeDateInput, calculateExpiryDate, getVNTodayISO, getVNDateString } from '../../../lib/dateUtils';
+import { normalizeDateInput, calculateExpiryDate, calculateProbationEndDate, getVNTodayISO, getVNDateString } from '../../../lib/dateUtils';
 import { resolveActor, recordAuditLog } from '../../../lib/auditLog';
 import { ensureChiBoExists } from '../../../lib/chiBoSync';
 
@@ -43,6 +43,9 @@ export async function GET(request) {
       include: {
         quyTrinh: {
           orderBy: { soThuTu: 'asc' }
+        },
+        _count: {
+          select: { documents: true }
         }
       }
     });
@@ -79,6 +82,12 @@ export async function POST(request) {
       chiBoDangBo,
       thoiGianHocNhanThucDang,
       thoiGianHetHanNhanThucDang,
+      ngayKetNapDuBi,
+      ngayChuyenChinhThucDuKien,
+      ngayChuyenChinhThuc,
+      soTheDangQuyetDinh,
+      nguoiHuongDan1,
+      nguoiHuongDan2,
       nguoiTaoEmail,
       role,
     } = body;
@@ -95,6 +104,13 @@ export async function POST(request) {
     const cleanNgaySinh = normalizeDateInput(ngaySinh);
     const cleanHocNhanThuc = normalizeDateInput(thoiGianHocNhanThucDang);
     const cleanHetHanNhanThuc = normalizeDateInput(thoiGianHetHanNhanThucDang) || calculateExpiryDate(cleanHocNhanThuc);
+    const cleanNgayKetNapDuBi = normalizeDateInput(ngayKetNapDuBi);
+    const cleanChuyenChinhThucDuKien =
+      normalizeDateInput(ngayChuyenChinhThucDuKien) || calculateProbationEndDate(cleanNgayKetNapDuBi, 12);
+    const cleanChuyenChinhThuc = normalizeDateInput(ngayChuyenChinhThuc);
+    const cleanSoTheQd = soTheDangQuyetDinh ? String(soTheDangQuyetDinh).trim() : '';
+    const cleanHuongDan1 = nguoiHuongDan1 ? String(nguoiHuongDan1).trim() : '';
+    const cleanHuongDan2 = nguoiHuongDan2 ? String(nguoiHuongDan2).trim() : '';
 
     if (!cleanHoTen || !cleanChiBo) {
       return Response.json({ error: 'Thiếu thông tin bắt buộc (Họ và Tên, Chi bộ / Đảng bộ)' }, { status: 400 });
@@ -148,6 +164,12 @@ export async function POST(request) {
         chiBoDangBo: resolvedChiBo,
         thoiGianHocNhanThucDang: cleanHocNhanThuc,
         thoiGianHetHanNhanThucDang: cleanHetHanNhanThuc,
+        ngayKetNapDuBi: cleanNgayKetNapDuBi,
+        ngayChuyenChinhThucDuKien: cleanChuyenChinhThucDuKien,
+        ngayChuyenChinhThuc: cleanChuyenChinhThuc,
+        soTheDangQuyetDinh: cleanSoTheQd,
+        nguoiHuongDan1: cleanHuongDan1,
+        nguoiHuongDan2: cleanHuongDan2,
         ngayTao: getVNTodayISO(),
         trangThaiDuyet: initialTrangThaiDuyet,
         nguoiTaoEmail: nguoiTaoEmail || '',
@@ -158,6 +180,9 @@ export async function POST(request) {
       include: {
         quyTrinh: {
           orderBy: { soThuTu: 'asc' }
+        },
+        _count: {
+          select: { documents: true }
         }
       }
     });

@@ -290,6 +290,27 @@ export default function SmartFilterBar({
                 placeholder="Tất cả"
               />
             </div>
+
+            <div className="filter-bar-section">
+              <label className="filter-bar-label">Theo dõi Dự bị (12 tháng)</label>
+              <SmartCombobox
+                compact
+                allowCustom={false}
+                emptyOptionLabel="Tất cả"
+                options={[
+                  { value: 'due_or_overdue', label: 'Cần xét chuyển chính thức (≤30 ngày / Quá hạn)' },
+                  { value: 'in_probation', label: 'Đang trong 12 tháng dự bị' },
+                  { value: 'approaching', label: 'Sắp đến kỳ (≤ 90 ngày)' },
+                  { value: 'due_soon', label: 'Sắp hết 12 tháng (≤ 30 ngày)' },
+                  { value: 'overdue', label: 'Quá hạn chuyển chính thức' },
+                  { value: 'official', label: 'Đã công nhận chính thức' },
+                  { value: 'none', label: 'Chưa kết nạp dự bị' },
+                ]}
+                value={filters.probationStatus || ''}
+                onChange={(val) => updateField('probationStatus', val)}
+                placeholder="Tất cả"
+              />
+            </div>
           </div>
 
           <div className={showCompletedDateFilter ? 'smart-filter-grid' : undefined}>
