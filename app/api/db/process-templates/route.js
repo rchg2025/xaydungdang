@@ -184,15 +184,6 @@ export async function PUT(request) {
 
     const templates = await prisma.processTemplate.findMany({ orderBy: { soThuTu: 'asc' } });
 
-    await recordAuditLog({
-      module: 'process_template',
-      action: 'delete',
-      entityId: prev?.id || '',
-      entityName: prev?.tenQuyTrinh || `Bước #${soThuTu}`,
-      actor,
-      summary: `Xóa bước quy trình mẫu #${soThuTu}${prev?.tenQuyTrinh ? ` (${prev.tenQuyTrinh})` : ''}`,
-    });
-
     return Response.json(templates);
   } catch (err) {
     return Response.json({ error: err.message }, { status: 500 });
@@ -202,6 +193,9 @@ export async function PUT(request) {
 export async function DELETE(request) {
   try {
     const actor = await resolveActor(request);
+    if (actor.actorRole !== 'admin' || !actor.active) {
+      return Response.json({ error: 'Chỉ Quản trị viên mới có quyền xóa bước quy trình.' }, { status: 403 });
+    }
     const { soThuTu } = await request.json();
     const prev = await prisma.processTemplate.findUnique({ where: { soThuTu } });
     await prisma.processTemplate.delete({ where: { soThuTu } });
