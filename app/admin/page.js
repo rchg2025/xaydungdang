@@ -799,7 +799,7 @@ export default function AdminPage() {
     <>
       <header className="header">
         <div className="header-inner">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <div className="header-left-group">
             <button
               type="button"
               className="sidebar-mobile-toggle"
@@ -848,7 +848,7 @@ export default function AdminPage() {
                 </span>
               </div>
             </div>
-            <button onClick={handleLogout} className="btn btn-sm btn-secondary" style={{ marginLeft: '2px', padding: '6px 10px' }} title="Đăng xuất">
+            <button onClick={handleLogout} className="btn btn-sm btn-secondary header-logout-btn" title="Đăng xuất">
               <LogOutIcon size={15} />
             </button>
           </nav>

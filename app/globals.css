@@ -5106,6 +5106,26 @@ html.dark-theme .process-step-select {
 /* ==============================================
    GLOBAL RESPONSIVE & OVERFLOW POLISH (Desktop + Mobile)
    ============================================== */
+.header-left-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.header-bell-btn {
+  position: relative;
+  padding: 6px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.header-logout-btn {
+  margin-left: 2px;
+  padding: 6px 10px;
+}
+
 .admin-main > *,
 .tab-pane,
 .danhmuc-container,
@@ -5221,28 +5241,41 @@ html.dark-theme .process-step-select {
 
 @media (max-width: 640px) {
   .header {
-    padding: 0 0.65rem;
+    padding: 0 0.5rem;
   }
 
   .header-inner {
-    height: 56px;
+    height: 54px;
+    gap: 4px;
+  }
+
+  .header-left-group {
     gap: 6px;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .sidebar-mobile-toggle {
+    width: 30px;
+    height: 30px;
+    font-size: 16px;
+    flex-shrink: 0;
   }
 
   .header-logo {
-    gap: 8px;
+    gap: 5px;
     min-width: 0;
   }
 
   .header-logo-img {
-    width: 32px !important;
-    height: 32px !important;
+    width: 26px !important;
+    height: 26px !important;
     flex-shrink: 0;
   }
 
   .header-logo-text {
-    font-size: 0.84rem;
-    line-height: 1.15;
+    font-size: 0.74rem;
+    line-height: 1.1;
     white-space: nowrap;
   }
 
@@ -5252,12 +5285,36 @@ html.dark-theme .process-step-select {
   }
 
   .header-nav {
-    gap: 4px;
+    gap: 3px;
     flex-shrink: 0;
   }
 
   .header-nav-link {
-    padding: 6px 8px;
+    padding: 0;
+    width: 29px;
+    height: 29px;
+    justify-content: center;
+  }
+
+  .theme-toggle-btn {
+    width: 29px;
+    height: 29px;
+  }
+
+  .header-bell-btn {
+    padding: 0 6px;
+    min-width: 29px;
+    height: 29px;
+    justify-content: center;
+    gap: 3px;
+  }
+
+  .header-logout-btn {
+    margin-left: 0;
+    padding: 0;
+    width: 29px;
+    height: 29px;
+    justify-content: center;
   }
 
   .notification-popover {

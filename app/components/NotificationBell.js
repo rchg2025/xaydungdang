@@ -77,7 +77,7 @@ export default function NotificationBell({ refreshTrigger = 0, onNavigateTab }) 
     <div ref={containerRef} style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
       <button
         type="button"
-        className="btn btn-sm btn-secondary"
+        className="btn btn-sm btn-secondary header-bell-btn"
         onClick={() => {
           const next = !open;
           setOpen(next);
@@ -85,7 +85,6 @@ export default function NotificationBell({ refreshTrigger = 0, onNavigateTab }) 
         }}
         title="Thông báo nhắc hạn SLA, Dự bị 12 tháng, Hết hạn Nhận thức Đảng"
         aria-label="Thông báo"
-        style={{ position: 'relative', padding: '6px 10px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
       >
         <BellIcon size={16} />
         {totalBadge > 0 && (
