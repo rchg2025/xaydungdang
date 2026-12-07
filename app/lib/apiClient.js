@@ -195,13 +195,24 @@ export async function fetchProcessTemplates() {
   return apiFetch(`${API}/process-templates`);
 }
 
-export async function createProcessTemplate(tenQuyTrinh) {
-  return apiFetch(`${API}/process-templates`, { method: 'POST', body: JSON.stringify({ tenQuyTrinh }) });
+export async function createProcessTemplate(tenQuyTrinh, slaDays = 0) {
+  return apiFetch(`${API}/process-templates`, {
+    method: 'POST',
+    body: JSON.stringify({ tenQuyTrinh, slaDays: Number(slaDays || 0) }),
+  });
 }
 
-export async function renameProcessTemplate(soThuTu, tenQuyTrinh) {
+export async function renameProcessTemplate(soThuTu, tenQuyTrinh, slaDays) {
   return apiFetch(`${API}/process-templates`, {
-    method: 'PUT', body: JSON.stringify({ soThuTu, tenQuyTrinh, action: 'rename' }),
+    method: 'PUT',
+    body: JSON.stringify({ soThuTu, tenQuyTrinh, slaDays, action: 'rename' }),
+  });
+}
+
+export async function updateProcessTemplateSlaAPI(soThuTu, slaDays) {
+  return apiFetch(`${API}/process-templates`, {
+    method: 'PUT',
+    body: JSON.stringify({ soThuTu, slaDays: Number(slaDays || 0), action: 'set_sla' }),
   });
 }
 
@@ -457,6 +468,50 @@ export async function deleteApplicantDocumentAPI(applicantId, docId) {
 export function getApplicantDocumentFileUrl(docId, { download = false } = {}) {
   if (!docId) return '';
   return `/api/drive/file/${encodeURIComponent(docId)}${download ? '?download=1' : ''}`;
+}
+
+// =============================================
+// NOTIFICATIONS, ALERT CRON & ANNUAL QUOTAS
+// =============================================
+export async function fetchNotificationsAPI() {
+  return apiFetch('/api/notifications', { cache: 'no-store' });
+}
+
+export async function fetchAlertConfigAPI() {
+  return apiFetch('/api/alerts/config', { cache: 'no-store' });
+}
+
+export async function saveAlertConfigAPI(payload) {
+  return apiFetch('/api/alerts/config', {
+    method: 'POST',
+    body: JSON.stringify({ ...payload, action: 'save' }),
+  });
+}
+
+export async function testTelegramAlertAPI(payload) {
+  return apiFetch('/api/alerts/config', {
+    method: 'POST',
+    body: JSON.stringify({ ...payload, action: 'test_telegram' }),
+  });
+}
+
+export async function dispatchAlertsNowAPI() {
+  return apiFetch('/api/alerts/config', {
+    method: 'POST',
+    body: JSON.stringify({ action: 'send_now' }),
+  });
+}
+
+export async function fetchAnnualQuotasAPI(year) {
+  const qs = year ? `?year=${encodeURIComponent(year)}` : '';
+  return apiFetch(`${API}/quotas${qs}`, { cache: 'no-store' });
+}
+
+export async function saveAnnualQuotasAPI(year, quotas) {
+  return apiFetch(`${API}/quotas`, {
+    method: 'POST',
+    body: JSON.stringify({ year, quotas }),
+  });
 }
 
 export async function fetchKnowledgeDocs() {

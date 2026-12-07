@@ -17,10 +17,16 @@ export async function GET() {
 
 export async function POST(request) {
   try {
-    const { tenQuyTrinh } = await request.json();
+    const actor = await resolveActor(request);
+    if (actor.actorRole !== 'admin' || !actor.active) {
+      return Response.json({ error: 'Chỉ Quản trị viên mới có quyền thêm bước quy trình.' }, { status: 403 });
+    }
+
+    const { tenQuyTrinh, slaDays = 0 } = await request.json();
     if (!tenQuyTrinh?.trim()) {
       return Response.json({ error: 'Tên bước không được để trống!' }, { status: 400 });
     }
+    const cleanSla = Math.max(0, Number.parseInt(String(slaDays || '0'), 10) || 0);
 
     // Get next soThuTu
     const last = await prisma.processTemplate.findFirst({
@@ -29,7 +35,7 @@ export async function POST(request) {
     const nextNum = last ? last.soThuTu + 1 : 1;
 
     const template = await prisma.processTemplate.create({
-      data: { soThuTu: nextNum, tenQuyTrinh: tenQuyTrinh.trim() }
+      data: { soThuTu: nextNum, tenQuyTrinh: tenQuyTrinh.trim(), slaDays: cleanSla }
     });
 
     // Add step to all existing applicants
@@ -45,7 +51,6 @@ export async function POST(request) {
       await prisma.processStep.createMany({ data });
     }
 
-    const actor = await resolveActor(request);
     const all = await prisma.processTemplate.findMany({ orderBy: { soThuTu: 'asc' } });
 
     await recordAuditLog({
@@ -54,7 +59,7 @@ export async function POST(request) {
       entityId: template.id,
       entityName: template.tenQuyTrinh,
       actor,
-      summary: `Thêm bước quy trình mẫu #${template.soThuTu}: "${template.tenQuyTrinh}"`,
+      summary: `Thêm bước quy trình mẫu #${template.soThuTu}: "${template.tenQuyTrinh}"${cleanSla > 0 ? ` (SLA ${cleanSla} ngày)` : ''}`,
     });
 
     return Response.json(all, { status: 201 });
@@ -66,13 +71,21 @@ export async function POST(request) {
 export async function PUT(request) {
   try {
     const actor = await resolveActor(request);
-    const { soThuTu, tenQuyTrinh, action, direction, orderedTemplates } = await request.json();
+    if (actor.actorRole !== 'admin' || !actor.active) {
+      return Response.json({ error: 'Chỉ Quản trị viên mới có quyền cập nhật quy trình.' }, { status: 403 });
+    }
+
+    const { soThuTu, tenQuyTrinh, slaDays, action, direction, orderedTemplates } = await request.json();
 
     if (action === 'rename') {
       const prev = await prisma.processTemplate.findUnique({ where: { soThuTu } });
+      const updateObj = { tenQuyTrinh };
+      if (slaDays !== undefined) {
+        updateObj.slaDays = Math.max(0, Number.parseInt(String(slaDays || '0'), 10) || 0);
+      }
       await prisma.processTemplate.update({
         where: { soThuTu },
-        data: { tenQuyTrinh }
+        data: updateObj,
       });
       // Update in all applicants
       await prisma.processStep.updateMany({
@@ -85,8 +98,23 @@ export async function PUT(request) {
         entityId: prev?.id || '',
         entityName: tenQuyTrinh,
         actor,
-        summary: `Đổi tên bước quy trình #${soThuTu}`,
+        summary: `Cập nhật bước quy trình #${soThuTu}`,
         changes: prev ? [{ field: 'tenQuyTrinh', label: `Bước #${soThuTu}`, from: prev.tenQuyTrinh, to: tenQuyTrinh }] : null,
+      });
+    } else if (action === 'set_sla') {
+      const cleanSla = Math.max(0, Number.parseInt(String(slaDays || '0'), 10) || 0);
+      const prev = await prisma.processTemplate.findUnique({ where: { soThuTu } });
+      await prisma.processTemplate.update({
+        where: { soThuTu },
+        data: { slaDays: cleanSla },
+      });
+      await recordAuditLog({
+        module: 'process_template',
+        action: 'update',
+        entityId: prev?.id || '',
+        entityName: prev?.tenQuyTrinh || `Bước #${soThuTu}`,
+        actor,
+        summary: `Đặt định mức SLA Bước #${soThuTu}: ${cleanSla > 0 ? `${cleanSla} ngày` : 'Không giới hạn'}`,
       });
     } else if (action === 'move') {
       const all = await prisma.processTemplate.findMany({ orderBy: { soThuTu: 'asc' } });

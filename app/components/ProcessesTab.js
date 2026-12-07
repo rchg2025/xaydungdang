@@ -6,6 +6,7 @@ import { sendChiBoStatusNotification } from '../lib/emailService';
 import { STATUS_LABELS, STATUSES } from '../lib/constants';
 import { DEFAULT_SMART_FILTERS, filterApplicants, getApplicantStatus } from '../lib/applicantFilters';
 import { getProbationMeta } from '../lib/dateUtils';
+import { getStepSlaInfo } from '../lib/notificationService';
 import SmartFilterBar from './SmartFilterBar';
 import SmartCombobox from './SmartCombobox';
 import Pagination, { DEFAULT_PAGE_SIZE } from './Pagination';
@@ -16,7 +17,11 @@ import ApplicantDocumentsModal from './ApplicantDocumentsModal';
 // =============================================
 // Processes Tab — quản lý quy trình từng quần chúng
 // =============================================
-export default function ProcessesTab({ applicants, chiBoList = [], userIsAdmin, currentUser, onAlert, onReload }) {
+export default function ProcessesTab({ applicants, chiBoList = [], processTemplates = [], userIsAdmin, currentUser, onAlert, onReload }) {
+  const templateSlaMap = useMemo(
+    () => new Map((processTemplates || []).map((t) => [t.soThuTu, Number(t.slaDays || 0)])),
+    [processTemplates]
+  );
   const [filters, setFilters] = useState({ ...DEFAULT_SMART_FILTERS });
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
@@ -172,6 +177,29 @@ export default function ProcessesTab({ applicants, chiBoList = [], userIsAdmin, 
                         return <span>🎖️ Dự bị → {pm.dueDate}</span>;
                       }
                       return null;
+                    })()}
+                    {(() => {
+                      const sla = getStepSlaInfo(a, templateSlaMap);
+                      if (!sla || sla.slaDays <= 0) return null;
+                      if (sla.status === 'overdue') {
+                        return (
+                          <span className="status-badge status-huy_ho_so" title={`Định mức ${sla.slaDays} ngày`}>
+                            ⏱️ Quá SLA {sla.daysElapsed}/{sla.slaDays}ng
+                          </span>
+                        );
+                      }
+                      if (sla.status === 'warning') {
+                        return (
+                          <span className="status-badge status-da_gui" title={`Định mức ${sla.slaDays} ngày`}>
+                            ⏱️ Sắp chạm SLA ({sla.daysElapsed}/{sla.slaDays}ng)
+                          </span>
+                        );
+                      }
+                      return (
+                        <span style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>
+                          ⏱️ SLA {sla.daysElapsed}/{sla.slaDays}ng
+                        </span>
+                      );
                     })()}
                   </div>
                 </div>

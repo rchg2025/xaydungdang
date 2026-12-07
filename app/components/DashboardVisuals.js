@@ -159,6 +159,7 @@ export default function DashboardVisuals({
   filters,
   onFiltersChange,
   hideChiBoChart = false,
+  quotaData = null,
 }) {
   const isClient = useIsClient();
   const isCompactViewport = useIsCompactViewport();
@@ -742,6 +743,74 @@ export default function DashboardVisuals({
         </div>
 
         {/* Top Chi bo / Dang bo Horizontal Bar Chart */}
+        {quotaData && (quotaData.totalTarget > 0 || (quotaData.rows || []).length > 0) && (
+          <div className="dashboard-chart-card dashboard-chart-full">
+            <div className="dashboard-chart-header">
+              <div>
+                <h3 className="dashboard-chart-title">
+                  🎯 Tiến độ Chỉ tiêu Kết nạp Đảng năm {quotaData.year}
+                </h3>
+                <p className="dashboard-chart-desc">
+                  Thực đạt: <strong>{quotaData.totalActual || 0}</strong> / <strong>{quotaData.totalTarget || 0}</strong> chỉ tiêu ({quotaData.overallPct || 0}%) · Thiết lập chỉ tiêu chi tiết tại tab Báo cáo - Thống kê
+                </p>
+              </div>
+            </div>
+            {quotaData.totalTarget > 0 ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                <div>
+                  <div className="dashboard-metric-head">
+                    <span>Tỷ lệ hoàn thành chung toàn Đảng bộ</span>
+                    <strong>{quotaData.totalActual}/{quotaData.totalTarget} ({quotaData.overallPct}%)</strong>
+                  </div>
+                  <div className="dashboard-progress-track">
+                    <div
+                      className="dashboard-progress-fill"
+                      style={{
+                        width: `${Math.min(100, quotaData.overallPct || 0)}%`,
+                        background: quotaData.overallPct >= 100 ? '#15803d' : undefined,
+                      }}
+                    />
+                  </div>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '8px' }}>
+                  {(quotaData.rows || [])
+                    .filter((r) => r.targetCount > 0)
+                    .slice(0, 8)
+                    .map((r) => (
+                      <button
+                        key={r.chiBoDangBo}
+                        type="button"
+                        onClick={() => toggleChiBoFilter(r.chiBoDangBo)}
+                        style={{
+                          textAlign: 'left',
+                          padding: '8px 10px',
+                          borderRadius: '8px',
+                          border: '1px solid var(--color-border)',
+                          background: filters.chiBo === r.chiBoDangBo ? 'var(--color-primary-tint)' : 'var(--color-bg-secondary)',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <div style={{ fontSize: 'var(--text-xs)', fontWeight: 600, marginBottom: '4px' }}>
+                          {r.chiBoDangBo}
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: 'var(--color-text-muted)' }}>
+                          <span>Đạt {r.actualCount}/{r.targetCount}</span>
+                          <strong style={{ color: r.pct >= 100 ? '#15803d' : r.pct < 50 ? '#dc2626' : '#d97706' }}>
+                            {r.pct}%
+                          </strong>
+                        </div>
+                      </button>
+                    ))}
+                </div>
+              </div>
+            ) : (
+              <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)' }}>
+                Chưa giao chỉ tiêu kết nạp năm {quotaData.year}. Quản trị viên có thể nhập chỉ tiêu từng Chi bộ tại mục <strong>Báo cáo - Thống kê → Tổng hợp theo Chi bộ → 🎯 Giao chỉ tiêu</strong>.
+              </div>
+            )}
+          </div>
+        )}
+
         {!hideChiBoChart && (
           <div className="dashboard-chart-card dashboard-chart-full">
             <div className="dashboard-chart-header">

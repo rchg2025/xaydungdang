@@ -28,6 +28,7 @@ model ProcessTemplate {
   id          String   @id @default(cuid())
   soThuTu     Int      @unique
   tenQuyTrinh String
+  slaDays     Int      @default(0) // 0 = không giới hạn SLA; >0 = số ngày xử lý chuẩn
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 }
@@ -191,4 +192,17 @@ model KnowledgeChunk {
   createdAt     DateTime     @default(now())
 
   @@index([docId])
+}
+
+model AnnualQuota {
+  id          String   @id @default(cuid())
+  year        Int
+  chiBoDangBo String
+  targetCount Int      @default(0)
+  note        String?  @default("")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([year, chiBoDangBo])
+  @@index([year])
 }

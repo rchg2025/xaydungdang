@@ -35,9 +35,12 @@ import DriveTab from '../components/DriveTab';
 import BackupTab from '../components/BackupTab';
 import GoogleAuthTab from '../components/GoogleAuthTab';
 import GeminiAiTab from '../components/GeminiAiTab';
+import AlertConfigTab from '../components/AlertConfigTab';
+import NotificationBell from '../components/NotificationBell';
 import AiChatWidget from '../components/AiChatWidget';
 import ReportTab from '../components/ReportTab';
 import {
+  BellIcon,
   ChartBarIcon,
   CloudIcon,
   DatabaseIcon,
@@ -464,7 +467,11 @@ export default function AdminPage() {
                 <LockIcon size={15} />
                 <span className="header-nav-text">Quản trị</span>
               </Link>
-              <ThemeToggle />
+              <NotificationBell
+              refreshTrigger={applicants.length + processTemplates.length}
+              onNavigateTab={(tab) => changeTab(tab)}
+            />
+            <ThemeToggle />
             </nav>
           </div>
         </header>
@@ -746,7 +753,7 @@ export default function AdminPage() {
   }
 
   // ====== ADMIN DASHBOARD ======
-  const isConfigActive = activeTab === 'email' || activeTab === 'drive' || activeTab === 'backup' || activeTab === 'google' || activeTab === 'gemini';
+  const isConfigActive = activeTab === 'email' || activeTab === 'drive' || activeTab === 'backup' || activeTab === 'google' || activeTab === 'gemini' || activeTab === 'alerts';
 
   const primaryMenuItems = [
     { id: 'dashboard', icon: <ChartBarIcon size={16} />, label: 'Tổng quan', show: true },
@@ -767,6 +774,7 @@ export default function AdminPage() {
         { id: 'email', icon: <MailIcon size={15} />, label: 'Cấu hình Email' },
         { id: 'drive', icon: <CloudIcon size={15} />, label: 'Lưu trữ (Drive)' },
         { id: 'backup', icon: <DatabaseIcon size={15} />, label: 'Sao lưu định kỳ' },
+        { id: 'alerts', icon: <BellIcon size={15} />, label: 'Nhắc hạn & Telegram' },
         { id: 'google', icon: <KeyIcon size={15} />, label: 'Đăng nhập Google' },
         { id: 'gemini', icon: <SparklesIcon size={15} />, label: 'Trợ lý Gemini AI' },
       ]
@@ -782,6 +790,7 @@ export default function AdminPage() {
     email: { icon: <MailIcon size={17} />, title: 'Cấu hình Email', group: 'Cấu hình' },
     drive: { icon: <CloudIcon size={17} />, title: 'Lưu trữ (Google Drive)', group: 'Cấu hình' },
     backup: { icon: <DatabaseIcon size={17} />, title: 'Sao lưu định kỳ (Google Drive)', group: 'Cấu hình' },
+    alerts: { icon: <BellIcon size={17} />, title: 'Lịch Nhắc hạn & Telegram', group: 'Cấu hình' },
     google: { icon: <KeyIcon size={17} />, title: 'Đăng nhập bằng Google (OAuth 2.0)', group: 'Cấu hình' },
     gemini: { icon: <SparklesIcon size={17} />, title: 'Cấu hình Trợ lý Gemini AI', group: 'Cấu hình' },
   }[activeTab] || { icon: <ChartBarIcon size={17} />, title: 'Tổng quan', group: 'Theo dõi' };
@@ -814,6 +823,10 @@ export default function AdminPage() {
               <LockIcon size={15} />
               <span className="header-nav-text">Quản trị</span>
             </Link>
+            <NotificationBell
+              refreshTrigger={applicants.length + processTemplates.length}
+              onNavigateTab={(tab) => changeTab(tab)}
+            />
             <ThemeToggle />
             <div 
               className="user-session-badge" 
@@ -999,6 +1012,7 @@ export default function AdminPage() {
           <ProcessesTab
             applicants={applicants}
             chiBoList={chiBoList}
+            processTemplates={processTemplates}
             userIsAdmin={userIsAdmin}
             currentUser={currentUser}
             onAlert={setAlert}
@@ -1024,6 +1038,9 @@ export default function AdminPage() {
             onReload={loadData}
             currentUser={currentUser}
           />
+        )}
+        {activeTab === 'alerts' && userIsAdmin && (
+          <AlertConfigTab onAlert={setAlert} />
         )}
         {activeTab === 'google' && userIsAdmin && (
           <GoogleAuthTab onAlert={setAlert} currentUser={currentUser} />

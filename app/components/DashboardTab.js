@@ -1,8 +1,8 @@
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
-import { fetchGeminiAiStatus, getCurrentStep, ROLES } from '../lib/apiClient';
-import { formatDateDDMMYYYY } from '../lib/dateUtils';
+import { fetchGeminiAiStatus, fetchAnnualQuotasAPI, getCurrentStep, ROLES } from '../lib/apiClient';
+import { formatDateDDMMYYYY, getVNYear } from '../lib/dateUtils';
 import {
   DEFAULT_SMART_FILTERS,
   filterApplicants,
@@ -29,6 +29,7 @@ export default function DashboardTab({
   const [viewApplicant, setViewApplicant] = useState(null);
   const [filters, setFilters] = useState({ ...DEFAULT_SMART_FILTERS });
   const [aiStatus, setAiStatus] = useState({ enabled: false, configured: false, insightsEnabled: false });
+  const [quotaData, setQuotaData] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -37,10 +38,15 @@ export default function DashboardTab({
         if (!cancelled && st) setAiStatus(st);
       })
       .catch(() => {});
+    fetchAnnualQuotasAPI(getVNYear())
+      .then((q) => {
+        if (!cancelled && q) setQuotaData(q);
+      })
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [applicants.length]);
 
   const isThanhVien = currentUser?.role === ROLES.THANH_VIEN;
 
@@ -95,6 +101,7 @@ export default function DashboardTab({
           filters={filters}
           onFiltersChange={handleFiltersChange}
           hideChiBoChart={isThanhVien}
+          quotaData={quotaData}
         />
       </div>
 

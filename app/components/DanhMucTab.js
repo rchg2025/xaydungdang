@@ -36,8 +36,10 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload, currentU
   // ---- Quy trình state ----
   const [steps, setSteps] = useState([]);
   const [newStepName, setNewStepName] = useState('');
+  const [newStepSla, setNewStepSla] = useState('0');
   const [editingStep, setEditingStep] = useState(null);
   const [editStepName, setEditStepName] = useState('');
+  const [editStepSla, setEditStepSla] = useState('0');
   const [deletingStep, setDeletingStep] = useState(null);
 
   const [draggedItemIdx, setDraggedItemIdx] = useState(null);
@@ -86,9 +88,10 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload, currentU
   const handleAddStep = async (e) => {
     e.preventDefault();
     try {
-      const updated = await createProcessTemplate(newStepName);
+      const updated = await createProcessTemplate(newStepName, Number(newStepSla || 0));
       setSteps(updated);
       setNewStepName('');
+      setNewStepSla('0');
       onAlert({ type: 'success', message: 'Đã thêm bước quy trình và đồng bộ tất cả hồ sơ!' });
       if (onReload) onReload();
     } catch (err) {
@@ -99,15 +102,20 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload, currentU
   const handleEditStep = (step) => {
     setEditingStep(step);
     setEditStepName(step.tenQuyTrinh);
+    setEditStepSla(String(step.slaDays || 0));
   };
 
   const handleSaveStep = async (e) => {
     e.preventDefault();
     try {
-      const updated = await renameProcessTemplate(editingStep.soThuTu, editStepName);
+      const updated = await renameProcessTemplate(
+        editingStep.soThuTu,
+        editStepName,
+        Number(editStepSla || 0)
+      );
       setSteps(updated);
       setEditingStep(null);
-      onAlert({ type: 'success', message: 'Đã cập nhật tên bước và đồng bộ tất cả hồ sơ!' });
+      onAlert({ type: 'success', message: 'Đã cập nhật bước quy trình, định mức SLA và đồng bộ hồ sơ!' });
       if (onReload) onReload();
     } catch (err) {
       onAlert({ type: 'error', message: err.message });
@@ -460,7 +468,7 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload, currentU
             <div className="danhmuc-add-card-title">
               <span>➕</span> Thêm bước mới
             </div>
-            <form onSubmit={handleAddStep} className="danhmuc-add-form">
+            <form onSubmit={handleAddStep} className="danhmuc-add-form" style={{ flexWrap: 'wrap' }}>
               <input
                 id="input-new-step"
                 type="text"
@@ -469,6 +477,18 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload, currentU
                 value={newStepName}
                 onChange={(e) => setNewStepName(e.target.value)}
                 required
+                style={{ flex: '1 1 260px' }}
+              />
+              <input
+                type="number"
+                min="0"
+                max="365"
+                className="form-input"
+                style={{ width: '130px' }}
+                placeholder="SLA (ngày)"
+                title="Định mức SLA (số ngày tối đa; 0 = không giới hạn)"
+                value={newStepSla}
+                onChange={(e) => setNewStepSla(e.target.value)}
               />
               <button type="submit" className="btn btn-accent" id="btn-add-step">
                 Thêm bước
@@ -539,7 +559,7 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload, currentU
 
                     {/* Inline edit or display */}
                     {editingStep?.soThuTu === step.soThuTu ? (
-                      <form onSubmit={handleSaveStep} className="danhmuc-inline-edit">
+                      <form onSubmit={handleSaveStep} className="danhmuc-inline-edit" style={{ flexWrap: 'wrap' }}>
                         <input
                           type="text"
                           className="form-input"
@@ -548,7 +568,21 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload, currentU
                           autoFocus
                           required
                           id={`edit-step-${step.soThuTu}`}
+                          style={{ flex: '1 1 240px' }}
                         />
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                          <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)' }}>SLA (ngày):</span>
+                          <input
+                            type="number"
+                            min="0"
+                            max="365"
+                            className="form-input"
+                            style={{ width: '80px' }}
+                            value={editStepSla}
+                            onChange={(e) => setEditStepSla(e.target.value)}
+                            title="Số ngày SLA tối đa (0 = không giới hạn)"
+                          />
+                        </div>
                         <button type="submit" className="btn btn-sm btn-primary">Lưu</button>
                         <button
                           type="button"
@@ -560,7 +594,18 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload, currentU
                       </form>
                     ) : (
                       <>
-                        <div className="danhmuc-item-name">{step.tenQuyTrinh}</div>
+                        <div className="danhmuc-item-name" style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                          <span>{step.tenQuyTrinh}</span>
+                          {Number(step.slaDays || 0) > 0 && (
+                            <span
+                              className="status-badge status-da_gui"
+                              style={{ fontSize: '11px', padding: '1px 7px' }}
+                              title="Định mức SLA tối đa cho bước này"
+                            >
+                              ⏱️ SLA: {step.slaDays} ngày
+                            </span>
+                          )}
+                        </div>
                         <div className="danhmuc-item-actions" style={{ alignItems: 'center' }}>
                           {stepSearch === '' && steps.length > 1 && (
                             <div style={{ width: '104px' }} title="Chuyển nhanh bước đến vị trí khác">

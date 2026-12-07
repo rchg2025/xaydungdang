@@ -1,12 +1,20 @@
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
-import { ROLES, getCurrentStep, fetchGeminiAiStatus, draftAiProgressReport } from '../lib/apiClient';
+import {
+  ROLES,
+  getCurrentStep,
+  fetchGeminiAiStatus,
+  draftAiProgressReport,
+  fetchAnnualQuotasAPI,
+  saveAnnualQuotasAPI,
+} from '../lib/apiClient';
 import {
   formatDateDDMMYYYY,
   getEffectiveExpiryDate,
   getExpiryStatus,
   getProbationMeta,
+  getVNYear,
   parseFlexibleDate,
 } from '../lib/dateUtils';
 import {
@@ -129,6 +137,62 @@ export default function ReportTab({
   const [viewApplicant, setViewApplicant] = useState(null);
   const [exporting, setExporting] = useState(false);
 
+  // Annual Quota State
+  const [quotaYear, setQuotaYear] = useState(() => getVNYear());
+  const [quotaData, setQuotaData] = useState({ totalTarget: 0, totalActual: 0, overallPct: 0, rows: [] });
+  const [showQuotaModal, setShowQuotaModal] = useState(false);
+  const [quotaInputs, setQuotaInputs] = useState([]);
+  const [savingQuotas, setSavingQuotas] = useState(false);
+
+  const loadQuotas = useMemo(
+    () => async (yr) => {
+      try {
+        const q = await fetchAnnualQuotasAPI(yr);
+        if (q) setQuotaData(q);
+      } catch {
+        // silent
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    loadQuotas(quotaYear);
+  }, [loadQuotas, quotaYear, applicants.length]);
+
+  const openQuotaModal = () => {
+    const existingMap = new Map((quotaData?.rows || []).map((r) => [r.chiBoDangBo, r]));
+    const unitNames = new Set([
+      ...(chiBoList || []).map((c) => c.ten),
+      ...(quotaData?.rows || []).map((r) => r.chiBoDangBo),
+    ]);
+    const list = Array.from(unitNames)
+      .sort((a, b) => a.localeCompare(b, 'vi'))
+      .map((ten) => {
+        const found = existingMap.get(ten);
+        return {
+          chiBoDangBo: ten,
+          targetCount: found?.targetCount ?? 0,
+          actualCount: found?.actualCount ?? 0,
+          note: found?.note || '',
+        };
+      });
+    setQuotaInputs(list);
+    setShowQuotaModal(true);
+  };
+
+  const handleSaveQuotas = async (e) => {
+    e.preventDefault();
+    setSavingQuotas(true);
+    try {
+      await saveAnnualQuotasAPI(quotaYear, quotaInputs);
+      setShowQuotaModal(false);
+      await loadQuotas(quotaYear);
+    } finally {
+      setSavingQuotas(false);
+    }
+  };
+
   const scopedApplicants = useMemo(() => {
     if (!isThanhVien) return applicants || [];
     if (!userChiBo) return [];
@@ -221,11 +285,21 @@ export default function ReportTab({
       if (exp === 'expiring_soon' || exp === 'expired') row.expiryWarning++;
     });
 
+    const quotaRowMap = new Map((quotaData?.rows || []).map((q) => [q.chiBoDangBo, q]));
     const list = Array.from(map.values())
-      .map((u) => ({
-        ...u,
-        completionRate: u.total > 0 ? Math.round((u.daHoanThanh / u.total) * 100) : 0,
-      }))
+      .map((u) => {
+        const q = quotaRowMap.get(u.ten);
+        const quotaTarget = Number(q?.targetCount || 0);
+        const quotaActual = Number(q?.actualCount || 0);
+        const quotaPct = quotaTarget > 0 ? Math.round((quotaActual / quotaTarget) * 100) : 0;
+        return {
+          ...u,
+          completionRate: u.total > 0 ? Math.round((u.daHoanThanh / u.total) * 100) : 0,
+          quotaTarget,
+          quotaActual,
+          quotaPct,
+        };
+      })
       .sort((a, b) => b.total - a.total || a.ten.localeCompare(b.ten, 'vi'));
 
     const totals = list.reduce(
@@ -237,13 +311,16 @@ export default function ReportTab({
         daHuy: acc.daHuy + r.daHuy,
         daHoc: acc.daHoc + r.daHoc,
         expiryWarning: acc.expiryWarning + r.expiryWarning,
+        quotaTarget: acc.quotaTarget + r.quotaTarget,
+        quotaActual: acc.quotaActual + r.quotaActual,
       }),
-      { total: 0, choXuLy: 0, dangXuLy: 0, daHoanThanh: 0, daHuy: 0, daHoc: 0, expiryWarning: 0 }
+      { total: 0, choXuLy: 0, dangXuLy: 0, daHoanThanh: 0, daHuy: 0, daHoc: 0, expiryWarning: 0, quotaTarget: 0, quotaActual: 0 }
     );
     totals.completionRate = totals.total > 0 ? Math.round((totals.daHoanThanh / totals.total) * 100) : 0;
+    totals.quotaPct = totals.quotaTarget > 0 ? Math.round((totals.quotaActual / totals.quotaTarget) * 100) : 0;
 
     return { unitRows: list, unitTotals: totals };
-  }, [sortedData]);
+  }, [sortedData, quotaData]);
 
   const handleFiltersChange = (next) => {
     setFilters(next);
@@ -324,15 +401,27 @@ export default function ReportTab({
               <span>Xuất Excel danh sách ({sortedData.length})</span>
             </button>
             {!isThanhVien && (
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={handleExportUnits}
-                disabled={exporting || unitRows.length === 0}
-              >
-                <ChartBarIcon size={14} />
-                <span>Xuất tổng hợp Chi bộ ({unitRows.length})</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={handleExportUnits}
+                  disabled={exporting || unitRows.length === 0}
+                >
+                  <ChartBarIcon size={14} />
+                  <span>Xuất tổng hợp Chi bộ ({unitRows.length})</span>
+                </button>
+                {currentUser?.role === ROLES.ADMIN && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={openQuotaModal}
+                    title="Giao và điều chỉnh chỉ tiêu kết nạp Đảng năm cho từng Chi bộ"
+                  >
+                    🎯 Chỉ tiêu năm {quotaYear}
+                  </button>
+                )}
+              </>
             )}
           </div>
         </div>
@@ -644,13 +733,15 @@ export default function ReportTab({
                   <th style={{ textAlign: 'right' }}>Tỷ lệ HT</th>
                   <th style={{ textAlign: 'right' }}>Đã học NTĐ</th>
                   <th style={{ textAlign: 'right' }}>Sắp hết / Hết hạn</th>
+                  <th style={{ textAlign: 'right' }}>Chỉ tiêu ({quotaYear})</th>
+                  <th style={{ textAlign: 'right' }}>Đạt chỉ tiêu</th>
                   <th className="col-actions">Thao tác</th>
                 </tr>
               </thead>
               <tbody>
                 {unitRows.length === 0 ? (
                   <tr>
-                    <td colSpan="11" style={{ textAlign: 'center', padding: '24px', color: 'var(--color-text-muted)' }}>
+                    <td colSpan="13" style={{ textAlign: 'center', padding: '24px', color: 'var(--color-text-muted)' }}>
                       Không có đơn vị nào phù hợp với bộ lọc.
                     </td>
                   </tr>
@@ -669,6 +760,18 @@ export default function ReportTab({
                         <td style={{ textAlign: 'right' }}>{u.daHoc}</td>
                         <td style={{ textAlign: 'right', color: u.expiryWarning > 0 ? 'var(--color-warning)' : 'var(--color-text-muted)' }}>
                           {u.expiryWarning}
+                        </td>
+                        <td style={{ textAlign: 'right', fontWeight: 600 }}>
+                          {u.quotaTarget > 0 ? u.quotaTarget : '—'}
+                        </td>
+                        <td style={{ textAlign: 'right', fontWeight: 600 }}>
+                          {u.quotaTarget > 0 ? (
+                            <span style={{ color: u.quotaPct >= 100 ? 'var(--color-success)' : u.quotaPct < 50 ? 'var(--color-danger)' : 'var(--color-warning)' }}>
+                              {u.quotaActual}/{u.quotaTarget} ({u.quotaPct}%)
+                            </span>
+                          ) : (
+                            <span style={{ color: 'var(--color-text-muted)' }}>{u.quotaActual > 0 ? u.quotaActual : '—'}</span>
+                          )}
                         </td>
                         <td className="col-actions">
                           <div className="table-actions">
@@ -699,6 +802,14 @@ export default function ReportTab({
                       <td style={{ textAlign: 'right' }}><strong>{unitTotals.completionRate}%</strong></td>
                       <td style={{ textAlign: 'right' }}><strong>{unitTotals.daHoc}</strong></td>
                       <td style={{ textAlign: 'right' }}><strong>{unitTotals.expiryWarning}</strong></td>
+                      <td style={{ textAlign: 'right' }}><strong>{unitTotals.quotaTarget || 0}</strong></td>
+                      <td style={{ textAlign: 'right' }}>
+                        <strong>
+                          {unitTotals.quotaTarget > 0
+                            ? `${unitTotals.quotaActual}/${unitTotals.quotaTarget} (${unitTotals.quotaPct}%)`
+                            : unitTotals.quotaActual}
+                        </strong>
+                      </td>
                       <td className="col-actions"></td>
                     </tr>
                   </>
@@ -855,6 +966,97 @@ export default function ReportTab({
               </div>
               <button type="button" className="btn btn-secondary" onClick={() => setShowDraftModal(false)}>Đóng</button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Annual Quota Editor Modal (Admin only) */}
+      {showQuotaModal && (
+        <div className="modal-overlay" onClick={() => !savingQuotas && setShowQuotaModal(false)}>
+          <div className="modal modal-wide" style={{ maxWidth: '680px' }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <div>
+                <h3 style={{ margin: 0 }}>🎯 Giao Chỉ tiêu Kết nạp Đảng năm {quotaYear}</h3>
+                <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', marginTop: '4px' }}>
+                  Nhập số lượng chỉ tiêu kết nạp mới cho từng Chi bộ / Đảng bộ trong năm.
+                </div>
+              </div>
+              <button type="button" className="modal-close" onClick={() => !savingQuotas && setShowQuotaModal(false)}>✕</button>
+            </div>
+            <form onSubmit={handleSaveQuotas}>
+              <div className="modal-body" style={{ maxHeight: '70vh', overflowY: 'auto' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem', gap: '8px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <label style={{ fontSize: 'var(--text-xs)', fontWeight: 600, margin: 0 }}>Năm chỉ tiêu:</label>
+                    <input
+                      type="number"
+                      min="2020"
+                      max="2100"
+                      className="form-input"
+                      style={{ width: '96px' }}
+                      value={quotaYear}
+                      onChange={(e) => setQuotaYear(Number(e.target.value) || getVNYear())}
+                    />
+                  </div>
+                  <span style={{ fontSize: 'var(--text-xs)' }}>
+                    Tổng chỉ tiêu: <strong>{quotaInputs.reduce((s, q) => s + (Number(q.targetCount) || 0), 0)}</strong>
+                  </span>
+                </div>
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Chi bộ / Đảng bộ</th>
+                      <th style={{ width: '95px', textAlign: 'right' }}>Thực đạt</th>
+                      <th style={{ width: '120px' }}>Chỉ tiêu năm</th>
+                      <th>Ghi chú</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {quotaInputs.map((row, idx) => (
+                      <tr key={row.chiBoDangBo}>
+                        <td style={{ fontSize: 'var(--text-xs)', fontWeight: 600 }}>{row.chiBoDangBo}</td>
+                        <td style={{ textAlign: 'right', fontSize: 'var(--text-xs)' }}>{row.actualCount}</td>
+                        <td>
+                          <input
+                            type="number"
+                            min="0"
+                            max="500"
+                            className="form-input"
+                            style={{ padding: '4px 8px', fontSize: 'var(--text-xs)' }}
+                            value={row.targetCount}
+                            onChange={(e) => {
+                              const next = [...quotaInputs];
+                              next[idx] = { ...next[idx], targetCount: Math.max(0, Number(e.target.value) || 0) };
+                              setQuotaInputs(next);
+                            }}
+                          />
+                        </td>
+                        <td>
+                          <input
+                            type="text"
+                            className="form-input"
+                            style={{ padding: '4px 8px', fontSize: 'var(--text-xs)' }}
+                            placeholder="Ghi chú..."
+                            value={row.note || ''}
+                            onChange={(e) => {
+                              const next = [...quotaInputs];
+                              next[idx] = { ...next[idx], note: e.target.value };
+                              setQuotaInputs(next);
+                            }}
+                          />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="modal-footer">
+                <button type="button" className="btn btn-secondary" onClick={() => setShowQuotaModal(false)} disabled={savingQuotas}>Hủy</button>
+                <button type="submit" className="btn btn-primary" disabled={savingQuotas}>
+                  {savingQuotas ? '⏳ Đang lưu...' : '💾 Lưu chỉ tiêu năm'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

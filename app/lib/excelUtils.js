@@ -213,6 +213,9 @@ export async function exportUnitSummaryToXlsx(unitRows = [], totals = null) {
     'Tỷ lệ hoàn thành (%)',
     'Đã học nhận thức Đảng',
     'Sắp hết hạn / Hết hạn',
+    'Chỉ tiêu năm',
+    'Thực đạt năm',
+    'Đạt chỉ tiêu (%)',
   ];
 
   const rows = unitRows.map((u, idx) => ({
@@ -226,6 +229,9 @@ export async function exportUnitSummaryToXlsx(unitRows = [], totals = null) {
     'Tỷ lệ hoàn thành (%)': u.completionRate,
     'Đã học nhận thức Đảng': u.daHoc,
     'Sắp hết hạn / Hết hạn': u.expiryWarning,
+    'Chỉ tiêu năm': u.quotaTarget ?? 0,
+    'Thực đạt năm': u.quotaActual ?? 0,
+    'Đạt chỉ tiêu (%)': u.quotaPct ?? 0,
   }));
 
   if (totals) {
@@ -240,6 +246,9 @@ export async function exportUnitSummaryToXlsx(unitRows = [], totals = null) {
       'Tỷ lệ hoàn thành (%)': totals.completionRate,
       'Đã học nhận thức Đảng': totals.daHoc,
       'Sắp hết hạn / Hết hạn': totals.expiryWarning,
+      'Chỉ tiêu năm': totals.quotaTarget ?? 0,
+      'Thực đạt năm': totals.quotaActual ?? 0,
+      'Đạt chỉ tiêu (%)': totals.quotaPct ?? 0,
     });
   }
 
@@ -255,6 +264,9 @@ export async function exportUnitSummaryToXlsx(unitRows = [], totals = null) {
     { wch: 20 },
     { wch: 24 },
     { wch: 22 },
+    { wch: 14 },
+    { wch: 14 },
+    { wch: 16 },
   ];
 
   const wb = XLSX.utils.book_new();
