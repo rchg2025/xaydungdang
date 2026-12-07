@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
@@ -23,22 +24,28 @@ import {
 import { computeApplicantDashboardStats } from '../lib/applicantFilters';
 import { getVNYear } from '../lib/dateUtils';
 
-// Tab components
-import DashboardTab from '../components/DashboardTab';
-import ApplicantTab from '../components/ApplicantTab';
+// Lazy-loaded Tab components to reduce initial JS bundle & memory footprint
+const TabFallback = () => (
+  <div className="empty-state" style={{ padding: '48px 16px' }}>
+    <p>⏳ Đang tải phân hệ...</p>
+  </div>
+);
+
+const DashboardTab = dynamic(() => import('../components/DashboardTab'), { loading: TabFallback });
+const ApplicantTab = dynamic(() => import('../components/ApplicantTab'), { loading: TabFallback });
+const ProcessesTab = dynamic(() => import('../components/ProcessesTab'), { loading: TabFallback });
+const DanhMucTab = dynamic(() => import('../components/DanhMucTab'), { loading: TabFallback });
+const UserManagementTab = dynamic(() => import('../components/UserManagementTab'), { loading: TabFallback });
+const EmailTemplateTab = dynamic(() => import('../components/EmailTemplateTab'), { loading: TabFallback });
+const DriveTab = dynamic(() => import('../components/DriveTab'), { loading: TabFallback });
+const BackupTab = dynamic(() => import('../components/BackupTab'), { loading: TabFallback });
+const GoogleAuthTab = dynamic(() => import('../components/GoogleAuthTab'), { loading: TabFallback });
+const GeminiAiTab = dynamic(() => import('../components/GeminiAiTab'), { loading: TabFallback });
+const AlertConfigTab = dynamic(() => import('../components/AlertConfigTab'), { loading: TabFallback });
+const ReportTab = dynamic(() => import('../components/ReportTab'), { loading: TabFallback });
+const AiChatWidget = dynamic(() => import('../components/AiChatWidget'), { ssr: false });
 import ThemeToggle from '../components/ThemeToggle';
-import ProcessesTab from '../components/ProcessesTab';
-import DanhMucTab from '../components/DanhMucTab';
-import UserManagementTab from '../components/UserManagementTab';
-import EmailTemplateTab from '../components/EmailTemplateTab';
-import DriveTab from '../components/DriveTab';
-import BackupTab from '../components/BackupTab';
-import GoogleAuthTab from '../components/GoogleAuthTab';
-import GeminiAiTab from '../components/GeminiAiTab';
-import AlertConfigTab from '../components/AlertConfigTab';
 import NotificationBell from '../components/NotificationBell';
-import AiChatWidget from '../components/AiChatWidget';
-import ReportTab from '../components/ReportTab';
 import {
   BellIcon,
   ChartBarIcon,
@@ -120,7 +127,9 @@ export default function AdminPage() {
   const [stats, setStats] = useState(null);
   const [chiBoList, setChiBoList] = useState([]);
   const [processTemplates, setProcessTemplates] = useState([]);
+  const [dataVersion, setDataVersion] = useState(0);
   const [alert, setAlert] = useState(null);
+  const countdownIntervalRef = useRef(null);
 
   // Profile Modal
   const [showProfile, setShowProfile] = useState(false);
@@ -271,6 +280,7 @@ export default function AdminPage() {
 
       // Tính toán trực tiếp qua helper dùng chung
       setStats(computeApplicantDashboardStats(apps, templates));
+      setDataVersion((v) => v + 1);
 
     } catch (err) {
       console.error('Load data error:', err);
@@ -325,7 +335,17 @@ export default function AdminPage() {
     setFpCountdown(0);
   };
 
+  const clearCountdownTimer = () => {
+    if (countdownIntervalRef.current) {
+      clearInterval(countdownIntervalRef.current);
+      countdownIntervalRef.current = null;
+    }
+  };
+
+  useEffect(() => clearCountdownTimer, []);
+
   const closeForgotPwd = () => {
+    clearCountdownTimer();
     setShowForgotPwd(false);
     setFpError('');
     setFpSuccess('');
@@ -333,10 +353,14 @@ export default function AdminPage() {
 
   // Countdown timer để resend OTP
   const startCountdown = (seconds = 60) => {
+    clearCountdownTimer();
     setFpCountdown(seconds);
-    const interval = setInterval(() => {
+    countdownIntervalRef.current = setInterval(() => {
       setFpCountdown((prev) => {
-        if (prev <= 1) { clearInterval(interval); return 0; }
+        if (prev <= 1) {
+          clearCountdownTimer();
+          return 0;
+        }
         return prev - 1;
       });
     }, 1000);
@@ -467,11 +491,7 @@ export default function AdminPage() {
                 <LockIcon size={15} />
                 <span className="header-nav-text">Quản trị</span>
               </Link>
-              <NotificationBell
-              refreshTrigger={applicants.length + processTemplates.length}
-              onNavigateTab={(tab) => changeTab(tab)}
-            />
-            <ThemeToggle />
+              <ThemeToggle />
             </nav>
           </div>
         </header>
@@ -824,7 +844,7 @@ export default function AdminPage() {
               <span className="header-nav-text">Quản trị</span>
             </Link>
             <NotificationBell
-              refreshTrigger={applicants.length + processTemplates.length}
+              refreshTrigger={dataVersion}
               onNavigateTab={(tab) => changeTab(tab)}
             />
             <ThemeToggle />

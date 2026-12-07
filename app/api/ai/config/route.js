@@ -6,6 +6,7 @@ import {
   GEMINI_MODELS,
   getGeminiConfigMap,
   getTodayAiUsageCount,
+  invalidateGeminiConfigCache,
   maskSecretValue,
 } from '../../../lib/geminiAi';
 
@@ -22,7 +23,7 @@ export async function GET(request) {
     }
 
     const [cfg, todayUsage] = await Promise.all([
-      getGeminiConfigMap(),
+      getGeminiConfigMap({ bypassCache: true }),
       getTodayAiUsageCount(),
     ]);
 
@@ -121,13 +122,16 @@ export async function POST(request) {
       pairs.push(['GEMINI_API_KEY', incomingKey]);
     }
 
-    for (const [key, value] of pairs) {
-      await prisma.systemConfig.upsert({
-        where: { key },
-        update: { value },
-        create: { key, value },
-      });
-    }
+    await prisma.$transaction(
+      pairs.map(([key, value]) =>
+        prisma.systemConfig.upsert({
+          where: { key },
+          update: { value },
+          create: { key, value },
+        })
+      )
+    );
+    invalidateGeminiConfigCache();
 
     await recordAuditLog({
       module: 'config',

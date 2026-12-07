@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useMemo, useEffect, useCallback } from 'react';
+import dynamic from 'next/dynamic';
 import {
   fetchGeminiAiStatus,
   updateProcessStepAPI,
@@ -17,10 +18,11 @@ import { getStepSlaInfo } from '../lib/notificationService';
 import SmartFilterBar from './SmartFilterBar';
 import SmartCombobox from './SmartCombobox';
 import Pagination, { DEFAULT_PAGE_SIZE } from './Pagination';
-import HistoryModal from './HistoryModal';
-import ProcessAiModals from './ProcessAiModals';
-import ApplicantDocumentsModal from './ApplicantDocumentsModal';
-import PartyFormsDocxModal from './PartyFormsDocxModal';
+
+const HistoryModal = dynamic(() => import('./HistoryModal'), { ssr: false });
+const ProcessAiModals = dynamic(() => import('./ProcessAiModals'), { ssr: false });
+const ApplicantDocumentsModal = dynamic(() => import('./ApplicantDocumentsModal'), { ssr: false });
+const PartyFormsDocxModal = dynamic(() => import('./PartyFormsDocxModal'), { ssr: false });
 
 // =============================================
 // Processes Tab — quản lý quy trình từng quần chúng

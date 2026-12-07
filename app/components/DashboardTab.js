@@ -46,7 +46,7 @@ export default function DashboardTab({
     return () => {
       cancelled = true;
     };
-  }, [applicants.length]);
+  }, []);
 
   const isThanhVien = currentUser?.role === ROLES.THANH_VIEN;
 

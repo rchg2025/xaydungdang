@@ -1,43 +1,11 @@
 // =============================================
 // Native .docx Generator — Compliant with Hướng dẫn số 05-HD/VPTW
 // (Thể thức và kỹ thuật trình bày văn bản của Đảng)
+// Lazy-loads the `docx` package only when exporting a document.
 // =============================================
-
-import {
-  AlignmentType,
-  BorderStyle,
-  Document,
-  Header,
-  LineRuleType,
-  Packer,
-  PageNumber,
-  Paragraph,
-  Table,
-  TableCell,
-  TableLayoutType,
-  TableRow,
-  TextRun,
-  WidthType,
-  convertMillimetersToTwip,
-} from 'docx';
 
 const FONT_NAME = 'Times New Roman';
 const COLOR_BLACK = '000000';
-const NO_BORDER = { style: BorderStyle.NONE, size: 0, color: 'auto' };
-const NO_CELL_BORDERS = {
-  top: NO_BORDER,
-  bottom: NO_BORDER,
-  left: NO_BORDER,
-  right: NO_BORDER,
-};
-const NO_TABLE_BORDERS = {
-  top: NO_BORDER,
-  bottom: NO_BORDER,
-  left: NO_BORDER,
-  right: NO_BORDER,
-  insideHorizontal: NO_BORDER,
-  insideVertical: NO_BORDER,
-};
 
 function cleanLineText(line) {
   return String(line || '')
@@ -55,7 +23,8 @@ function cleanLineText(line) {
  * - Space between paragraphs >= 6pt (120 twips)
  * - First line indent: 10mm (567 twips)
  */
-function buildBodyParagraphs(reportText) {
+function buildBodyParagraphs(reportText, docxMod) {
+  const { AlignmentType, LineRuleType, Paragraph, TextRun, convertMillimetersToTwip } = docxMod;
   const rawLines = String(reportText || '').replace(/\r\n/g, '\n').split('\n');
   const out = [];
 
@@ -194,6 +163,41 @@ function buildBodyParagraphs(reportText) {
 }
 
 export async function generatePartyReportDocxBlob({ reportText, docMeta = {}, periodLabel = '' }) {
+  const docxMod = await import('docx');
+  const {
+    AlignmentType,
+    BorderStyle,
+    Document,
+    Header,
+    LineRuleType,
+    Packer,
+    PageNumber,
+    Paragraph,
+    Table,
+    TableCell,
+    TableLayoutType,
+    TableRow,
+    TextRun,
+    WidthType,
+    convertMillimetersToTwip,
+  } = docxMod;
+
+  const NO_BORDER = { style: BorderStyle.NONE, size: 0, color: 'auto' };
+  const NO_CELL_BORDERS = {
+    top: NO_BORDER,
+    bottom: NO_BORDER,
+    left: NO_BORDER,
+    right: NO_BORDER,
+  };
+  const NO_TABLE_BORDERS = {
+    top: NO_BORDER,
+    bottom: NO_BORDER,
+    left: NO_BORDER,
+    right: NO_BORDER,
+    insideHorizontal: NO_BORDER,
+    insideVertical: NO_BORDER,
+  };
+
   const meta = {
     parentOrg: docMeta.parentOrg || 'ĐẢNG ỦY PHƯỜNG CHÁNH HƯNG',
     issuingOrg: docMeta.issuingOrg || 'BAN XÂY DỰNG ĐẢNG',
@@ -488,7 +492,7 @@ export async function generatePartyReportDocxBlob({ reportText, docMeta = {}, pe
     ],
   });
 
-  const bodyParagraphs = buildBodyParagraphs(reportText);
+  const bodyParagraphs = buildBodyParagraphs(reportText, docxMod);
 
   const doc = new Document({
     creator: 'Hệ thống Xây dựng Đảng — Phường Chánh Hưng',

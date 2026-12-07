@@ -18,7 +18,7 @@ const SEVERITY_COLORS = {
   medium: { bg: 'rgba(59, 130, 246, 0.12)', text: '#2563eb', dot: '#2563eb' },
 };
 
-export default function NotificationBell({ refreshTrigger = 0, onNavigateTab }) {
+export default function NotificationBell({ refreshTrigger = null, onNavigateTab }) {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [filterCat, setFilterCat] = useState('all');
@@ -44,6 +44,7 @@ export default function NotificationBell({ refreshTrigger = 0, onNavigateTab }) 
   }, []);
 
   useEffect(() => {
+    if (refreshTrigger === 0) return;
     loadNotifications();
   }, [loadNotifications, refreshTrigger]);
 

@@ -84,6 +84,9 @@ model Applicant {
   updatedAt                  DateTime            @updatedAt
 
   @@index([deletedAt])
+  @@index([deletedAt, createdAt])
+  @@index([deletedAt, chiBoDangBo])
+  @@index([deletedAt, trangThaiDuyet])
 }
 
 model ApplicantDocument {
@@ -121,6 +124,7 @@ model ProcessStep {
   lyDoTuChoi   String?   @default("")
 
   @@unique([applicantId, soThuTu])
+  @@index([trangThai])
 }
 
 model SeedFlag {
@@ -152,6 +156,12 @@ model AuditLog {
   summary     String
   changes     String?  @default("")
   createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([module, createdAt])
+  @@index([entityId, createdAt])
+  @@index([chiBoDangBo, createdAt])
+  @@index([actorId])
 }
 
 model BackupLog {

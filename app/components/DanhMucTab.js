@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import QRCode from 'qrcode';
 import {
   fetchChiBoList,
   createChiBo,
@@ -991,6 +990,7 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload, currentU
                           try {
                             const origin = typeof window !== 'undefined' ? window.location.origin : '';
                             const url = `${origin}/dang-ky/${encodeURIComponent(cb.id)}`;
+                            const { default: QRCode } = await import('qrcode');
                             const dataUrl = await QRCode.toDataURL(url, { width: 320, margin: 2 });
                             setQrTarget({ id: cb.id, ten: cb.ten, url, dataUrl });
                           } catch (err) {

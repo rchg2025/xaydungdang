@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useMemo, useEffect, useRef } from 'react';
+import dynamic from 'next/dynamic';
 import {
   createApplicant,
   updateApplicantAPI,
@@ -34,10 +35,11 @@ import SmartFilterBar from './SmartFilterBar';
 import SmartCombobox from './SmartCombobox';
 import ProcessTimeline from './ProcessTimeline';
 import Pagination, { DEFAULT_PAGE_SIZE } from './Pagination';
-import HistoryModal from './HistoryModal';
-import TrashModal from './TrashModal';
-import ApplicantDocumentsModal from './ApplicantDocumentsModal';
-import PartyFormsDocxModal from './PartyFormsDocxModal';
+
+const HistoryModal = dynamic(() => import('./HistoryModal'), { ssr: false });
+const TrashModal = dynamic(() => import('./TrashModal'), { ssr: false });
+const ApplicantDocumentsModal = dynamic(() => import('./ApplicantDocumentsModal'), { ssr: false });
+const PartyFormsDocxModal = dynamic(() => import('./PartyFormsDocxModal'), { ssr: false });
 
 // =============================================
 // Applicant Tab

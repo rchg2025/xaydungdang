@@ -5,28 +5,13 @@ import prisma from '../../../../lib/prisma';
 import { normalizeDateInput, calculateExpiryDate, getVNTodayISO } from '../../../../lib/dateUtils';
 import { recordAuditLog } from '../../../../lib/auditLog';
 import { checkAiAvailability } from '../../../../lib/geminiAi';
+import { createRateLimiter, getClientIp } from '../../../../lib/rateLimit';
 
-const RATE_WINDOW_MS = 15 * 60 * 1000;
-const MAX_SUBMITS_PER_WINDOW = 10;
-const submitBuckets = new Map();
-
-function getClientIp(request) {
-  const xff = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
-  const realIp = request.headers.get('x-real-ip')?.trim();
-  return xff || realIp || 'unknown';
-}
-
-function checkRateLimit(key, maxCount) {
-  const now = Date.now();
-  const list = (submitBuckets.get(key) || []).filter((ts) => now - ts < RATE_WINDOW_MS);
-  if (list.length >= maxCount) {
-    submitBuckets.set(key, list);
-    return false;
-  }
-  list.push(now);
-  submitBuckets.set(key, list);
-  return true;
-}
+const allowPublicRegister = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  maxKeys: 2000,
+});
 
 export async function GET(request, { params }) {
   try {
@@ -57,7 +42,7 @@ export async function POST(request, { params }) {
   try {
     const { chiBoId } = await params;
     const ip = getClientIp(request);
-    if (!checkRateLimit(`reg:${ip}`, MAX_SUBMITS_PER_WINDOW)) {
+    if (!allowPublicRegister(`reg:${ip}`)) {
       return Response.json(
         { error: 'Bạn đã gửi quá nhiều lần trong ít phút. Vui lòng thử lại sau 15 phút.' },
         { status: 429 }

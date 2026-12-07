@@ -98,45 +98,74 @@ const CONFIG_KEYS = [
   'AI_DAILY_LIMIT',
 ];
 
-export async function getGeminiConfigMap() {
-  const rows = await prisma.systemConfig.findMany({
-    where: { key: { in: CONFIG_KEYS } },
-  });
-  const map = {};
-  for (const row of rows) {
-    map[row.key] = row.value;
+const CONFIG_CACHE_TTL_MS = 30 * 1000;
+let cachedConfigEntry = null;
+let inflightConfigPromise = null;
+
+export function invalidateGeminiConfigCache() {
+  cachedConfigEntry = null;
+  inflightConfigPromise = null;
+}
+
+export async function getGeminiConfigMap({ bypassCache = false } = {}) {
+  const now = Date.now();
+  if (!bypassCache && cachedConfigEntry && now - cachedConfigEntry.ts < CONFIG_CACHE_TTL_MS) {
+    return cachedConfigEntry.value;
   }
-  const dbKey = String(map.GEMINI_API_KEY || '').trim();
-  const envKey = String(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim();
-  const effectiveKey = dbKey || envKey;
+  if (!bypassCache && inflightConfigPromise) {
+    return inflightConfigPromise;
+  }
 
-  const validModelIds = new Set(GEMINI_MODELS.map((m) => m.id));
-  const defaultModel = validModelIds.has(map.GEMINI_DEFAULT_MODEL)
-    ? map.GEMINI_DEFAULT_MODEL
-    : DEFAULT_GEMINI_MODEL;
-  const fastModel = validModelIds.has(map.GEMINI_FAST_MODEL)
-    ? map.GEMINI_FAST_MODEL
-    : DEFAULT_FAST_MODEL;
+  const loader = (async () => {
+    const rows = await prisma.systemConfig.findMany({
+      where: { key: { in: CONFIG_KEYS } },
+    });
+    const map = {};
+    for (const row of rows) {
+      map[row.key] = row.value;
+    }
+    const dbKey = String(map.GEMINI_API_KEY || '').trim();
+    const envKey = String(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim();
+    const effectiveKey = dbKey || envKey;
 
-  const dailyLimitNum = Number.parseInt(map.AI_DAILY_LIMIT || '150', 10);
+    const validModelIds = new Set(GEMINI_MODELS.map((m) => m.id));
+    const defaultModel = validModelIds.has(map.GEMINI_DEFAULT_MODEL)
+      ? map.GEMINI_DEFAULT_MODEL
+      : DEFAULT_GEMINI_MODEL;
+    const fastModel = validModelIds.has(map.GEMINI_FAST_MODEL)
+      ? map.GEMINI_FAST_MODEL
+      : DEFAULT_FAST_MODEL;
 
-  return {
-    enabled: map.GEMINI_ENABLED === 'true',
-    apiKey: effectiveKey,
-    hasApiKey: Boolean(effectiveKey),
-    keySource: dbKey ? 'db' : envKey ? 'env' : 'none',
-    defaultModel,
-    fastModel,
-    smartFilterEnabled: map.AI_SMART_FILTER_ENABLED !== 'false',
-    insightsEnabled: map.AI_INSIGHTS_ENABLED !== 'false',
-    chatEnabled: map.AI_CHAT_ENABLED !== 'false',
-    draftingEnabled: map.AI_DRAFTING_ENABLED !== 'false',
-    ocrEnabled: map.AI_OCR_ENABLED !== 'false',
-    ragEnabled: map.AI_RAG_ENABLED !== 'false',
-    maskPii: map.AI_MASK_PII !== 'false',
-    autoFallback: map.AI_AUTO_FALLBACK !== 'false',
-    dailyLimit: Number.isFinite(dailyLimitNum) && dailyLimitNum >= 0 ? dailyLimitNum : 150,
-  };
+    const dailyLimitNum = Number.parseInt(map.AI_DAILY_LIMIT || '150', 10);
+
+    const result = {
+      enabled: map.GEMINI_ENABLED === 'true',
+      apiKey: effectiveKey,
+      hasApiKey: Boolean(effectiveKey),
+      keySource: dbKey ? 'db' : envKey ? 'env' : 'none',
+      defaultModel,
+      fastModel,
+      smartFilterEnabled: map.AI_SMART_FILTER_ENABLED !== 'false',
+      insightsEnabled: map.AI_INSIGHTS_ENABLED !== 'false',
+      chatEnabled: map.AI_CHAT_ENABLED !== 'false',
+      draftingEnabled: map.AI_DRAFTING_ENABLED !== 'false',
+      ocrEnabled: map.AI_OCR_ENABLED !== 'false',
+      ragEnabled: map.AI_RAG_ENABLED !== 'false',
+      maskPii: map.AI_MASK_PII !== 'false',
+      autoFallback: map.AI_AUTO_FALLBACK !== 'false',
+      dailyLimit: Number.isFinite(dailyLimitNum) && dailyLimitNum >= 0 ? dailyLimitNum : 150,
+    };
+
+    cachedConfigEntry = { ts: Date.now(), value: result };
+    return result;
+  })();
+
+  inflightConfigPromise = loader;
+  try {
+    return await loader;
+  } finally {
+    inflightConfigPromise = null;
+  }
 }
 
 export function maskSecretValue(secret) {

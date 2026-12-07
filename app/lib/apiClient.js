@@ -5,6 +5,43 @@
 
 const API = '/api/db';
 
+// ---- Client-side short TTL cache + in-flight deduplication ----
+function createSharedFetcher(loader, ttlMs = 15_000) {
+  let cachedValue = undefined;
+  let cachedAt = 0;
+  let inflight = null;
+
+  const fn = async ({ force = false } = {}) => {
+    const now = Date.now();
+    if (!force && cachedValue !== undefined && now - cachedAt < ttlMs) {
+      return cachedValue;
+    }
+    if (!force && inflight) {
+      return inflight;
+    }
+    const promise = Promise.resolve()
+      .then(loader)
+      .then((res) => {
+        cachedValue = res;
+        cachedAt = Date.now();
+        return res;
+      })
+      .finally(() => {
+        if (inflight === promise) inflight = null;
+      });
+    inflight = promise;
+    return promise;
+  };
+
+  fn.invalidate = () => {
+    cachedValue = undefined;
+    cachedAt = 0;
+    inflight = null;
+  };
+
+  return fn;
+}
+
 // ---- Actor headers helper ----
 export function getActorHeaders() {
   if (typeof window === 'undefined') return {};
@@ -54,16 +91,22 @@ export async function fetchApplicant(id) {
 }
 
 export async function createApplicant(data) {
-  return apiFetch(`${API}/applicants`, { method: 'POST', body: JSON.stringify(data) });
+  const res = await apiFetch(`${API}/applicants`, { method: 'POST', body: JSON.stringify(data) });
+  fetchChiBoListShared.invalidate();
+  return res;
 }
 
 export async function updateApplicantAPI(id, data) {
-  return apiFetch(`${API}/applicants/${id}`, { method: 'PUT', body: JSON.stringify(data) });
+  const res = await apiFetch(`${API}/applicants/${id}`, { method: 'PUT', body: JSON.stringify(data) });
+  fetchChiBoListShared.invalidate();
+  return res;
 }
 
 export async function deleteApplicantAPI(id, { permanent = false } = {}) {
   const qs = permanent ? '?permanent=true' : '';
-  return apiFetch(`${API}/applicants/${id}${qs}`, { method: 'DELETE' });
+  const res = await apiFetch(`${API}/applicants/${id}${qs}`, { method: 'DELETE' });
+  fetchChiBoListShared.invalidate();
+  return res;
 }
 
 export async function fetchDeletedApplicants() {
@@ -71,28 +114,36 @@ export async function fetchDeletedApplicants() {
 }
 
 export async function restoreApplicantAPI(id) {
-  return apiFetch(`${API}/applicants/${id}`, { method: 'PATCH' });
+  const res = await apiFetch(`${API}/applicants/${id}`, { method: 'PATCH' });
+  fetchChiBoListShared.invalidate();
+  return res;
 }
 
 export async function bulkDeleteApplicantsAPI(ids) {
-  return apiFetch(`${API}/applicants/bulk`, {
+  const res = await apiFetch(`${API}/applicants/bulk`, {
     method: 'POST',
     body: JSON.stringify({ action: 'delete', ids }),
   });
+  fetchChiBoListShared.invalidate();
+  return res;
 }
 
 export async function bulkRestoreApplicantsAPI(ids) {
-  return apiFetch(`${API}/applicants/bulk`, {
+  const res = await apiFetch(`${API}/applicants/bulk`, {
     method: 'POST',
     body: JSON.stringify({ action: 'restore', ids }),
   });
+  fetchChiBoListShared.invalidate();
+  return res;
 }
 
 export async function bulkPurgeApplicantsAPI(ids) {
-  return apiFetch(`${API}/applicants/bulk`, {
+  const res = await apiFetch(`${API}/applicants/bulk`, {
     method: 'POST',
     body: JSON.stringify({ action: 'purge', ids }),
   });
+  fetchChiBoListShared.invalidate();
+  return res;
 }
 
 export async function bulkUpdateStepAPI(ids, soThuTu, trangThai, ghiChu = '', lyDoTuChoi = '') {
@@ -162,78 +213,107 @@ export async function loginAPI(username, password) {
 // =============================================
 // CHI BỘ
 // =============================================
-export async function fetchChiBoList() {
-  return apiFetch(`${API}/chibo`);
+const fetchChiBoListShared = createSharedFetcher(() => apiFetch(`${API}/chibo`), 5_000);
+
+export async function fetchChiBoList(options = {}) {
+  return fetchChiBoListShared(options);
 }
 
 export async function createChiBo(data) {
-  return apiFetch(`${API}/chibo`, { method: 'POST', body: JSON.stringify(data) });
+  const res = await apiFetch(`${API}/chibo`, { method: 'POST', body: JSON.stringify(data) });
+  fetchChiBoListShared.invalidate();
+  return res;
 }
 
 export async function updateChiBoAPI(oldTen, data) {
-  return apiFetch(`${API}/chibo`, { method: 'PUT', body: JSON.stringify({ oldTen, data }) });
+  const res = await apiFetch(`${API}/chibo`, { method: 'PUT', body: JSON.stringify({ oldTen, data }) });
+  fetchChiBoListShared.invalidate();
+  return res;
 }
 
 export async function deleteChiBoAPI(ten, transferToTen = '') {
-  return apiFetch(`${API}/chibo`, {
+  const res = await apiFetch(`${API}/chibo`, {
     method: 'DELETE',
     body: JSON.stringify({ ten, transferToTen }),
   });
+  fetchChiBoListShared.invalidate();
+  return res;
 }
 
 export async function bulkDeleteChiBoAPI(tens = [], transferToTen = '') {
-  return apiFetch(`${API}/chibo`, {
+  const res = await apiFetch(`${API}/chibo`, {
     method: 'DELETE',
     body: JSON.stringify({ tens, transferToTen }),
   });
+  fetchChiBoListShared.invalidate();
+  return res;
 }
 
 // =============================================
 // PROCESS TEMPLATES
 // =============================================
-export async function fetchProcessTemplates() {
-  return apiFetch(`${API}/process-templates`);
+const fetchProcessTemplatesShared = createSharedFetcher(
+  () => apiFetch(`${API}/process-templates`),
+  15_000
+);
+
+export async function fetchProcessTemplates(options = {}) {
+  return fetchProcessTemplatesShared(options);
 }
 
 export async function createProcessTemplate(tenQuyTrinh, slaDays = 0) {
-  return apiFetch(`${API}/process-templates`, {
+  const res = await apiFetch(`${API}/process-templates`, {
     method: 'POST',
     body: JSON.stringify({ tenQuyTrinh, slaDays: Number(slaDays || 0) }),
   });
+  fetchProcessTemplatesShared.invalidate();
+  return res;
 }
 
 export async function renameProcessTemplate(soThuTu, tenQuyTrinh, slaDays) {
-  return apiFetch(`${API}/process-templates`, {
+  const res = await apiFetch(`${API}/process-templates`, {
     method: 'PUT',
     body: JSON.stringify({ soThuTu, tenQuyTrinh, slaDays, action: 'rename' }),
   });
+  fetchProcessTemplatesShared.invalidate();
+  return res;
 }
 
 export async function updateProcessTemplateSlaAPI(soThuTu, slaDays) {
-  return apiFetch(`${API}/process-templates`, {
+  const res = await apiFetch(`${API}/process-templates`, {
     method: 'PUT',
     body: JSON.stringify({ soThuTu, slaDays: Number(slaDays || 0), action: 'set_sla' }),
   });
+  fetchProcessTemplatesShared.invalidate();
+  return res;
 }
 
 export async function moveProcessTemplate(soThuTu, direction) {
-  return apiFetch(`${API}/process-templates`, {
+  const res = await apiFetch(`${API}/process-templates`, {
     method: 'PUT', body: JSON.stringify({ soThuTu, direction, action: 'move' }),
   });
+  fetchProcessTemplatesShared.invalidate();
+  return res;
 }
 
 export async function updateProcessTemplatesOrder(orderedTemplates) {
-  return apiFetch(`${API}/process-templates`, {
+  const res = await apiFetch(`${API}/process-templates`, {
     method: 'PUT', body: JSON.stringify({ orderedTemplates, action: 'reorder' }),
   });
+  fetchProcessTemplatesShared.invalidate();
+  return res;
 }
 
 export async function deleteProcessTemplate(soThuTu) {
-  return apiFetch(`${API}/process-templates`, { method: 'DELETE', body: JSON.stringify({ soThuTu }) });
+  const res = await apiFetch(`${API}/process-templates`, { method: 'DELETE', body: JSON.stringify({ soThuTu }) });
+  fetchProcessTemplatesShared.invalidate();
+  return res;
 }
 
 export async function syncProcessTemplatesWithApplicants() {
-  return apiFetch(`${API}/process-templates/sync`, { method: 'POST' });
+  const res = await apiFetch(`${API}/process-templates/sync`, { method: 'POST' });
+  fetchProcessTemplatesShared.invalidate();
+  return res;
 }
 
 // =============================================
@@ -334,7 +414,7 @@ export async function exchangeGoogleSession() {
 // =============================================
 // GEMINI AI ASSISTANT & ANALYTICS
 // =============================================
-export async function fetchGeminiAiStatus() {
+const fetchGeminiAiStatusShared = createSharedFetcher(async () => {
   const res = await fetch('/api/ai/status');
   if (!res.ok) {
     return {
@@ -346,6 +426,10 @@ export async function fetchGeminiAiStatus() {
     };
   }
   return res.json();
+}, 30_000);
+
+export async function fetchGeminiAiStatus(options = {}) {
+  return fetchGeminiAiStatusShared(options);
 }
 
 export async function fetchGeminiAiConfig() {
@@ -353,7 +437,9 @@ export async function fetchGeminiAiConfig() {
 }
 
 export async function saveGeminiAiConfig(data) {
-  return apiFetch('/api/ai/config', { method: 'POST', body: JSON.stringify(data) });
+  const res = await apiFetch('/api/ai/config', { method: 'POST', body: JSON.stringify(data) });
+  fetchGeminiAiStatusShared.invalidate();
+  return res;
 }
 
 export async function testGeminiAiConfig(data = {}) {

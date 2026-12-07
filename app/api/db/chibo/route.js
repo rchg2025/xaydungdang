@@ -14,29 +14,35 @@ const CHIBO_FIELD_LABELS = {
 export async function GET() {
   try {
     await seedDatabase();
-    const [list, activeCounts, allCounts] = await Promise.all([
+    const [list, countRows] = await Promise.all([
       prisma.chiBo.findMany({
         orderBy: { createdAt: 'desc' },
       }),
-      prisma.applicant.groupBy({
-        by: ['chiBoDangBo'],
-        where: { deletedAt: null },
-        _count: { _all: true },
-      }),
-      prisma.applicant.groupBy({
-        by: ['chiBoDangBo'],
-        _count: { _all: true },
-      }),
+      prisma.$queryRaw`
+        SELECT
+          "chiBoDangBo",
+          COUNT(*) FILTER (WHERE "deletedAt" IS NULL)::int AS "activeCount",
+          COUNT(*)::int AS "totalCount"
+        FROM "Applicant"
+        GROUP BY "chiBoDangBo"
+      `,
     ]);
 
-    const activeMap = new Map(activeCounts.map((c) => [c.chiBoDangBo, c._count._all]));
-    const totalMap = new Map(allCounts.map((c) => [c.chiBoDangBo, c._count._all]));
+    const countMap = new Map(
+      (countRows || []).map((r) => [
+        r.chiBoDangBo,
+        { active: Number(r.activeCount || 0), total: Number(r.totalCount || 0) },
+      ])
+    );
 
-    const enriched = list.map((cb) => ({
-      ...cb,
-      applicantCount: activeMap.get(cb.ten) || 0,
-      totalApplicantCount: totalMap.get(cb.ten) || 0,
-    }));
+    const enriched = list.map((cb) => {
+      const counts = countMap.get(cb.ten);
+      return {
+        ...cb,
+        applicantCount: counts?.active || 0,
+        totalApplicantCount: counts?.total || 0,
+      };
+    });
 
     return Response.json(enriched);
   } catch (err) {

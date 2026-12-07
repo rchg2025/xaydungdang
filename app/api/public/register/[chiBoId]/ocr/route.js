@@ -8,31 +8,15 @@ import {
   GeminiExecutionError,
   runMultimodalStructuredGemini,
 } from '../../../../../lib/geminiAi';
+import { createRateLimiter, getClientIp } from '../../../../../lib/rateLimit';
 
 const ALLOWED_MIME = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'application/pdf']);
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
-const OCR_WINDOW_MS = 15 * 60 * 1000;
-const MAX_OCR_PER_WINDOW = 6;
-const ocrBuckets = new Map();
-
-function getClientIp(request) {
-  const xff = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
-  const realIp = request.headers.get('x-real-ip')?.trim();
-  return xff || realIp || 'unknown';
-}
-
-function checkOcrRate(ip) {
-  const now = Date.now();
-  const key = `ocr:${ip}`;
-  const list = (ocrBuckets.get(key) || []).filter((ts) => now - ts < OCR_WINDOW_MS);
-  if (list.length >= MAX_OCR_PER_WINDOW) {
-    ocrBuckets.set(key, list);
-    return false;
-  }
-  list.push(now);
-  ocrBuckets.set(key, list);
-  return true;
-}
+const allowPublicOcr = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 6,
+  maxKeys: 2000,
+});
 
 const PUBLIC_OCR_SCHEMA = {
   type: 'object',
@@ -63,7 +47,7 @@ const PUBLIC_OCR_SCHEMA = {
 export async function POST(request, { params }) {
   try {
     const { chiBoId } = await params;
-    if (!checkOcrRate(getClientIp(request))) {
+    if (!allowPublicOcr(`ocr:${getClientIp(request)}`)) {
       return Response.json(
         { error: 'Bạn đã quét AI quá số lượt cho phép trong 15 phút. Vui lòng nhập tay hoặc thử lại sau.' },
         { status: 429 }
