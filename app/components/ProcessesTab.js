@@ -1,7 +1,14 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
-import { fetchGeminiAiStatus, updateProcessStepAPI, getCurrentStep } from '../lib/apiClient';
+import { useState, useMemo, useEffect, useCallback } from 'react';
+import {
+  fetchGeminiAiStatus,
+  updateProcessStepAPI,
+  getCurrentStep,
+  fetchStepRequestsAPI,
+  reviewStepRequestAPI,
+  getApplicantDocumentFileUrl,
+} from '../lib/apiClient';
 import { sendChiBoStatusNotification } from '../lib/emailService';
 import { STATUS_LABELS, STATUSES } from '../lib/constants';
 import { DEFAULT_SMART_FILTERS, filterApplicants, getApplicantStatus } from '../lib/applicantFilters';
@@ -13,6 +20,7 @@ import Pagination, { DEFAULT_PAGE_SIZE } from './Pagination';
 import HistoryModal from './HistoryModal';
 import ProcessAiModals from './ProcessAiModals';
 import ApplicantDocumentsModal from './ApplicantDocumentsModal';
+import PartyFormsDocxModal from './PartyFormsDocxModal';
 
 // =============================================
 // Processes Tab — quản lý quy trình từng quần chúng
@@ -34,6 +42,45 @@ export default function ProcessesTab({ applicants, chiBoList = [], processTempla
   const [precheckTarget, setPrecheckTarget] = useState(null);
   const [precheckSeedDocs, setPrecheckSeedDocs] = useState({ docIds: [], step: '' });
   const [docApplicant, setDocApplicant] = useState(null);
+  const [formDocxApplicant, setFormDocxApplicant] = useState(null);
+  const [pendingRequests, setPendingRequests] = useState([]);
+  const [reviewBusyId, setReviewBusyId] = useState('');
+  const [reviewNotes, setReviewNotes] = useState({});
+
+  const canReviewRequests = currentUser?.role === 'admin' || currentUser?.role === 'bien_tap_vien';
+
+  const loadPendingRequests = useCallback(async () => {
+    if (!canReviewRequests) return;
+    try {
+      const rows = await fetchStepRequestsAPI({ status: 'pending' });
+      setPendingRequests(Array.isArray(rows) ? rows : []);
+    } catch {
+      // ignore background error
+    }
+  }, [canReviewRequests]);
+
+  useEffect(() => {
+    loadPendingRequests();
+  }, [loadPendingRequests, applicants]);
+
+  const handleReviewStepRequest = async (reqId, decision) => {
+    setReviewBusyId(reqId);
+    try {
+      await reviewStepRequestAPI(reqId, decision, reviewNotes[reqId] || '');
+      onAlert({
+        type: 'success',
+        message: decision === 'approve'
+          ? 'Đã duyệt đề nghị và cập nhật bước quy trình!'
+          : 'Đã từ chối đề nghị chuyển bước.',
+      });
+      await loadPendingRequests();
+      onReload();
+    } catch (err) {
+      onAlert({ type: 'error', message: err.message || 'Xử lý đề nghị thất bại' });
+    } finally {
+      setReviewBusyId('');
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -105,6 +152,96 @@ export default function ProcessesTab({ applicants, chiBoList = [], processTempla
   return (
     <>
       {/* Smart Search & Filter */}
+      {canReviewRequests && pendingRequests.length > 0 && (
+        <div
+          className="card"
+          style={{
+            marginBottom: '14px',
+            padding: '14px',
+            borderLeft: '4px solid var(--color-primary)',
+            background: 'var(--color-surface)',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', gap: '8px', flexWrap: 'wrap' }}>
+            <h4 style={{ margin: 0, fontSize: 'var(--text-base)' }}>
+              📥 Đề xuất chuyển bước từ Chi bộ ({pendingRequests.length})
+            </h4>
+            <button type="button" className="btn btn-sm btn-secondary" onClick={loadPendingRequests}>
+              ↻ Làm mới
+            </button>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            {pendingRequests.map((req) => (
+              <div
+                key={req.id}
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: '10px',
+                  flexWrap: 'wrap',
+                  padding: '10px 12px',
+                  borderRadius: '8px',
+                  border: '1px solid var(--color-border)',
+                  background: 'var(--color-bg-secondary)',
+                }}
+              >
+                <div style={{ flex: '1 1 260px' }}>
+                  <div style={{ fontWeight: 600, fontSize: 'var(--text-sm)' }}>
+                    {req.applicant?.hoTen || 'Quần chúng'} · <span style={{ color: 'var(--color-text-muted)', fontWeight: 400 }}>{req.chiBoDangBo}</span>
+                  </div>
+                  <div style={{ fontSize: 'var(--text-xs)', marginTop: '3px' }}>
+                    Đề nghị <strong>Bước {req.soThuTu} ({req.tenQuyTrinh})</strong> →{' '}
+                    <span className={`status-badge status-${req.targetStatus}`}>
+                      {STATUS_LABELS[req.targetStatus] || req.targetStatus}
+                    </span>
+                  </div>
+                  <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', marginTop: '3px' }}>
+                    Người gửi: {req.requestedBy}{req.note ? ` · Ghi chú: "${req.note}"` : ''}
+                  </div>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                  {req.documentId && (
+                    <a
+                      href={getApplicantDocumentFileUrl(req.documentId)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn btn-sm btn-secondary"
+                    >
+                      📎 {req.documentName || 'Minh chứng'}
+                    </a>
+                  )}
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="Ghi chú duyệt (tùy chọn)"
+                    value={reviewNotes[req.id] || ''}
+                    onChange={(e) => setReviewNotes((prev) => ({ ...prev, [req.id]: e.target.value }))}
+                    style={{ width: '165px', padding: '5px 8px', fontSize: 'var(--text-xs)' }}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-primary"
+                    disabled={reviewBusyId === req.id}
+                    onClick={() => handleReviewStepRequest(req.id, 'approve')}
+                  >
+                    ✅ Duyệt
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-danger"
+                    disabled={reviewBusyId === req.id}
+                    onClick={() => handleReviewStepRequest(req.id, 'reject')}
+                  >
+                    ❌ Từ chối
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       <SmartFilterBar
         filters={filters}
         onChange={handleFiltersChange}
@@ -204,6 +341,14 @@ export default function ProcessesTab({ applicants, chiBoList = [], processTempla
                   </div>
                 </div>
                 <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-secondary"
+                    onClick={() => setFormDocxApplicant(a)}
+                    title="Xuất Công văn / Tờ trình chuẩn Hướng dẫn 05-HD/VPTW (.docx)"
+                  >
+                    📄 Mẫu 05-HD
+                  </button>
                   <button
                     type="button"
                     className="btn btn-sm btn-secondary"
@@ -387,6 +532,13 @@ export default function ProcessesTab({ applicants, chiBoList = [], processTempla
         }}
         onAlert={onAlert}
         onDocumentsChanged={() => onReload()}
+      />
+
+      <PartyFormsDocxModal
+        applicant={formDocxApplicant}
+        chiBoList={chiBoList}
+        onClose={() => setFormDocxApplicant(null)}
+        onAlert={onAlert}
       />
     </>
   );

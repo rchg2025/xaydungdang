@@ -77,6 +77,7 @@ model Applicant {
   nguoiHuongDan2             String?             @default("")
   quyTrinh                   ProcessStep[]
   documents                  ApplicantDocument[]
+  stepChangeRequests         StepChangeRequest[]
   deletedAt                  DateTime?
   deletedBy                  String?             @default("")
   createdAt                  DateTime            @default(now())
@@ -205,4 +206,28 @@ model AnnualQuota {
 
   @@unique([year, chiBoDangBo])
   @@index([year])
+}
+
+model StepChangeRequest {
+  id            String    @id @default(cuid())
+  applicantId   String
+  applicant     Applicant @relation(fields: [applicantId], references: [id], onDelete: Cascade)
+  soThuTu       Int
+  tenQuyTrinh   String
+  targetStatus  String
+  note          String?   @default("")
+  documentId    String?   @default("")
+  documentName  String?   @default("")
+  chiBoDangBo   String
+  requestedBy   String?   @default("")
+  requestedById String?   @default("")
+  status        String    @default("pending") // pending | approved | rejected
+  reviewedBy    String?   @default("")
+  reviewNote    String?   @default("")
+  reviewedAt    DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([applicantId])
+  @@index([status, chiBoDangBo])
 }

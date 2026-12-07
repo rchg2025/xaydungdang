@@ -554,3 +554,184 @@ export async function generatePartyReportDocxBlob({ reportText, docMeta = {}, pe
 
   return Packer.toBlob(doc);
 }
+
+// =============================================
+// Per-Applicant 05-HD/VPTW Official Document Templates
+// =============================================
+export const APPLICANT_DOCX_TEMPLATES = [
+  {
+    value: 'tham_tra_ly_lich',
+    label: '📄 Công văn đề nghị thẩm tra, xác minh lý lịch',
+    docType: 'CÔNG VĂN',
+    defaultDocNumber: 'Số     -CV/BXDĐ',
+    defaultSignerHeader: 'T/L BAN THƯỜNG VỤ',
+    defaultSignerRole: 'TRƯỞNG BAN XÂY DỰNG ĐẢNG',
+  },
+  {
+    value: 'don_doc_chi_bo',
+    label: '⏰ Công văn đôn đốc Chi bộ hoàn thiện hồ sơ',
+    docType: 'CÔNG VĂN',
+    defaultDocNumber: 'Số     -CV/BXDĐ',
+    defaultSignerHeader: 'T/L BAN THƯỜNG VỤ',
+    defaultSignerRole: 'TRƯỞNG BAN XÂY DỰNG ĐẢNG',
+  },
+  {
+    value: 'to_trinh_ket_nap',
+    label: '🎖️ Tờ trình đề nghị kết nạp / chuyển chính thức',
+    docType: 'TỜ TRÌNH',
+    defaultDocNumber: 'Số     -TTr/CB',
+    defaultSignerHeader: 'T/M CHI ỦY',
+    defaultSignerRole: 'BÍ THƯ CHI BỘ',
+  },
+];
+
+function getVNDateFieldsNow() {
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    }).format(new Date());
+    const [d, m, y] = parts.split('/');
+    return `Phường Chánh Hưng, ngày ${d} tháng ${m} năm ${y}`;
+  } catch {
+    return 'Phường Chánh Hưng, ngày ... tháng ... năm ...';
+  }
+}
+
+export function buildApplicantDocxDefaultContent(templateType, applicant = {}, chiBoInfo = null) {
+  const tpl = APPLICANT_DOCX_TEMPLATES.find((t) => t.value === templateType) || APPLICANT_DOCX_TEMPLATES[0];
+  const placeAndDate = getVNDateFieldsNow();
+  const hoTen = applicant.hoTen || '................................';
+  const ngaySinh = applicant.ngaySinh || '.../.../......';
+  const cccd = applicant.cccd || '....................';
+  const chiBoName = applicant.chiBoDangBo || chiBoInfo?.ten || 'Chi bộ trực thuộc';
+  const biThu = chiBoInfo?.biThu || '';
+  const mentors = [applicant.nguoiHuongDan1, applicant.nguoiHuongDan2].filter(Boolean).join(' và ') || '................................';
+  const hocNtd = applicant.thoiGianHocNhanThucDang || '............';
+  const hetHanNtd = applicant.thoiGianHetHanNhanThucDang || '............';
+
+  const quyTrinh = [...(applicant.quyTrinh || [])].sort((a, b) => (a.soThuTu || 0) - (b.soThuTu || 0));
+  const activeStep = quyTrinh.find((s) => s.trangThai !== 'da_nhan_phan_hoi');
+  const stepLabel = activeStep ? `Bước ${activeStep.soThuTu}/${quyTrinh.length}: ${activeStep.tenQuyTrinh}` : 'Hoàn thành quy trình';
+
+  if (templateType === 'don_doc_chi_bo') {
+    return {
+      docMeta: {
+        parentOrg: 'ĐẢNG ỦY PHƯỜNG CHÁNH HƯNG',
+        issuingOrg: 'BAN XÂY DỰNG ĐẢNG',
+        docNumber: tpl.defaultDocNumber,
+        placeAndDate,
+        docType: tpl.docType,
+        trichYeu: `về việc đôn đốc hoàn thiện hồ sơ phát triển Đảng đối với quần chúng ${hoTen}`,
+        noiNhan: [
+          `Cấp ủy ${chiBoName} (để thực hiện),`,
+          'Thường trực Đảng ủy phường (để báo cáo),',
+          'Lưu Văn phòng.',
+        ],
+        signerHeader: tpl.defaultSignerHeader,
+        signerRole: tpl.defaultSignerRole,
+        signerName: '',
+      },
+      bodyText: [
+        `Kính gửi: Cấp ủy ${chiBoName}${biThu ? ` (Đồng chí Bí thư ${biThu})` : ''}.`,
+        '',
+        `Qua rà soát tiến độ thực hiện quy trình bồi dưỡng, kết nạp Đảng viên trên hệ thống theo dõi của Đảng ủy phường Chánh Hưng, Ban Xây dựng Đảng thông tin đến Chi bộ tình trạng hồ sơ của quần chúng ưu tú như sau:`,
+        `1. Thông tin hồ sơ cần đôn đốc:`,
+        `- Họ và tên: ${hoTen} (Sinh ngày: ${ngaySinh}; CCCD: ${cccd}).`,
+        `- Đơn vị sinh hoạt/công tác: ${chiBoName}.`,
+        `- Giấy chứng nhận bồi dưỡng Nhận thức về Đảng: Ngày cấp ${hocNtd}, thời hạn đến ${hetHanNtd}.`,
+        `- Tiến độ hiện tại: Đang dừng tại ${stepLabel}.`,
+        `2. Đề nghị Cấp ủy Chi bộ phối hợp thực hiện:`,
+        `- Khẩn trương kiểm tra, bổ sung đầy đủ các thành phần hồ sơ còn thiếu theo quy định Điều lệ Đảng và Hướng dẫn thi hành Điều lệ Đảng.`,
+        `- Phân công cấp ủy viên và Đảng viên chính thức giúp đỡ (${mentors}) đôn đốc hoàn thiện biểu mẫu, biên bản họp xét đúng thời hạn để không ảnh hưởng đến hiệu lực Giấy chứng nhận Nhận thức về Đảng.`,
+        `- Kết quả gửi về Ban Xây dựng Đảng phường qua hệ thống trực tuyến hoặc trực tiếp tại Văn phòng Đảng ủy phường để tổng hợp, trình Ban Thường vụ xem xét theo quy định.`,
+      ].join('\n'),
+    };
+  }
+
+  if (templateType === 'to_trinh_ket_nap') {
+    const isProbationReady = Boolean(applicant.ngayKetNapDuBi);
+    const titleSuffix = isProbationReady
+      ? `về việc đề nghị công nhận Đảng viên chính thức cho đồng chí ${hoTen}`
+      : `về việc đề nghị xem xét kết nạp quần chúng ${hoTen} vào Đảng Cộng sản Việt Nam`;
+
+    return {
+      docMeta: {
+        parentOrg: 'ĐẢNG ỦY PHƯỜNG CHÁNH HƯNG',
+        issuingOrg: chiBoName.toUpperCase(),
+        docNumber: tpl.defaultDocNumber,
+        placeAndDate,
+        docType: tpl.docType,
+        trichYeu: titleSuffix,
+        noiNhan: [
+          'Ban Thường vụ Đảng ủy phường Chánh Hưng,',
+          'Ban Xây dựng Đảng phường (để thẩm định),',
+          'Lưu Chi bộ.',
+        ],
+        signerHeader: tpl.defaultSignerHeader,
+        signerRole: tpl.defaultSignerRole,
+        signerName: biThu,
+      },
+      bodyText: [
+        `Kính gửi: Ban Thường vụ Đảng ủy phường Chánh Hưng.`,
+        '',
+        `Căn cứ Điều lệ Đảng Cộng sản Việt Nam và các quy định, hướng dẫn của Trung ương về công tác phát triển Đảng viên; căn cứ Nghị quyết cuộc họp Chi bộ ${chiBoName}, Chi bộ kính trình Ban Thường vụ Đảng ủy phường xem xét:`,
+        `1. Thông tin nhân sự đề nghị:`,
+        `- Họ và tên: ${hoTen} — Sinh ngày: ${ngaySinh} — Số CCCD: ${cccd}.`,
+        `- Ngày học lớp Bồi dưỡng Nhận thức về Đảng: ${hocNtd} (Giá trị đến ${hetHanNtd}).`,
+        `- Đảng viên chính thức theo dõi, giúp đỡ: ${mentors}.`,
+        isProbationReady
+          ? `- Ngày Lễ kết nạp vào Đảng (Dự bị): ${applicant.ngayKetNapDuBi}; Dự kiến đủ 12 tháng thử thách: ${applicant.ngayChuyenChinhThucDuKien || '............'}${applicant.soTheDangQuyetDinh ? `; Số Quyết định/Thẻ Đảng: ${applicant.soTheDangQuyetDinh}` : ''}.`
+          : `- Tình trạng hồ sơ: Đã hoàn tất thẩm tra lý lịch, lấy ý kiến nhận xét nơi cư trú, đoàn thể và biểu quyết tán thành của Chi bộ.`,
+        `2. Kiến nghị của Chi bộ:`,
+        isProbationReady
+          ? `- Kính đề nghị Ban Thường vụ Đảng ủy phường xem xét, ra quyết định công nhận Đảng viên chính thức đối với đồng chí ${hoTen} theo đúng thời hạn quy định.`
+          : `- Kính đề nghị Ban Thường vụ Đảng ủy phường xem xét, thẩm định và ra Quyết định kết nạp quần chúng ưu tú ${hoTen} vào Đảng Cộng sản Việt Nam.`,
+      ].join('\n'),
+    };
+  }
+
+  // Default: tham_tra_ly_lich
+  return {
+    docMeta: {
+      parentOrg: 'ĐẢNG ỦY PHƯỜNG CHÁNH HƯNG',
+      issuingOrg: 'BAN XÂY DỰNG ĐẢNG',
+      docNumber: tpl.defaultDocNumber,
+      placeAndDate,
+      docType: tpl.docType,
+      trichYeu: `về việc đề nghị phối hợp thẩm tra, xác minh lý lịch của người xin vào Đảng`,
+      noiNhan: [
+        'Như Kính gửi (để phối hợp xác minh),',
+        `Cấp ủy ${chiBoName} (để theo dõi),`,
+        'Lưu Văn phòng.',
+      ],
+      signerHeader: tpl.defaultSignerHeader,
+      signerRole: tpl.defaultSignerRole,
+      signerName: '',
+    },
+    bodyText: [
+      `Kính gửi: Cấp ủy / Cơ quan nơi xác minh lý lịch ........................................................`,
+      '',
+      `Thực hiện quy trình xét kết nạp Đảng viên theo Quy định thi hành Điều lệ Đảng, ${chiBoName} thuộc Đảng bộ phường Chánh Hưng đang làm thủ tục đề nghị xem xét kết nạp vào Đảng đối với quần chúng:`,
+      `1. Thông tin người xin vào Đảng:`,
+      `- Họ và tên: ${hoTen}`,
+      `- Ngày, tháng, năm sinh: ${ngaySinh}`,
+      `- Số Căn cước công dân: ${cccd}`,
+      `- Đơn vị sinh hoạt/công tác hiện nay: ${chiBoName}`,
+      `- Đảng viên chính thức được phân công giúp đỡ: ${mentors}`,
+      `2. Nội dung đề nghị xác minh:`,
+      `- Đề nghị quý cơ quan, cấp ủy địa phương phối hợp kiểm tra, xác minh và xác nhận tính trung thực, đầy đủ về lịch sử chính trị của bản thân và gia đình quần chúng ${hoTen} theo nội dung Phiếu thẩm tra lý lịch gửi kèm.`,
+      `- Văn bản trả lời xin niêm phong theo chế độ văn bản Đảng và gửi về Ban Xây dựng Đảng — Đảng ủy phường Chánh Hưng trong thời hạn quy định để tiếp tục hoàn thiện hồ sơ.`,
+    ].join('\n'),
+  };
+}
+
+export async function generateApplicantPartyDocxBlob({ docMeta = {}, bodyText = '' }) {
+  return generatePartyReportDocxBlob({
+    reportText: bodyText,
+    docMeta,
+    periodLabel: '',
+  });
+}

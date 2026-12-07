@@ -13,6 +13,9 @@ import {
   formatNgaySinh,
   fetchGeminiAiStatus,
   ocrApplicantDocument,
+  fetchStepRequestsAPI,
+  createStepRequestAPI,
+  getApplicantDocumentFileUrl,
 } from '../lib/apiClient';
 import { STATUS_LABELS, STATUSES } from '../lib/constants';
 import { DEFAULT_SMART_FILTERS, filterApplicants, countActiveSmartFilters, getApplicantStatus } from '../lib/applicantFilters';
@@ -34,6 +37,7 @@ import Pagination, { DEFAULT_PAGE_SIZE } from './Pagination';
 import HistoryModal from './HistoryModal';
 import TrashModal from './TrashModal';
 import ApplicantDocumentsModal from './ApplicantDocumentsModal';
+import PartyFormsDocxModal from './PartyFormsDocxModal';
 
 // =============================================
 // Applicant Tab
@@ -64,6 +68,16 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
   const [historyTarget, setHistoryTarget] = useState(null);
   const [showTrashModal, setShowTrashModal] = useState(false);
   const [docApplicant, setDocApplicant] = useState(null);
+  const [formDocxApplicant, setFormDocxApplicant] = useState(null);
+
+  // Chi bộ step change proposal state (for role thanh_vien)
+  const [stepRequests, setStepRequests] = useState([]);
+  const [loadingStepRequests, setLoadingStepRequests] = useState(false);
+  const [stepReqStep, setStepReqStep] = useState('');
+  const [stepReqTargetStatus, setStepReqTargetStatus] = useState(STATUSES.DA_NHAN_PHAN_HOI);
+  const [stepReqNote, setStepReqNote] = useState('');
+  const [stepReqFile, setStepReqFile] = useState(null);
+  const [submittingStepReq, setSubmittingStepReq] = useState(false);
 
   // Bulk selection & actions
   const [selectedIds, setSelectedIds] = useState([]);
@@ -120,6 +134,55 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    if (!showProcessModal || !selectedApplicant?.id) return;
+    let cancelled = false;
+    const steps = selectedApplicant.quyTrinh || [];
+    const nextUnfinished = steps.find((s) => s.trangThai !== STATUSES.DA_NHAN_PHAN_HOI) || steps[0];
+    setStepReqStep(nextUnfinished ? String(nextUnfinished.soThuTu) : '');
+    setStepReqTargetStatus(STATUSES.DA_NHAN_PHAN_HOI);
+    setStepReqNote('');
+    setStepReqFile(null);
+    setLoadingStepRequests(true);
+    fetchStepRequestsAPI({ applicantId: selectedApplicant.id })
+      .then((rows) => {
+        if (!cancelled) setStepRequests(Array.isArray(rows) ? rows : []);
+      })
+      .catch(() => {
+        if (!cancelled) setStepRequests([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingStepRequests(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [showProcessModal, selectedApplicant]);
+
+  const handleSubmitStepRequest = async (e) => {
+    e.preventDefault();
+    if (!selectedApplicant?.id || !stepReqStep) return;
+    setSubmittingStepReq(true);
+    try {
+      await createStepRequestAPI({
+        applicantId: selectedApplicant.id,
+        soThuTu: Number(stepReqStep),
+        targetStatus: stepReqTargetStatus,
+        note: stepReqNote,
+        file: stepReqFile,
+      });
+      onAlert({ type: 'success', message: `Đã gửi đề nghị chuyển Bước ${stepReqStep} lên Ban Xây dựng Đảng!` });
+      setStepReqNote('');
+      setStepReqFile(null);
+      const rows = await fetchStepRequestsAPI({ applicantId: selectedApplicant.id });
+      setStepRequests(Array.isArray(rows) ? rows : []);
+    } catch (err) {
+      onAlert({ type: 'error', message: err.message || 'Gửi đề nghị thất bại' });
+    } finally {
+      setSubmittingStepReq(false);
+    }
+  };
 
   const hasActiveFilter = countActiveSmartFilters(filters) > 0;
 
@@ -1031,9 +1094,130 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
               {!canEditProcess ? (
                 <>
                   <div className="alert alert-info" style={{ marginBottom: '1rem' }}>
-                    ℹ️ Tài khoản Thành viên chỉ được xem tiến độ quy trình (Admin hoặc Biên tập viên mới có quyền cập nhật bước).
+                    ℹ️ Tài khoản Chi bộ chỉ được xem tiến độ và <strong>gửi đề nghị chuyển bước</strong> kèm minh chứng để Ban Xây dựng Đảng phê duyệt.
                   </div>
                   <ProcessTimeline quyTrinh={selectedApplicant.quyTrinh} />
+
+                  {/* Form gửi đề nghị chuyển bước (C1) */}
+                  <div className="card" style={{ marginTop: '16px', padding: '14px', background: 'var(--color-bg-secondary)' }}>
+                    <h4 style={{ margin: '0 0 10px', fontSize: 'var(--text-sm)' }}>📤 Đề nghị Ban Xây dựng Đảng chuyển bước</h4>
+                    <form onSubmit={handleSubmitStepRequest}>
+                      <div className="chibo-form-grid">
+                        <div className="form-group">
+                          <label>Bước đề nghị *</label>
+                          <select
+                            className="form-input"
+                            value={stepReqStep}
+                            onChange={(e) => setStepReqStep(e.target.value)}
+                            required
+                          >
+                            {(selectedApplicant.quyTrinh || []).map((st) => (
+                              <option key={st.soThuTu} value={String(st.soThuTu)}>
+                                Bước {st.soThuTu}: {st.tenQuyTrinh} ({STATUS_LABELS[st.trangThai] || st.trangThai})
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="form-group">
+                          <label>Trạng thái đề xuất *</label>
+                          <select
+                            className="form-input"
+                            value={stepReqTargetStatus}
+                            onChange={(e) => setStepReqTargetStatus(e.target.value)}
+                          >
+                            <option value={STATUSES.DA_GUI}>📤 Đã gửi hồ sơ lên Đảng ủy</option>
+                            <option value={STATUSES.DANG_XU_LY}>⏳ Đang xử lý / thẩm tra</option>
+                            <option value={STATUSES.DA_NHAN_PHAN_HOI}>✅ Hoàn thành / Đã nhận phản hồi</option>
+                          </select>
+                        </div>
+                        <div className="form-group chibo-form-full">
+                          <label>Ghi chú / Tóm tắt kết quả thực hiện của Chi bộ</label>
+                          <input
+                            type="text"
+                            className="form-input"
+                            placeholder="Ví dụ: Chi bộ đã họp xét kết nạp ngày 05/12/2026 và chuyển biên bản..."
+                            value={stepReqNote}
+                            onChange={(e) => setStepReqNote(e.target.value)}
+                          />
+                        </div>
+                        <div className="form-group chibo-form-full">
+                          <label>Đính kèm minh chứng PDF / Ảnh (lưu Google Drive, không bắt buộc)</label>
+                          <input
+                            type="file"
+                            className="form-input"
+                            accept="application/pdf,image/*"
+                            onChange={(e) => setStepReqFile(e.target.files?.[0] || null)}
+                          />
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '10px' }}>
+                        <button type="submit" className="btn btn-sm btn-primary" disabled={submittingStepReq}>
+                          {submittingStepReq ? '⏳ Đang gửi...' : '📤 Gửi đề nghị duyệt'}
+                        </button>
+                      </div>
+                    </form>
+
+                    {/* Lịch sử đề nghị của hồ sơ */}
+                    <div style={{ marginTop: '14px', borderTop: '1px solid var(--color-border)', paddingTop: '10px' }}>
+                      <div style={{ fontSize: 'var(--text-xs)', fontWeight: 600, marginBottom: '6px' }}>
+                        Đề nghị đã gửi ({stepRequests.length})
+                      </div>
+                      {loadingStepRequests ? (
+                        <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)' }}>⏳ Đang tải...</div>
+                      ) : stepRequests.length === 0 ? (
+                        <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)' }}>Chưa có đề nghị chuyển bước nào.</div>
+                      ) : (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                          {stepRequests.map((req) => (
+                            <div
+                              key={req.id}
+                              style={{
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                alignItems: 'center',
+                                gap: '8px',
+                                flexWrap: 'wrap',
+                                padding: '8px 10px',
+                                background: 'var(--color-surface)',
+                                border: '1px solid var(--color-border)',
+                                borderRadius: '8px',
+                                fontSize: 'var(--text-xs)',
+                              }}
+                            >
+                              <div>
+                                <strong>Bước {req.soThuTu}</strong> → {STATUS_LABELS[req.targetStatus] || req.targetStatus}
+                                {req.note && <div style={{ color: 'var(--color-text-muted)', marginTop: '2px' }}>Ghi chú: {req.note}</div>}
+                                {req.reviewNote && <div style={{ color: 'var(--color-primary)', marginTop: '2px' }}>Phản hồi duyệt ({req.reviewedBy}): {req.reviewNote}</div>}
+                              </div>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                {req.documentId && (
+                                  <a
+                                    href={getApplicantDocumentFileUrl(req.documentId)}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="btn btn-sm btn-secondary"
+                                  >
+                                    📎 Minh chứng
+                                  </a>
+                                )}
+                                <span
+                                  className={`status-badge ${
+                                    req.status === 'approved'
+                                      ? 'status-da_nhan_phan_hoi'
+                                      : req.status === 'rejected'
+                                      ? 'status-huy_ho_so'
+                                      : 'status-da_gui'
+                                  }`}
+                                >
+                                  {req.status === 'approved' ? '✅ Đã duyệt' : req.status === 'rejected' ? '❌ Từ chối' : '⏳ Chờ duyệt'}
+                                </span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
                 </>
               ) : (
                 (selectedApplicant.quyTrinh || []).map(step => (
@@ -1063,6 +1247,17 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
               )}
             </div>
             <div className="modal-footer">
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => {
+                  const target = selectedApplicant;
+                  setShowProcessModal(false);
+                  setFormDocxApplicant(target);
+                }}
+              >
+                📄 Xuất biểu mẫu 05-HD
+              </button>
               <button className="btn btn-secondary" onClick={() => setShowProcessModal(false)}>Đóng</button>
             </div>
           </div>
@@ -1342,6 +1537,14 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
         canPrecheck={false}
         onAlert={onAlert}
         onDocumentsChanged={() => onReload()}
+      />
+
+      {/* ====== PARTY FORMS DOCX 05-HD/VPTW MODAL ====== */}
+      <PartyFormsDocxModal
+        applicant={formDocxApplicant}
+        chiBoList={chiBoList}
+        onClose={() => setFormDocxApplicant(null)}
+        onAlert={onAlert}
       />
     </>
   );

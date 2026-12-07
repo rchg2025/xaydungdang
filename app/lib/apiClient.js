@@ -549,6 +549,82 @@ export async function deleteKnowledgeDoc(id) {
 }
 
 // =============================================
+// STEP CHANGE REQUESTS (ĐỀ NGHỊ CHUYỂN BƯỚC C1)
+// =============================================
+export async function fetchStepRequestsAPI({ status = '', applicantId = '' } = {}) {
+  const params = new URLSearchParams();
+  if (status) params.set('status', status);
+  if (applicantId) params.set('applicantId', applicantId);
+  const qs = params.toString();
+  return apiFetch(`${API}/step-requests${qs ? `?${qs}` : ''}`, { cache: 'no-store' });
+}
+
+export async function createStepRequestAPI({ applicantId, soThuTu, targetStatus = 'da_nhan_phan_hoi', note = '', file = null }) {
+  if (file) {
+    const formData = new FormData();
+    formData.append('applicantId', applicantId);
+    formData.append('soThuTu', String(soThuTu));
+    formData.append('targetStatus', targetStatus);
+    if (note) formData.append('note', note);
+    formData.append('file', file);
+
+    const res = await fetch(`${API}/step-requests`, {
+      method: 'POST',
+      headers: getActorHeaders(),
+      body: formData,
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Gửi đề nghị chuyển bước thất bại');
+    return data;
+  }
+
+  return apiFetch(`${API}/step-requests`, {
+    method: 'POST',
+    body: JSON.stringify({ applicantId, soThuTu, targetStatus, note }),
+  });
+}
+
+export async function reviewStepRequestAPI(id, decision, reviewNote = '') {
+  return apiFetch(`${API}/step-requests`, {
+    method: 'PATCH',
+    body: JSON.stringify({ id, decision, reviewNote }),
+  });
+}
+
+// =============================================
+// PUBLIC QR SELF-DECLARATION (TỰ KHAI C2)
+// =============================================
+export async function fetchPublicRegisterInfoAPI(chiBoId) {
+  const res = await fetch(`/api/public/register/${encodeURIComponent(chiBoId)}`, { cache: 'no-store' });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Không tìm thấy đơn vị');
+  return data;
+}
+
+export async function submitPublicRegisterAPI(chiBoId, payload) {
+  const res = await fetch(`/api/public/register/${encodeURIComponent(chiBoId)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gửi thông tin tự khai thất bại');
+  return data;
+}
+
+export async function ocrPublicRegisterDocumentAPI(chiBoId, file) {
+  const formData = new FormData();
+  formData.append('file', file);
+  const res = await fetch(`/api/public/register/${encodeURIComponent(chiBoId)}/ocr`, {
+    method: 'POST',
+    body: formData,
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Quét ảnh tự điền thất bại');
+  return data;
+}
+
+// =============================================
 // SESSION (localStorage only — per browser)
 // =============================================
 const SESSION_KEY = 'xaydungdang_session';

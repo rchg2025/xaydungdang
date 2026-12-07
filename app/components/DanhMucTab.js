@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
+import QRCode from 'qrcode';
 import {
   fetchChiBoList,
   createChiBo,
@@ -57,6 +58,7 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload, currentU
   const [deleteChiBoTargets, setDeleteChiBoTargets] = useState([]); // array of tên Chi bộ
   const [transferChiBoName, setTransferChiBoName] = useState('');
   const [isDeletingChiBo, setIsDeletingChiBo] = useState(false);
+  const [qrTarget, setQrTarget] = useState(null);
   const [chiBoSearch, setChiBoSearch] = useState('');
   const [stepSearch, setStepSearch] = useState('');
 
@@ -979,6 +981,28 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload, currentU
                     {/* Actions */}
                     <div className="danhmuc-item-actions">
                       <button
+                        type="button"
+                        className="btn btn-sm btn-secondary"
+                        onClick={async () => {
+                          if (!cb.id) {
+                            onAlert({ type: 'error', message: 'Đơn vị chưa có mã định danh. Vui lòng tải lại trang.' });
+                            return;
+                          }
+                          try {
+                            const origin = typeof window !== 'undefined' ? window.location.origin : '';
+                            const url = `${origin}/dang-ky/${encodeURIComponent(cb.id)}`;
+                            const dataUrl = await QRCode.toDataURL(url, { width: 320, margin: 2 });
+                            setQrTarget({ id: cb.id, ten: cb.ten, url, dataUrl });
+                          } catch (err) {
+                            onAlert({ type: 'error', message: `Không tạo được mã QR: ${err.message}` });
+                          }
+                        }}
+                        title="Tạo mã QR & link tự khai cho Quần chúng ưu tú"
+                        id={`btn-qr-chibo-${rowNum - 1}`}
+                      >
+                        📱 QR
+                      </button>
+                      <button
                         className="btn btn-sm btn-secondary"
                         onClick={() => handleEditChiBo(cb)}
                         title="Sửa thông tin"
@@ -1266,6 +1290,76 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload, currentU
                 <button type="submit" className="btn btn-primary">💾 Lưu thay đổi</button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* ====== QR CODE PUBLIC REGISTRATION MODAL ====== */}
+      {qrTarget && (
+        <div className="modal-overlay" onClick={() => setQrTarget(null)}>
+          <div className="modal modal-sm" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3>📱 Mã QR Tự khai Quần chúng</h3>
+              <button type="button" className="modal-close" onClick={() => setQrTarget(null)}>✕</button>
+            </div>
+            <div className="modal-body" style={{ textAlign: 'center' }}>
+              <div style={{ fontWeight: 600, marginBottom: '10px', fontSize: 'var(--text-sm)' }}>
+                {qrTarget.ten}
+              </div>
+              <div
+                style={{
+                  display: 'inline-block',
+                  background: '#fff',
+                  padding: '12px',
+                  borderRadius: '12px',
+                  border: '1px solid var(--color-border)',
+                  marginBottom: '12px',
+                }}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={qrTarget.dataUrl} alt={`QR tự khai ${qrTarget.ten}`} style={{ width: '220px', height: '220px', display: 'block' }} />
+              </div>
+              <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', marginBottom: '10px' }}>
+                Quét mã hoặc mở liên kết bên dưới để Quần chúng ưu tú tự điền hồ sơ (sẽ vào danh sách Chờ duyệt của Chi bộ).
+              </div>
+              <div style={{ display: 'flex', gap: '6px' }}>
+                <input
+                  type="text"
+                  className="form-input"
+                  readOnly
+                  value={qrTarget.url}
+                  onClick={(e) => e.target.select()}
+                  style={{ fontSize: 'var(--text-xs)' }}
+                />
+                <button
+                  type="button"
+                  className="btn btn-sm btn-secondary"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(qrTarget.url);
+                    onAlert({ type: 'success', message: 'Đã sao chép đường dẫn tự khai!' });
+                  }}
+                >
+                  📋 Chép
+                </button>
+              </div>
+            </div>
+            <div className="modal-footer">
+              <a
+                href={qrTarget.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn-secondary"
+              >
+                🔗 Mở form
+              </a>
+              <a
+                href={qrTarget.dataUrl}
+                download={`qr-tu-khai-${qrTarget.id}.png`}
+                className="btn btn-primary"
+              >
+                ⬇️ Tải ảnh QR
+              </a>
+            </div>
           </div>
         </div>
       )}
