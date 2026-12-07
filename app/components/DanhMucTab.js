@@ -1,11 +1,11 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   fetchChiBoList,
   createChiBo,
   updateChiBoAPI,
-  deleteChiBoAPI,
+  bulkDeleteChiBoAPI,
   fetchProcessTemplates,
   createProcessTemplate,
   renameProcessTemplate,
@@ -51,7 +51,10 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload, currentU
   const [newChiBo, setNewChiBo] = useState({ ten: '', biThu: '', chanhVanPhong: '', soDienThoai: '', email: '' });
   const [editingChiBo, setEditingChiBo] = useState(null); // object { ten, biThu, ... }
   const [editChiBo, setEditChiBo] = useState({ ten: '', biThu: '', chanhVanPhong: '', soDienThoai: '', email: '' });
-  const [deletingChiBo, setDeletingChiBo] = useState(null); // string (tên)
+  const [selectedChiBoNames, setSelectedChiBoNames] = useState([]);
+  const [deleteChiBoTargets, setDeleteChiBoTargets] = useState([]); // array of tên Chi bộ
+  const [transferChiBoName, setTransferChiBoName] = useState('');
+  const [isDeletingChiBo, setIsDeletingChiBo] = useState(false);
   const [chiBoSearch, setChiBoSearch] = useState('');
   const [stepSearch, setStepSearch] = useState('');
 
@@ -262,15 +265,49 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload, currentU
     }
   };
 
-  const handleDeleteChiBo = async (tenChiBo) => {
+  const validChiBoNamesSet = useMemo(
+    () => new Set(chiBoList.map((cb) => cb.ten)),
+    [chiBoList]
+  );
+  const validSelectedChiBoNames = useMemo(
+    () => selectedChiBoNames.filter((name) => validChiBoNamesSet.has(name)),
+    [selectedChiBoNames, validChiBoNamesSet]
+  );
+  const selectedChiBoSet = useMemo(
+    () => new Set(validSelectedChiBoNames),
+    [validSelectedChiBoNames]
+  );
+
+  const openDeleteChiBoModal = (names) => {
+    const clean = [...new Set((names || []).filter(Boolean))];
+    if (clean.length === 0) return;
+    setDeleteChiBoTargets(clean);
+    setTransferChiBoName('');
+  };
+
+  const handleConfirmDeleteChiBo = async () => {
+    if (deleteChiBoTargets.length === 0) return;
+    setIsDeletingChiBo(true);
     try {
-      await deleteChiBoAPI(tenChiBo);
+      const res = await bulkDeleteChiBoAPI(deleteChiBoTargets, transferChiBoName.trim());
       setChiBoList(await fetchChiBoList());
-      setDeletingChiBo(null);
-      onAlert({ type: 'success', message: 'Đã xóa chi bộ/đảng bộ!' });
-      if (onChiBoChanged) onChiBoChanged();
+      setDeleteChiBoTargets([]);
+      setTransferChiBoName('');
+      setSelectedChiBoNames((prev) => prev.filter((n) => !deleteChiBoTargets.includes(n)));
+
+      const parts = [`Đã xóa ${res.deletedCount} chi bộ/đảng bộ!`];
+      if (res.transferredCount > 0) {
+        parts.unshift(
+          `Đã chuyển ${res.transferredCount} hồ sơ quần chúng sang "${res.transferToTen}"${res.createdTempChiBo ? ' (tạo Chi bộ tạm)' : ''}`
+        );
+      }
+      onAlert({ type: 'success', message: parts.join(' ') });
+      if (onChiBoChanged) await onChiBoChanged();
+      else if (onReload) await onReload();
     } catch (err) {
       onAlert({ type: 'error', message: err.message });
+    } finally {
+      setIsDeletingChiBo(false);
     }
   };
 
@@ -291,6 +328,51 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload, currentU
   const totalChiBoPages = Math.max(1, Math.ceil(filteredChiBo.length / chiBoPageSize));
   const safeChiBoPage = Math.min(chiBoPage, totalChiBoPages);
   const pagedChiBo = filteredChiBo.slice((safeChiBoPage - 1) * chiBoPageSize, safeChiBoPage * chiBoPageSize);
+
+  const isAllChiBoPageSelected =
+    pagedChiBo.length > 0 && pagedChiBo.every((cb) => selectedChiBoSet.has(cb.ten));
+
+  const toggleSelectChiBo = (ten) => {
+    setSelectedChiBoNames((prev) =>
+      prev.includes(ten) ? prev.filter((item) => item !== ten) : [...prev, ten]
+    );
+  };
+
+  const toggleSelectChiBoPage = () => {
+    const pageNames = pagedChiBo.map((cb) => cb.ten);
+    if (isAllChiBoPageSelected) {
+      const pageSet = new Set(pageNames);
+      setSelectedChiBoNames((prev) => prev.filter((name) => !pageSet.has(name)));
+    } else {
+      setSelectedChiBoNames((prev) => [...new Set([...prev, ...pageNames])]);
+    }
+  };
+
+  const deleteTargetsSet = useMemo(() => new Set(deleteChiBoTargets), [deleteChiBoTargets]);
+  const deleteTargetObjects = useMemo(
+    () =>
+      deleteChiBoTargets.map((name) => {
+        const found = chiBoList.find((cb) => cb.ten === name);
+        return found || { ten: name, applicantCount: 0, totalApplicantCount: 0 };
+      }),
+    [deleteChiBoTargets, chiBoList]
+  );
+  const totalActiveAffected = useMemo(
+    () => deleteTargetObjects.reduce((sum, cb) => sum + (cb.applicantCount || 0), 0),
+    [deleteTargetObjects]
+  );
+  const totalAllAffected = useMemo(
+    () => deleteTargetObjects.reduce((sum, cb) => sum + (cb.totalApplicantCount ?? cb.applicantCount ?? 0), 0),
+    [deleteTargetObjects]
+  );
+  const remainingChiBoOptions = useMemo(
+    () =>
+      chiBoList
+        .filter((cb) => !deleteTargetsSet.has(cb.ten))
+        .map((cb) => cb.ten)
+        .sort((a, b) => a.localeCompare(b, 'vi')),
+    [chiBoList, deleteTargetsSet]
+  );
 
   return (
     <div className="danhmuc-container">
@@ -710,10 +792,71 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload, currentU
                 </button>
               )}
             </div>
-            <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)' }}>
-              {filteredChiBo.length} / {chiBoList.length} đơn vị
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+              {pagedChiBo.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-secondary"
+                  onClick={toggleSelectChiBoPage}
+                  id="btn-select-page-chibo"
+                >
+                  {isAllChiBoPageSelected ? '☑️ Bỏ chọn trang này' : '☐ Chọn tất cả trang này'}
+                </button>
+              )}
+              <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)' }}>
+                {filteredChiBo.length} / {chiBoList.length} đơn vị
+              </span>
             </div>
           </div>
+
+          {/* Bulk action bar for Chi bo */}
+          {validSelectedChiBoNames.length > 0 && (
+            <div
+              className="bulk-action-bar"
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '10px',
+                padding: '10px 14px',
+                marginBottom: '12px',
+                borderRadius: '10px',
+                background: 'rgba(196, 30, 42, 0.08)',
+                border: '1px solid rgba(196, 30, 42, 0.28)',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                <span style={{ fontWeight: 600, fontSize: 'var(--text-sm)' }}>
+                  ☑️ Đã chọn <strong>{validSelectedChiBoNames.length}</strong> đơn vị
+                </span>
+                {filteredChiBo.length > validSelectedChiBoNames.length && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-secondary"
+                    onClick={() => setSelectedChiBoNames(filteredChiBo.map((cb) => cb.ten))}
+                  >
+                    Chọn tất cả {filteredChiBo.length} đơn vị đang lọc
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn btn-sm btn-secondary"
+                  onClick={() => setSelectedChiBoNames([])}
+                >
+                  ✕ Bỏ chọn
+                </button>
+              </div>
+              <button
+                type="button"
+                className="btn btn-sm btn-danger"
+                id="btn-bulk-delete-chibo"
+                onClick={() => openDeleteChiBoModal(validSelectedChiBoNames)}
+              >
+                🗑️ Xóa {validSelectedChiBoNames.length} chi bộ đã chọn
+              </button>
+            </div>
+          )}
 
           {/* Chi bo list */}
           {filteredChiBo.length === 0 ? (
@@ -727,8 +870,22 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload, currentU
               <div className="danhmuc-list">
                 {pagedChiBo.map((cb, idx) => {
                   const rowNum = (safeChiBoPage - 1) * chiBoPageSize + idx + 1;
+                  const isSelected = selectedChiBoSet.has(cb.ten);
                   return (
-                  <div key={cb.ten} className="danhmuc-item chibo-item-rich">
+                  <div
+                    key={cb.ten}
+                    className="danhmuc-item chibo-item-rich"
+                    style={isSelected ? { backgroundColor: 'rgba(196, 30, 42, 0.06)' } : undefined}
+                  >
+                    {/* Multi-select checkbox */}
+                    <input
+                      type="checkbox"
+                      checked={isSelected}
+                      onChange={() => toggleSelectChiBo(cb.ten)}
+                      aria-label={`Chọn ${cb.ten}`}
+                      style={{ cursor: 'pointer', width: '16px', height: '16px', marginTop: '6px', flexShrink: 0 }}
+                    />
+
                     {/* Index */}
                     <div className="danhmuc-item-number">{rowNum}</div>
 
@@ -743,7 +900,18 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload, currentU
 
                     {/* Info */}
                     <div className="chibo-info">
-                      <div className="danhmuc-item-name">{cb.ten}</div>
+                      <div className="danhmuc-item-name" style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                        <span>{cb.ten}</span>
+                        {(cb.applicantCount || 0) > 0 && (
+                          <span
+                            className="status-badge status-dang_xu_ly"
+                            style={{ fontSize: '11px', padding: '1px 8px' }}
+                            title="Số hồ sơ quần chúng hiện có trong đơn vị"
+                          >
+                            👥 {cb.applicantCount} quần chúng
+                          </span>
+                        )}
+                      </div>
                       <div className="chibo-meta">
                         {cb.biThu && (
                           <span className="chibo-meta-chip">👤 Bí thư: <strong>{cb.biThu}</strong></span>
@@ -788,7 +956,7 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload, currentU
                       </button>
                       <button
                         className="btn btn-sm btn-danger"
-                        onClick={() => setDeletingChiBo(cb.ten)}
+                        onClick={() => openDeleteChiBoModal([cb.ten])}
                         title="Xóa"
                         id={`btn-delete-chibo-${rowNum - 1}`}
                       >
@@ -854,32 +1022,136 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload, currentU
         </div>
       )}
 
-      {/* Delete Chi Bo Modal */}
-      {deletingChiBo && (
-        <div className="modal-overlay" onClick={() => setDeletingChiBo(null)}>
-          <div className="modal" style={{ maxWidth: '420px' }} onClick={(e) => e.stopPropagation()}>
+      {/* Delete Chi Bo Modal (Single & Bulk + Applicant Transfer) */}
+      {deleteChiBoTargets.length > 0 && (
+        <div className="modal-overlay" onClick={() => !isDeletingChiBo && setDeleteChiBoTargets([])}>
+          <div className="modal" style={{ maxWidth: '520px' }} onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <h3>⚠️ Xác nhận xóa đơn vị</h3>
-              <button className="modal-close" onClick={() => setDeletingChiBo(null)}>✕</button>
+              <h3>
+                ⚠️ {deleteChiBoTargets.length > 1
+                  ? `Xác nhận xóa ${deleteChiBoTargets.length} đơn vị`
+                  : 'Xác nhận xóa đơn vị'}
+              </h3>
+              <button
+                className="modal-close"
+                disabled={isDeletingChiBo}
+                onClick={() => setDeleteChiBoTargets([])}
+              >
+                ✕
+              </button>
             </div>
             <div className="modal-body">
-              <p style={{ marginBottom: '0.75rem' }}>Bạn có chắc muốn xóa đơn vị này?</p>
-              <div className="danhmuc-delete-preview" style={{ justifyContent: 'flex-start', gap: '10px' }}>
-                <span>🏛️</span>
-                <span style={{ fontWeight: 600 }}>{deletingChiBo}</span>
+              <p style={{ marginBottom: '0.65rem' }}>
+                {deleteChiBoTargets.length > 1
+                  ? `Bạn sắp xóa ${deleteChiBoTargets.length} Chi bộ / Đảng bộ dưới đây:`
+                  : 'Bạn có chắc muốn xóa đơn vị này?'}
+              </p>
+
+              <div
+                style={{
+                  maxHeight: '165px',
+                  overflowY: 'auto',
+                  padding: '8px 12px',
+                  borderRadius: '8px',
+                  background: 'var(--color-surface)',
+                  border: '1px solid var(--color-border)',
+                  fontSize: 'var(--text-xs)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '5px',
+                }}
+              >
+                {deleteTargetObjects.map((cb, i) => (
+                  <div key={cb.ten} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                    <span>
+                      {i + 1}. 🏛️ <strong>{cb.ten}</strong>
+                    </span>
+                    {(cb.applicantCount || 0) > 0 ? (
+                      <span className="status-badge status-da_gui" style={{ fontSize: '10px', padding: '1px 6px' }}>
+                        {cb.applicantCount} quần chúng
+                      </span>
+                    ) : (
+                      <span style={{ color: 'var(--color-text-muted)' }}>0 quần chúng</span>
+                    )}
+                  </div>
+                ))}
               </div>
-              <div className="alert alert-warning" style={{ marginTop: '0.75rem' }}>
-                ⚠️ Các hồ sơ thuộc đơn vị này sẽ <strong>không bị xóa</strong> nhưng sẽ mất liên kết danh mục.
-              </div>
+
+              {totalAllAffected > 0 ? (
+                <div
+                  style={{
+                    marginTop: '0.9rem',
+                    padding: '0.85rem 0.95rem',
+                    borderRadius: '10px',
+                    background: 'var(--color-warning-bg)',
+                    border: '1px solid rgba(217, 119, 6, 0.35)',
+                  }}
+                >
+                  <div style={{ fontWeight: 700, fontSize: 'var(--text-xs)', color: '#92400e', marginBottom: '0.45rem' }}>
+                    🔄 Cần chuyển {totalActiveAffected || totalAllAffected} hồ sơ quần chúng sang Chi bộ tạm trước khi xóa
+                  </div>
+                  <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-secondary)', marginBottom: '0.6rem', lineHeight: 1.45 }}>
+                    Đơn vị sắp xóa đang chứa danh sách quần chúng. Vui lòng chọn một Chi bộ hiện có hoặc gõ tên một <strong>Chi bộ tạm</strong> mới để chuyển toàn bộ quần chúng sang trước khi hoàn tất xóa.
+                  </p>
+                  <div className="form-group" style={{ marginBottom: '0.45rem' }}>
+                    <label style={{ fontSize: 'var(--text-xs)', fontWeight: 600 }}>
+                      Chọn hoặc nhập tên Chi bộ tạm nhận chuyển giao *
+                    </label>
+                    <SmartCombobox
+                      allowCustom
+                      options={remainingChiBoOptions}
+                      value={transferChiBoName}
+                      onChange={(val) => setTransferChiBoName(val)}
+                      placeholder="-- Chọn Chi bộ khác hoặc gõ tên Chi bộ tạm (VD: Chi bộ tạm) --"
+                    />
+                  </div>
+                  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
+                    <button
+                      type="button"
+                      className="btn btn-xs btn-secondary"
+                      onClick={() => setTransferChiBoName('Chi bộ tạm')}
+                      disabled={deleteTargetsSet.has('Chi bộ tạm')}
+                    >
+                      ➕ Chọn nhanh: Chi bộ tạm
+                    </button>
+                    {transferChiBoName.trim() && deleteTargetsSet.has(transferChiBoName.trim()) && (
+                      <span style={{ fontSize: '11px', color: 'var(--color-danger)', fontWeight: 600 }}>
+                        ❌ Không được chọn Chi bộ đang nằm trong danh sách xóa!
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="alert alert-info" style={{ marginTop: '0.75rem', fontSize: 'var(--text-xs)' }}>
+                  ℹ️ Các đơn vị này hiện không có hồ sơ quần chúng nào, có thể xóa an toàn ngay lập tức.
+                </div>
+              )}
             </div>
             <div className="modal-footer">
-              <button className="btn btn-secondary" onClick={() => setDeletingChiBo(null)}>Hủy</button>
               <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={isDeletingChiBo}
+                onClick={() => setDeleteChiBoTargets([])}
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
                 className="btn btn-danger"
-                onClick={() => handleDeleteChiBo(deletingChiBo)}
+                onClick={handleConfirmDeleteChiBo}
+                disabled={
+                  isDeletingChiBo ||
+                  (totalAllAffected > 0 &&
+                    (!transferChiBoName.trim() || deleteTargetsSet.has(transferChiBoName.trim())))
+                }
                 id="btn-confirm-delete-chibo"
               >
-                Xóa đơn vị
+                {isDeletingChiBo
+                  ? '⏳ Đang xử lý...'
+                  : totalAllAffected > 0
+                  ? `🔄 Chuyển ${totalActiveAffected || totalAllAffected} HS & Xóa ${deleteChiBoTargets.length} đơn vị`
+                  : `🗑️ Xóa ${deleteChiBoTargets.length} đơn vị`}
               </button>
             </div>
           </div>

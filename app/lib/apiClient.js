@@ -174,8 +174,18 @@ export async function updateChiBoAPI(oldTen, data) {
   return apiFetch(`${API}/chibo`, { method: 'PUT', body: JSON.stringify({ oldTen, data }) });
 }
 
-export async function deleteChiBoAPI(ten) {
-  return apiFetch(`${API}/chibo`, { method: 'DELETE', body: JSON.stringify({ ten }) });
+export async function deleteChiBoAPI(ten, transferToTen = '') {
+  return apiFetch(`${API}/chibo`, {
+    method: 'DELETE',
+    body: JSON.stringify({ ten, transferToTen }),
+  });
+}
+
+export async function bulkDeleteChiBoAPI(tens = [], transferToTen = '') {
+  return apiFetch(`${API}/chibo`, {
+    method: 'DELETE',
+    body: JSON.stringify({ tens, transferToTen }),
+  });
 }
 
 // =============================================
