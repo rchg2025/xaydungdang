@@ -6,6 +6,7 @@ import { normalizeDateInput, calculateExpiryDate, getVNTodayISO } from '../../..
 import { recordAuditLog } from '../../../../lib/auditLog';
 import { checkAiAvailability } from '../../../../lib/geminiAi';
 import { createRateLimiter, getClientIp } from '../../../../lib/rateLimit';
+import { notifyZaloStatusEvent } from '../../../../lib/zaloBotService';
 
 const allowPublicRegister = createRateLimiter({
   windowMs: 15 * 60 * 1000,
@@ -136,6 +137,11 @@ export async function POST(request, { params }) {
       actor: { actorId: '', actorName: 'Quần chúng tự khai (QR)', actorRole: 'public' },
       summary: `Quần chúng "${created.hoTen}" tự khai hồ sơ qua mã QR của ${created.chiBoDangBo} (Chờ duyệt)`,
     });
+
+    notifyZaloStatusEvent({
+      type: 'public_qr_register',
+      applicant: created,
+    }).catch(() => {});
 
     return Response.json({ success: true, applicant: created }, { status: 201 });
   } catch (err) {

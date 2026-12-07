@@ -5,6 +5,7 @@ import {
   draftAiReminderEmail,
   precheckApplicantDossier,
   fetchApplicantDocumentsAPI,
+  sendZaloNoticeAPI,
 } from '../lib/apiClient';
 import { DOCUMENT_TYPE_LABELS, STATUS_LABELS } from '../lib/constants';
 import { getEffectiveExpiryDate } from '../lib/dateUtils';
@@ -40,6 +41,7 @@ export default function ProcessAiModals({
   const [customNote, setCustomNote] = useState('');
   const [draftLoading, setDraftLoading] = useState(false);
   const [sendingEmail, setSendingEmail] = useState(false);
+  const [sendingZalo, setSendingZalo] = useState(false);
   const [recipientEmail, setRecipientEmail] = useState('');
   const [emailSubject, setEmailSubject] = useState('');
   const [emailBody, setEmailBody] = useState('');
@@ -175,6 +177,26 @@ export default function ProcessAiModals({
       onAlert?.({ type: 'error', message: err.message });
     } finally {
       setSendingEmail(false);
+    }
+  };
+
+  const handleSendZaloNotice = async () => {
+    if (!emailApplicant || !emailBody.trim()) {
+      onAlert?.({ type: 'error', message: 'Vui lòng có nội dung thông báo trước khi gửi Zalo.' });
+      return;
+    }
+    setSendingZalo(true);
+    try {
+      const res = await sendZaloNoticeAPI({
+        applicantId: emailApplicant.id,
+        subject: emailSubject.trim(),
+        message: emailBody.trim(),
+      });
+      onAlert?.({ type: 'success', message: res.message || 'Đã gửi thông báo qua Zalo Bot!' });
+    } catch (err) {
+      onAlert?.({ type: 'error', message: err.message });
+    } finally {
+      setSendingZalo(false);
     }
   };
 
@@ -343,12 +365,21 @@ export default function ProcessAiModals({
                 >
                   📋 Sao chép nội dung
                 </button>
-                <div style={{ display: 'flex', gap: '8px' }}>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                   <button type="button" className="btn btn-secondary" onClick={onCloseEmail}>Đóng</button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    disabled={sendingZalo || sendingEmail || !emailBody.trim()}
+                    onClick={handleSendZaloNotice}
+                    title="Gửi nội dung thông báo này qua Zalo Bot cho Chi bộ (hoặc kênh mặc định)"
+                  >
+                    {sendingZalo ? '⏳ Đang gửi Zalo...' : '💬 Gửi Zalo Bot'}
+                  </button>
                   <button
                     type="submit"
                     className="btn btn-primary"
-                    disabled={sendingEmail || !recipientEmail.trim() || !emailSubject.trim() || !emailBody.trim()}
+                    disabled={sendingEmail || sendingZalo || !recipientEmail.trim() || !emailSubject.trim() || !emailBody.trim()}
                   >
                     {sendingEmail ? '⏳ Đang gửi...' : '📤 Gửi Email'}
                   </button>

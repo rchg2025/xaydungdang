@@ -5,6 +5,7 @@ import prisma from '../../../lib/prisma';
 import { STATUS_LABELS } from '../../../lib/constants';
 import { resolveActor, recordAuditLog } from '../../../lib/auditLog';
 import { getVNTodayISO, getVNTimeString } from '../../../lib/dateUtils';
+import { notifyZaloStatusEvent } from '../../../lib/zaloBotService';
 import {
   createDriveClient,
   ensureApplicantDossierFolder,
@@ -209,6 +210,15 @@ export async function POST(request) {
       summary: `Đề nghị chuyển Bước ${soThuTu} (${step.tenQuyTrinh}) của "${applicant.hoTen}" → ${STATUS_LABELS[targetStatus]}`,
     });
 
+    notifyZaloStatusEvent({
+      type: 'step_request_created',
+      applicant,
+      step: { soThuTu, tenQuyTrinh: step.tenQuyTrinh, targetStatus },
+      toLabel: STATUS_LABELS[targetStatus] || targetStatus,
+      actorName: actor.actorName || actor.actorUsername || '',
+      note,
+    }).catch(() => {});
+
     return Response.json(reqRow, { status: 201 });
   } catch (err) {
     return Response.json({ error: err.message || 'Lỗi tạo đề nghị chuyển bước.' }, { status: err.status || 500 });
@@ -293,6 +303,15 @@ export async function PATCH(request) {
       actor,
       summary: `${decision === 'approve' ? 'Duyệt' : 'Từ chối'} đề nghị Bước ${reqRow.soThuTu} (${STATUS_LABELS[reqRow.targetStatus] || reqRow.targetStatus}) của "${reqRow.applicant.hoTen}"`,
     });
+
+    notifyZaloStatusEvent({
+      type: 'step_request_reviewed',
+      applicant: reqRow.applicant,
+      step: { soThuTu: reqRow.soThuTu, tenQuyTrinh: reqRow.tenQuyTrinh, decision },
+      toLabel: STATUS_LABELS[reqRow.targetStatus] || reqRow.targetStatus,
+      actorName: actor.actorName || actor.actorUsername || '',
+      note: reviewNote || reqRow.note || '',
+    }).catch(() => {});
 
     return Response.json(updatedReq);
   } catch (err) {

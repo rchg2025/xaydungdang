@@ -9,6 +9,7 @@ const CHIBO_FIELD_LABELS = {
   chanhVanPhong: 'Chánh Văn phòng',
   soDienThoai: 'Số điện thoại',
   email: 'Email',
+  zaloChatId: 'Zalo Chat ID',
 };
 
 export async function GET() {
@@ -73,6 +74,7 @@ export async function POST(request) {
         chanhVanPhong: body.chanhVanPhong || '',
         soDienThoai: body.soDienThoai || '',
         email: body.email || '',
+        zaloChatId: body.zaloChatId || '',
       }
     });
 

@@ -3,6 +3,7 @@ import prisma from '../../../../../lib/prisma';
 import { STATUS_LABELS } from '../../../../../lib/constants';
 import { resolveActor, recordAuditLog } from '../../../../../lib/auditLog';
 import { getVNTodayISO, getVNTimeString } from '../../../../../lib/dateUtils';
+import { notifyZaloStatusEvent } from '../../../../../lib/zaloBotService';
 
 export async function PUT(request, { params }) {
   try {
@@ -72,6 +73,18 @@ export async function PUT(request, { params }) {
       summary: `Cập nhật Bước ${soThuTu} (${step.tenQuyTrinh}) của "${applicant.hoTen}": ${fromLabel} → ${toLabel}`,
       changes,
     });
+
+    if (step.trangThai !== trangThai) {
+      notifyZaloStatusEvent({
+        type: 'step_update',
+        applicant,
+        step,
+        fromLabel,
+        toLabel,
+        actorName: updaterName,
+        note: ghiChu !== undefined ? String(ghiChu) : '',
+      }).catch(() => {});
+    }
 
     const updatedApplicant = await prisma.applicant.findUnique({
       where: { id },

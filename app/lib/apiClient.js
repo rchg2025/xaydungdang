@@ -581,6 +581,41 @@ export async function testTelegramAlertAPI(payload) {
   });
 }
 
+export async function testZaloAlertAPI(payload) {
+  return apiFetch('/api/alerts/config', {
+    method: 'POST',
+    body: JSON.stringify({ ...payload, action: 'test_zalo' }),
+  });
+}
+
+export async function fetchZaloRecentChatsAPI(payload) {
+  return apiFetch('/api/alerts/config', {
+    method: 'POST',
+    body: JSON.stringify({ ...payload, action: 'fetch_zalo_chats' }),
+  });
+}
+
+export async function registerZaloWebhookAPI(payload) {
+  return apiFetch('/api/alerts/config', {
+    method: 'POST',
+    body: JSON.stringify({ ...payload, action: 'register_zalo_webhook' }),
+  });
+}
+
+export async function deleteZaloWebhookAPI(payload) {
+  return apiFetch('/api/alerts/config', {
+    method: 'POST',
+    body: JSON.stringify({ ...payload, action: 'delete_zalo_webhook' }),
+  });
+}
+
+export async function sendZaloNoticeAPI(payload) {
+  return apiFetch('/api/zalo/send-notice', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
 export async function dispatchAlertsNowAPI() {
   return apiFetch('/api/alerts/config', {
     method: 'POST',

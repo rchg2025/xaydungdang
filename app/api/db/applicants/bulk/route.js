@@ -3,6 +3,7 @@ import prisma from '../../../../lib/prisma';
 import { STATUS_LABELS, STATUSES } from '../../../../lib/constants';
 import { resolveActor } from '../../../../lib/auditLog';
 import { getVNTodayISO, getVNTimeString } from '../../../../lib/dateUtils';
+import { notifyZaloStatusEvent } from '../../../../lib/zaloBotService';
 
 export async function POST(request) {
   try {
@@ -277,6 +278,16 @@ export async function POST(request) {
         where: { id: { in: updatedApplicantIds } },
         include: { quyTrinh: { orderBy: { soThuTu: 'asc' } } },
       });
+
+      const firstStepName = updatedApplicants[0]?.quyTrinh?.find((s) => s.soThuTu === soThuTu)?.tenQuyTrinh || '';
+      notifyZaloStatusEvent({
+        type: 'bulk_step_update',
+        step: { soThuTu, tenQuyTrinh: firstStepName },
+        toLabel,
+        actorName: updaterName,
+        note: ghiChu || '',
+        extraCount: updatedApplicantIds.length,
+      }).catch(() => {});
 
       return Response.json({
         success: true,

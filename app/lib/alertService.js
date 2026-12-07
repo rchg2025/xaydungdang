@@ -10,6 +10,7 @@ import { buildNotificationDigest } from './notificationService';
 import { recordAuditLog } from './auditLog';
 import { DEFAULT_EMAIL_TEMPLATES, processTemplateData } from './emailTemplateStore';
 import { escapeHtml, renderUnifiedSystemEmailHtml } from './emailHtmlTemplate';
+import { formatZaloDigestMessage, sendZaloBotMessage } from './zaloBotService';
 
 export const DEFAULT_ALERT_CONFIG = {
   ALERT_CRON_ENABLED: 'false',
@@ -21,6 +22,10 @@ export const DEFAULT_ALERT_CONFIG = {
   ALERT_TELEGRAM_ENABLED: 'false',
   ALERT_TELEGRAM_BOT_TOKEN: '',
   ALERT_TELEGRAM_CHAT_ID: '',
+  ALERT_ZALO_ENABLED: 'false',
+  ALERT_ZALO_NOTIFY_REALTIME: 'true',
+  ALERT_ZALO_BOT_TOKEN: '',
+  ALERT_ZALO_CHAT_ID: '',
   ALERT_LAST_RUN_AT: '',
   ALERT_CRON_SECRET: '',
 };
@@ -65,6 +70,7 @@ export function extractAlertSettings(configMap = {}) {
   merged.TELEGRAM_CONFIGURED = Boolean(
     merged.ALERT_TELEGRAM_BOT_TOKEN && merged.ALERT_TELEGRAM_CHAT_ID
   );
+  merged.ZALO_CONFIGURED = Boolean(merged.ALERT_ZALO_BOT_TOKEN);
   return merged;
 }
 
@@ -223,6 +229,8 @@ export async function dispatchAutomatedAlerts({ actor = null, forceTelegramTest 
     emailErrors: [],
     telegramSent: false,
     telegramError: '',
+    zaloSentCount: 0,
+    zaloErrors: [],
   };
 
   if (digest.totalAlerts === 0 && !forceTelegramTest) {
@@ -246,6 +254,47 @@ export async function dispatchAutomatedAlerts({ actor = null, forceTelegramTest 
       summary.telegramSent = true;
     } catch (err) {
       summary.telegramError = err.message;
+    }
+  }
+
+  // 1b. Send Zalo Bot Alerts if enabled (Admin channel + per-Chi bộ Zalo Chat ID)
+  if (settings.ALERT_ZALO_ENABLED === 'true' && settings.ZALO_CONFIGURED && digest.totalAlerts > 0) {
+    const zaloToken = settings.ALERT_ZALO_BOT_TOKEN;
+    const sentZaloIds = new Set();
+
+    // Per-Chi bộ Zalo digest
+    const chiBoZaloMap = new Map(
+      chiBoList.filter((c) => String(c.zaloChatId || '').trim()).map((c) => [c.ten, c.zaloChatId.trim()])
+    );
+    const byChiBoZalo = new Map();
+    for (const item of digest.items) {
+      if (item.category === 'pending_approval') continue;
+      if (!byChiBoZalo.has(item.chiBoDangBo)) byChiBoZalo.set(item.chiBoDangBo, []);
+      byChiBoZalo.get(item.chiBoDangBo).push(item);
+    }
+    for (const [chiBoName, unitItems] of byChiBoZalo.entries()) {
+      const targetChatId = chiBoZaloMap.get(chiBoName);
+      if (!targetChatId || unitItems.length === 0) continue;
+      try {
+        const msg = formatZaloDigestMessage('Chi bộ', chiBoName, unitItems, todayStr);
+        await sendZaloBotMessage(zaloToken, targetChatId, msg);
+        sentZaloIds.add(targetChatId);
+        summary.zaloSentCount += 1;
+      } catch (err) {
+        summary.zaloErrors.push(`${chiBoName}: ${err.message}`);
+      }
+    }
+
+    // Overall Admin Zalo digest
+    const adminZaloId = String(settings.ALERT_ZALO_CHAT_ID || '').trim();
+    if (adminZaloId && !sentZaloIds.has(adminZaloId)) {
+      try {
+        const msg = formatZaloDigestMessage('Tổng hợp toàn Đảng bộ', '', digest.items, todayStr);
+        await sendZaloBotMessage(zaloToken, adminZaloId, msg);
+        summary.zaloSentCount += 1;
+      } catch (err) {
+        summary.zaloErrors.push(`Admin Zalo: ${err.message}`);
+      }
     }
   }
 
@@ -333,7 +382,7 @@ export async function dispatchAutomatedAlerts({ actor = null, forceTelegramTest 
     action: 'dispatch',
     entityName: 'Nhắc hạn tự động',
     actor: actor || { actorId: '', actorName: 'Cron Nhắc hạn', actorRole: 'admin' },
-    summary: `Gửi nhắc hạn: ${summary.totalAlerts} cảnh báo (${summary.emailsSent} email, Telegram: ${summary.telegramSent ? 'OK' : 'Không'})`,
+    summary: `Gửi nhắc hạn: ${summary.totalAlerts} cảnh báo (${summary.emailsSent} email, Telegram: ${summary.telegramSent ? 'OK' : 'Không'}, Zalo: ${summary.zaloSentCount} tin)`,
   });
 
   return summary;

@@ -5,6 +5,10 @@ import {
   fetchAlertConfigAPI,
   saveAlertConfigAPI,
   testTelegramAlertAPI,
+  testZaloAlertAPI,
+  fetchZaloRecentChatsAPI,
+  registerZaloWebhookAPI,
+  deleteZaloWebhookAPI,
   dispatchAlertsNowAPI,
 } from '../lib/apiClient';
 import { getVNDateTimeString } from '../lib/dateUtils';
@@ -31,6 +35,10 @@ export default function AlertConfigTab({ onAlert }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [testingTg, setTestingTg] = useState(false);
+  const [testingZalo, setTestingZalo] = useState(false);
+  const [fetchingZaloChats, setFetchingZaloChats] = useState(false);
+  const [webhookBusy, setWebhookBusy] = useState(false);
+  const [zaloChats, setZaloChats] = useState([]);
   const [sendingNow, setSendingNow] = useState(false);
   const [preview, setPreview] = useState({ totalAlerts: 0, counts: {} });
   const [form, setForm] = useState({
@@ -43,10 +51,15 @@ export default function AlertConfigTab({ onAlert }) {
     ALERT_TELEGRAM_ENABLED: 'false',
     ALERT_TELEGRAM_BOT_TOKEN: '',
     ALERT_TELEGRAM_CHAT_ID: '',
+    ALERT_ZALO_ENABLED: 'false',
+    ALERT_ZALO_NOTIFY_REALTIME: 'true',
+    ALERT_ZALO_BOT_TOKEN: '',
+    ALERT_ZALO_CHAT_ID: '',
     ALERT_LAST_RUN_AT: '',
     ALERT_CRON_SECRET: '',
     EMAIL_CONFIGURED: false,
     HAS_TELEGRAM_TOKEN: false,
+    HAS_ZALO_TOKEN: false,
   });
 
   const loadConfig = useCallback(async () => {
@@ -55,6 +68,9 @@ export default function AlertConfigTab({ onAlert }) {
       const res = await fetchAlertConfigAPI();
       if (res?.settings) {
         setForm((prev) => ({ ...prev, ...res.settings }));
+      }
+      if (Array.isArray(res?.zaloRecentChats)) {
+        setZaloChats(res.zaloRecentChats);
       }
       if (res?.preview) setPreview(res.preview);
     } catch (err) {
@@ -97,6 +113,71 @@ export default function AlertConfigTab({ onAlert }) {
     }
   };
 
+  const handleTestZalo = async () => {
+    setTestingZalo(true);
+    try {
+      const res = await testZaloAlertAPI({
+        ALERT_ZALO_BOT_TOKEN: form.ALERT_ZALO_BOT_TOKEN,
+        ALERT_ZALO_CHAT_ID: form.ALERT_ZALO_CHAT_ID,
+      });
+      onAlert?.({ type: 'success', message: res.message || 'Đã gửi tin nhắn kiểm tra Zalo Bot!' });
+    } catch (err) {
+      onAlert?.({ type: 'error', message: err.message });
+    } finally {
+      setTestingZalo(false);
+    }
+  };
+
+  const handleFetchZaloChats = async () => {
+    setFetchingZaloChats(true);
+    try {
+      const res = await fetchZaloRecentChatsAPI({
+        ALERT_ZALO_BOT_TOKEN: form.ALERT_ZALO_BOT_TOKEN,
+      });
+      const list = Array.isArray(res?.chats) ? res.chats : [];
+      setZaloChats(list);
+      onAlert?.({
+        type: list.length > 0 ? 'success' : 'info',
+        message: list.length > 0
+          ? `Tìm thấy ${list.length} cuộc trò chuyện Zalo gần đây! Nhấn vào Chat ID để chọn.`
+          : 'Chưa thấy tin nhắn mới. Hãy mở Zalo nhắn /id hoặc "Xin chào" cho Bot rồi thử lại.',
+      });
+    } catch (err) {
+      onAlert?.({ type: 'error', message: err.message });
+    } finally {
+      setFetchingZaloChats(false);
+    }
+  };
+
+  const handleRegisterZaloWebhook = async () => {
+    setWebhookBusy(true);
+    try {
+      const res = await registerZaloWebhookAPI({
+        ALERT_ZALO_BOT_TOKEN: form.ALERT_ZALO_BOT_TOKEN,
+        origin,
+      });
+      onAlert?.({ type: 'success', message: res.message || 'Đã bật Webhook Zalo Bot!' });
+    } catch (err) {
+      onAlert?.({ type: 'error', message: err.message });
+    } finally {
+      setWebhookBusy(false);
+    }
+  };
+
+  const handleDeleteZaloWebhook = async () => {
+    setWebhookBusy(true);
+    try {
+      const res = await deleteZaloWebhookAPI({
+        ALERT_ZALO_BOT_TOKEN: form.ALERT_ZALO_BOT_TOKEN,
+      });
+      onAlert?.({ type: 'success', message: res.message || 'Đã tắt Webhook Zalo Bot.' });
+    } catch (err) {
+      onAlert?.({ type: 'error', message: err.message });
+    } finally {
+      setWebhookBusy(false);
+    }
+  };
+
   const handleDispatchNow = async () => {
     setSendingNow(true);
     try {
@@ -104,7 +185,7 @@ export default function AlertConfigTab({ onAlert }) {
       const r = res.result || {};
       onAlert?.({
         type: 'success',
-        message: `Đã gửi nhắc hạn: ${r.totalAlerts || 0} cảnh báo (${r.emailsSent || 0} email, Telegram: ${r.telegramSent ? 'Đã gửi' : 'Tắt/Không gửi'})`,
+        message: `Đã gửi nhắc hạn: ${r.totalAlerts || 0} cảnh báo (${r.emailsSent || 0} email, Telegram: ${r.telegramSent ? 'Đã gửi' : 'Tắt'}, Zalo: ${r.zaloSentCount || 0} tin)`,
       });
       await loadConfig();
     } catch (err) {
@@ -125,7 +206,7 @@ export default function AlertConfigTab({ onAlert }) {
     <div className="danhmuc-panel">
       <div className="danhmuc-panel-header">
         <div>
-          <h3 className="danhmuc-panel-title">🔔 Lịch Nhắc hạn Tự động (Email Chi bộ &amp; Telegram)</h3>
+          <h3 className="danhmuc-panel-title">🔔 Lịch Nhắc hạn Tự động (Email Chi bộ, Telegram &amp; Zalo Bot)</h3>
           <p className="danhmuc-panel-desc">
             Tự động tổng hợp hồ sơ vượt SLA, sắp/quá hạn 12 tháng Dự bị, sắp hết hạn Nhận thức Đảng gửi Bí thư Chi bộ và Ban Thường vụ.
           </p>
@@ -297,6 +378,130 @@ export default function AlertConfigTab({ onAlert }) {
             >
               {testingTg ? '⏳ Đang gửi thử...' : '📨 Gửi thử tin nhắn Telegram'}
             </button>
+          </div>
+        </div>
+
+        {/* ====== ZALO BOT CARD ====== */}
+        <div className="danhmuc-add-card" style={{ marginBottom: '1rem' }}>
+          <div className="danhmuc-add-card-title">
+            💬 Kênh Zalo Bot (Thông báo trạng thái tức thì &amp; Nhắc hạn Chi bộ qua Zalo Bot Platform)
+          </div>
+          <div className="chibo-form-grid">
+            <div className="form-group">
+              <label>Bật thông báo qua Zalo Bot</label>
+              <SmartCombobox
+                compact
+                allowCustom={false}
+                options={[
+                  { value: 'true', label: '🟢 Bật — Gửi thông báo & nhắc hạn qua Zalo Bot' },
+                  { value: 'false', label: '⚪ Tắt' },
+                ]}
+                value={form.ALERT_ZALO_ENABLED}
+                onChange={(val) => setForm({ ...form, ALERT_ZALO_ENABLED: val || 'false' })}
+              />
+            </div>
+            <div className="form-group">
+              <label>Thông báo trạng thái thời gian thực (đổi bước, QR mới, duyệt chuyển bước)</label>
+              <SmartCombobox
+                compact
+                allowCustom={false}
+                options={[
+                  { value: 'true', label: '⚡ Bật — Báo ngay khi cập nhật trạng thái / hồ sơ mới' },
+                  { value: 'false', label: '🔕 Tắt — Chỉ gửi tổng hợp theo lịch / bấm tay' },
+                ]}
+                value={form.ALERT_ZALO_NOTIFY_REALTIME}
+                onChange={(val) => setForm({ ...form, ALERT_ZALO_NOTIFY_REALTIME: val || 'true' })}
+              />
+            </div>
+            <div className="form-group">
+              <label>
+                Zalo Bot Token {form.HAS_ZALO_TOKEN ? '(đã lưu — giữ nguyên nếu không đổi)' : ''}
+              </label>
+              <input
+                type="text"
+                className="form-input"
+                placeholder="Dán Token từ bot.zaloplatforms.com..."
+                value={form.ALERT_ZALO_BOT_TOKEN}
+                onChange={(e) => setForm({ ...form, ALERT_ZALO_BOT_TOKEN: e.target.value })}
+              />
+            </div>
+            <div className="form-group">
+              <label>Zalo Chat ID mặc định (Nhóm / Cán bộ Ban Xây dựng Đảng)</label>
+              <input
+                type="text"
+                className="form-input"
+                placeholder="VD: 6ede9afa66b88fe6d6a9"
+                value={form.ALERT_ZALO_CHAT_ID}
+                onChange={(e) => setForm({ ...form, ALERT_ZALO_CHAT_ID: e.target.value })}
+              />
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '0.6rem' }}>
+            <button
+              type="button"
+              className="btn btn-sm btn-secondary"
+              onClick={handleFetchZaloChats}
+              disabled={fetchingZaloChats}
+            >
+              {fetchingZaloChats ? '⏳ Đang dò...' : '🔍 Dò Chat ID mới nhắn Bot'}
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm btn-secondary"
+              onClick={handleTestZalo}
+              disabled={testingZalo}
+            >
+              {testingZalo ? '⏳ Đang gửi thử...' : '📨 Gửi thử tin nhắn Zalo'}
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm btn-secondary"
+              onClick={handleRegisterZaloWebhook}
+              disabled={webhookBusy}
+              title="Đăng ký Webhook để Bot tự trả lời Chat ID khi người dùng nhắn /id"
+            >
+              {webhookBusy ? '⏳ Đang xử lý...' : '🔗 Bật Webhook (/id tự động)'}
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm btn-secondary"
+              onClick={handleDeleteZaloWebhook}
+              disabled={webhookBusy}
+              title="Tắt Webhook để dùng chế độ dò getUpdates thủ công"
+            >
+              🔌 Tắt Webhook
+            </button>
+          </div>
+
+          {zaloChats.length > 0 && (
+            <div style={{ marginTop: '0.75rem', padding: '10px 12px', borderRadius: '8px', background: 'var(--color-bg-secondary)', border: '1px solid var(--color-border)' }}>
+              <div style={{ fontSize: 'var(--text-xs)', fontWeight: 600, marginBottom: '6px' }}>
+                💬 Các Chat ID gần đây đã tương tác với Bot (bấm để chọn hoặc chép gắn cho Chi bộ trong Danh mục):
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                {zaloChats.map((c) => (
+                  <button
+                    key={c.chatId}
+                    type="button"
+                    className="btn btn-sm btn-secondary"
+                    style={{ fontSize: '11px', padding: '4px 8px' }}
+                    onClick={() => {
+                      setForm((prev) => ({ ...prev, ALERT_ZALO_CHAT_ID: c.chatId }));
+                      navigator.clipboard?.writeText(c.chatId);
+                      onAlert?.({ type: 'success', message: `Đã chọn & sao chép Chat ID của "${c.displayName}": ${c.chatId}` });
+                    }}
+                    title={`Nhấn để gắn mặc định & sao chép (${c.lastText || 'Không có tin nhắn'})`}
+                  >
+                    👤 {c.displayName}: <code>{c.chatId}</code>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div style={{ marginTop: '0.65rem', fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', lineHeight: 1.5 }}>
+            💡 <strong>Hướng dẫn lấy Zalo Chat ID nhanh:</strong> Mở Zalo tìm Bot vừa tạo trên <code>bot.zaloplatforms.com</code> → nhắn <code>/id</code> (hoặc <em>Xin chào</em>). Nếu đã bật Webhook, Bot sẽ tự trả về mã Chat ID; sau đó gắn cho Ban Xây dựng Đảng ở trên hoặc gắn riêng cho từng đơn vị tại <strong>Danh mục → Chi bộ / Đảng bộ</strong>.
           </div>
         </div>
 

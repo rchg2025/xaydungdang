@@ -50,9 +50,9 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload, currentU
 
   // ---- Chi bộ state ----
   const [chiBoList, setChiBoList] = useState([]);
-  const [newChiBo, setNewChiBo] = useState({ ten: '', biThu: '', chanhVanPhong: '', soDienThoai: '', email: '' });
+  const [newChiBo, setNewChiBo] = useState({ ten: '', biThu: '', chanhVanPhong: '', soDienThoai: '', email: '', zaloChatId: '' });
   const [editingChiBo, setEditingChiBo] = useState(null); // object { ten, biThu, ... }
-  const [editChiBo, setEditChiBo] = useState({ ten: '', biThu: '', chanhVanPhong: '', soDienThoai: '', email: '' });
+  const [editChiBo, setEditChiBo] = useState({ ten: '', biThu: '', chanhVanPhong: '', soDienThoai: '', email: '', zaloChatId: '' });
   const [selectedChiBoNames, setSelectedChiBoNames] = useState([]);
   const [deleteChiBoTargets, setDeleteChiBoTargets] = useState([]); // array of tên Chi bộ
   const [transferChiBoName, setTransferChiBoName] = useState('');
@@ -248,7 +248,7 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload, currentU
     try {
       await createChiBo(newChiBo);
       setChiBoList(await fetchChiBoList());
-      setNewChiBo({ ten: '', biThu: '', chanhVanPhong: '', soDienThoai: '', email: '' });
+      setNewChiBo({ ten: '', biThu: '', chanhVanPhong: '', soDienThoai: '', email: '', zaloChatId: '' });
       onAlert({ type: 'success', message: 'Đã thêm chi bộ/đảng bộ mới!' });
       if (onChiBoChanged) onChiBoChanged();
     } catch (err) {
@@ -258,7 +258,14 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload, currentU
 
   const handleEditChiBo = (cb) => {
     setEditingChiBo(cb);
-    setEditChiBo({ ten: cb.ten, biThu: cb.biThu || '', chanhVanPhong: cb.chanhVanPhong || '', soDienThoai: cb.soDienThoai || '', email: cb.email || '' });
+    setEditChiBo({
+      ten: cb.ten,
+      biThu: cb.biThu || '',
+      chanhVanPhong: cb.chanhVanPhong || '',
+      soDienThoai: cb.soDienThoai || '',
+      email: cb.email || '',
+      zaloChatId: cb.zaloChatId || '',
+    });
   };
 
   const handleSaveChiBo = async (e) => {
@@ -808,6 +815,15 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload, currentU
                     onChange={(e) => setNewChiBo({ ...newChiBo, email: e.target.value })}
                   />
                 </div>
+                <div className="form-group">
+                  <label>Zalo Bot Chat ID (nhận tin riêng)</label>
+                  <input
+                    type="text" className="form-input"
+                    placeholder="VD: 6ede9afa66b88fe6d6a9"
+                    value={newChiBo.zaloChatId}
+                    onChange={(e) => setNewChiBo({ ...newChiBo, zaloChatId: e.target.value })}
+                  />
+                </div>
               </div>
               <div style={{ marginTop: '1rem' }}>
                 <button type="submit" className="btn btn-accent" id="btn-add-chibo">
@@ -971,7 +987,10 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload, currentU
                         {cb.email && (
                           <span className="chibo-meta-chip">📧 <a href={`mailto:${cb.email}`}>{cb.email}</a></span>
                         )}
-                        {!cb.biThu && !cb.chanhVanPhong && !cb.soDienThoai && !cb.email && (
+                        {cb.zaloChatId && (
+                          <span className="chibo-meta-chip">💬 Zalo ID: <strong>{cb.zaloChatId}</strong></span>
+                        )}
+                        {!cb.biThu && !cb.chanhVanPhong && !cb.soDienThoai && !cb.email && !cb.zaloChatId && (
                           <span className="chibo-meta-empty">Chưa có thông tin liên hệ</span>
                         )}
                       </div>
@@ -1281,6 +1300,15 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload, currentU
                       placeholder="chibo@example.com"
                       value={editChiBo.email}
                       onChange={(e) => setEditChiBo({ ...editChiBo, email: e.target.value })}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label>Zalo Bot Chat ID (nhận tin riêng Chi bộ)</label>
+                    <input
+                      type="text" className="form-input"
+                      placeholder="Dán Chat ID sau khi nhắn /id cho Bot"
+                      value={editChiBo.zaloChatId}
+                      onChange={(e) => setEditChiBo({ ...editChiBo, zaloChatId: e.target.value })}
                     />
                   </div>
                 </div>

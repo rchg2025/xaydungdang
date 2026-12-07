@@ -794,7 +794,7 @@ export default function AdminPage() {
         { id: 'email', icon: <MailIcon size={15} />, label: 'Cấu hình Email' },
         { id: 'drive', icon: <CloudIcon size={15} />, label: 'Lưu trữ (Drive)' },
         { id: 'backup', icon: <DatabaseIcon size={15} />, label: 'Sao lưu định kỳ' },
-        { id: 'alerts', icon: <BellIcon size={15} />, label: 'Nhắc hạn & Telegram' },
+        { id: 'alerts', icon: <BellIcon size={15} />, label: 'Nhắc hạn, Telegram & Zalo' },
         { id: 'google', icon: <KeyIcon size={15} />, label: 'Đăng nhập Google' },
         { id: 'gemini', icon: <SparklesIcon size={15} />, label: 'Trợ lý Gemini AI' },
       ]
@@ -810,7 +810,7 @@ export default function AdminPage() {
     email: { icon: <MailIcon size={17} />, title: 'Cấu hình Email', group: 'Cấu hình' },
     drive: { icon: <CloudIcon size={17} />, title: 'Lưu trữ (Google Drive)', group: 'Cấu hình' },
     backup: { icon: <DatabaseIcon size={17} />, title: 'Sao lưu định kỳ (Google Drive)', group: 'Cấu hình' },
-    alerts: { icon: <BellIcon size={17} />, title: 'Lịch Nhắc hạn & Telegram', group: 'Cấu hình' },
+    alerts: { icon: <BellIcon size={17} />, title: 'Lịch Nhắc hạn, Telegram & Zalo Bot', group: 'Cấu hình' },
     google: { icon: <KeyIcon size={17} />, title: 'Đăng nhập bằng Google (OAuth 2.0)', group: 'Cấu hình' },
     gemini: { icon: <SparklesIcon size={17} />, title: 'Cấu hình Trợ lý Gemini AI', group: 'Cấu hình' },
   }[activeTab] || { icon: <ChartBarIcon size={17} />, title: 'Tổng quan', group: 'Theo dõi' };
