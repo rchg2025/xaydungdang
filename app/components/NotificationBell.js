@@ -112,12 +112,8 @@ export default function NotificationBell({ refreshTrigger = 0, onNavigateTab }) 
 
       {open && (
         <div
+          className="notification-popover"
           style={{
-            position: 'absolute',
-            top: 'calc(100% + 8px)',
-            right: 0,
-            width: 'min(420px, 92vw)',
-            maxHeight: '75vh',
             display: 'flex',
             flexDirection: 'column',
             background: 'var(--color-surface)',

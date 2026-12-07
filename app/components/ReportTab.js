@@ -516,7 +516,7 @@ export default function ReportTab({
         defaultExpanded
         showCompletedDateFilter
         rightActions={
-          <div style={{ minWidth: '215px' }}>
+          <div className="report-sort-wrap">
             <SmartCombobox
               compact
               allowCustom={false}

@@ -1047,7 +1047,7 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
                         </div>
                       )}
                     </div>
-                    <div style={{ minWidth: '175px' }}>
+                    <div style={{ flex: '0 1 185px', minWidth: '140px', maxWidth: '100%' }}>
                       <SmartCombobox
                         compact
                         allowCustom={false}

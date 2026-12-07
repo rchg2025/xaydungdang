@@ -286,7 +286,7 @@ export default function ProcessesTab({ applicants, chiBoList = [], processTempla
 
                         {/* Status badge or editable select */}
                         {isEditing ? (
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', minWidth: '240px' }}>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', flex: '1 1 240px', maxWidth: '100%' }}>
                             <SmartCombobox
                               compact
                               allowCustom={false}

@@ -175,26 +175,9 @@ export default function AiChatWidget({ currentUser }) {
       {!open && (
         <button
           type="button"
+          className="ai-chat-fab"
           onClick={() => setOpen(true)}
           aria-label="Mở hộp thoại Hỏi với AI"
-          style={{
-            position: 'fixed',
-            right: '20px',
-            bottom: '20px',
-            zIndex: 950,
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '8px',
-            padding: '11px 18px',
-            borderRadius: '999px',
-            border: '1px solid rgba(255,255,255,0.2)',
-            background: 'linear-gradient(135deg, #c41e2a, #991b1b)',
-            color: '#fff',
-            fontWeight: 700,
-            fontSize: 'var(--text-sm)',
-            boxShadow: '0 8px 24px rgba(196, 30, 42, 0.35)',
-            cursor: 'pointer',
-          }}
         >
           <SparklesIcon size={17} />
           <span>Hỏi với AI</span>
@@ -205,22 +188,8 @@ export default function AiChatWidget({ currentUser }) {
       {open && (
         <div
           role="dialog"
+          className="ai-chat-dialog"
           aria-label="Hộp thoại Hỏi với AI"
-          style={{
-            position: 'fixed',
-            right: '16px',
-            bottom: '16px',
-            zIndex: 960,
-            width: 'min(420px, calc(100vw - 24px))',
-            height: 'min(590px, calc(100vh - 88px))',
-            borderRadius: '16px',
-            border: '1px solid var(--color-border)',
-            background: 'var(--color-bg-card)',
-            boxShadow: '0 16px 42px rgba(0, 0, 0, 0.28)',
-            display: 'flex',
-            flexDirection: 'column',
-            overflow: 'hidden',
-          }}
         >
           {/* Header */}
           <div
