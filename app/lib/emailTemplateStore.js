@@ -97,19 +97,18 @@ Ban Xây dựng Đảng — Đảng ủy Phường Chánh Hưng`,
   },
   nhac_han: {
     subject: '[Cảnh báo & Nhắc hạn {{ngay}}] {{chiBo}} - Hồ sơ cần xử lý',
-    body: `Kính gửi Chi ủy / Bí thư {{chiBo}},
+    body: `Kính gửi {{chiBo}},
 
-Ban Xây dựng Đảng — Đảng ủy Phường Chánh Hưng đề nghị Chi bộ rà soát, đôn đốc xử lý các hồ sơ sắp đến hạn / quá hạn theo quy định:
+Ban Xây dựng Đảng - Đảng bộ Phường Chánh Hưng, TP. Hồ Chí Minh xin thông báo và đề nghị Chi bộ rà soát, đôn đốc xử lý các hồ sơ sắp đến hạn / quá hạn theo quy định:
 
 - Đơn vị tiếp nhận: {{chiBo}}
 - Ngày tổng hợp: {{ngay}}
 - Nội dung rà soát: Quá hạn SLA từng bước, hạn 12 tháng Đảng viên dự bị và hạn 05 năm Giấy chứng nhận Nhận thức về Đảng
 
-Chi tiết danh sách hồ sơ cần lưu ý được tổng hợp ở bảng bên dưới. Đề nghị Chi bộ khẩn trương phối hợp thực hiện.
+Vui lòng truy cập hệ thống tại https://xaydungdang.phuongchanhhung.vn để xem chi tiết và xử lý kịp thời.
 
 Trân trọng,
-{{nguoiGui}}
-Ban Xây dựng Đảng — Đảng ủy Phường Chánh Hưng`,
+{{nguoiGui}}`,
   },
 };
 

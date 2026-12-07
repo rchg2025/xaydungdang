@@ -91,26 +91,26 @@ const TONE_TEMPLATE_CONFIG = {
   nhac_viec: {
     subjectPrefix: '[Nhắc việc tiến độ]',
     subjectAction: 'Đôn đốc thực hiện quy trình',
-    opening: 'Ban Xây dựng Đảng — Đảng ủy Phường Chánh Hưng đề nghị Chi bộ rà soát, đôn đốc hoàn thiện bước quy trình đang xử lý:',
-    closing: 'Đề nghị Chi bộ khẩn trương triển khai, cập nhật kết quả lên hệ thống hoặc phản hồi tiến độ về Ban Xây dựng Đảng đúng thời hạn quy định.',
+    opening: 'Ban Xây dựng Đảng - Đảng bộ Phường Chánh Hưng, TP. Hồ Chí Minh xin thông báo và đề nghị Chi bộ rà soát, đôn đốc hoàn thiện bước quy trình đang xử lý:',
+    closing: 'Đề nghị Chi bộ khẩn trương triển khai, cập nhật kết quả hoặc truy cập hệ thống tại https://xaydungdang.phuongchanhhung.vn để biết thêm chi tiết.',
   },
   bo_sung: {
     subjectPrefix: '[Đề nghị bổ sung hồ sơ]',
     subjectAction: 'Hoàn thiện thành phần hồ sơ',
-    opening: 'Ban Xây dựng Đảng — Đảng ủy Phường Chánh Hưng đề nghị Chi bộ kiểm tra và bổ sung các giấy tờ, thông tin còn thiếu đối với hồ sơ sau:',
-    closing: 'Đề nghị Chi bộ sớm hướng dẫn quần chúng bổ sung đầy đủ hồ sơ (bản giấy hoặc đính kèm trên Hồ sơ số) để Ban Xây dựng Đảng tiếp tục thẩm định.',
+    opening: 'Ban Xây dựng Đảng - Đảng bộ Phường Chánh Hưng, TP. Hồ Chí Minh xin thông báo và đề nghị Chi bộ kiểm tra, bổ sung các giấy tờ còn thiếu đối với hồ sơ:',
+    closing: 'Đề nghị Chi bộ sớm hướng dẫn quần chúng bổ sung đầy đủ hồ sơ trên hệ thống tại https://xaydungdang.phuongchanhhung.vn để Ban Xây dựng Đảng tiếp tục thẩm định.',
   },
   sap_het_han: {
     subjectPrefix: '[Cảnh báo Hạn Nhận thức Đảng]',
     subjectAction: 'Rà soát Giấy chứng nhận Nhận thức về Đảng',
-    opening: 'Ban Xây dựng Đảng — Đảng ủy Phường Chánh Hưng cảnh báo tình trạng thời hạn Giấy chứng nhận bồi dưỡng Nhận thức về Đảng (giá trị 05 năm) của quần chúng:',
-    closing: 'Đề nghị Chi bộ kịp thời rà soát, đẩy nhanh quy trình kết nạp nếu đủ điều kiện hoặc lập kế hoạch cử quần chúng học lại lớp bồi dưỡng theo quy định.',
+    opening: 'Ban Xây dựng Đảng - Đảng bộ Phường Chánh Hưng, TP. Hồ Chí Minh cảnh báo thời hạn Giấy chứng nhận bồi dưỡng Nhận thức về Đảng (giá trị 05 năm) của quần chúng:',
+    closing: 'Đề nghị Chi bộ kịp thời rà soát, đẩy nhanh quy trình hoặc truy cập hệ thống tại https://xaydungdang.phuongchanhhung.vn để kiểm tra chi tiết.',
   },
   tu_choi: {
     subjectPrefix: '[Thông báo Điều chỉnh / Tạm dừng]',
     subjectAction: 'Thông báo rà soát hồ sơ',
-    opening: 'Ban Xây dựng Đảng — Đảng ủy Phường Chánh Hưng thông báo hồ sơ quần chúng cần điều chỉnh / tạm dừng xử lý theo nội dung dưới đây:',
-    closing: 'Đề nghị Chi bộ phối hợp kiểm tra lại thông tin, khắc phục nội dung chưa đạt và liên hệ Văn phòng Đảng ủy khi cần hướng dẫn thêm.',
+    opening: 'Ban Xây dựng Đảng - Đảng bộ Phường Chánh Hưng, TP. Hồ Chí Minh thông báo hồ sơ quần chúng cần điều chỉnh / tạm dừng xử lý theo nội dung dưới đây:',
+    closing: 'Đề nghị Chi bộ phối hợp kiểm tra lại thông tin và truy cập hệ thống tại https://xaydungdang.phuongchanhhung.vn hoặc liên hệ Ban Xây dựng Đảng để được hướng dẫn.',
   },
 };
 
@@ -140,7 +140,7 @@ export function buildStandardChiBoNoticeDraft({
   if (customNote) bullets.push(`- Ghi chú / Yêu cầu cụ thể: ${customNote}`);
 
   const body = [
-    `Kính gửi Chi ủy / Bí thư ${cleanChiBo},`,
+    `Kính gửi ${cleanChiBo},`,
     '',
     cfg.opening,
     '',
@@ -149,8 +149,7 @@ export function buildStandardChiBoNoticeDraft({
     cfg.closing,
     '',
     'Trân trọng,',
-    nguoiGui || 'Ban Xây dựng Đảng',
-    'Ban Xây dựng Đảng — Đảng ủy Phường Chánh Hưng',
+    nguoiGui || 'Ban Xây dựng Đảng - Đảng bộ Phường Chánh Hưng',
   ].join('\n');
 
   return { subject, body };
