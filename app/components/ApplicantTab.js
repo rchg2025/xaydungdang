@@ -730,7 +730,18 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
                       <td style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>{a.hoTen}</td>
                       <td style={{ fontSize: 'var(--text-xs)', whiteSpace: 'nowrap' }}>{a.cccd || '—'}</td>
                       <td style={{ fontSize: 'var(--text-xs)', whiteSpace: 'nowrap' }}>{formatNgaySinh(a.ngaySinh)}</td>
-                      <td style={{ fontSize: 'var(--text-xs)', whiteSpace: 'nowrap' }}>{a.soDienThoai || '—'}</td>
+                      <td style={{ fontSize: 'var(--text-xs)', whiteSpace: 'nowrap' }}>
+                        <div>{a.soDienThoai || '—'}</div>
+                        {a.zaloChatId && (
+                          <span
+                            className="status-badge status-da_nhan_phan_hoi"
+                            style={{ fontSize: '10px', padding: '1px 6px', marginTop: '2px', display: 'inline-block' }}
+                            title={`Đã liên kết Bot Zalo (${a.zaloChatId})`}
+                          >
+                            💬 Zalo
+                          </span>
+                        )}
+                      </td>
                       <td style={{ fontSize: 'var(--text-xs)', maxWidth: '180px', wordBreak: 'break-word' }}>{a.email || '—'}</td>
                       <td style={{ fontSize: 'var(--text-xs)', minWidth: '135px' }}>{a.chiBoDangBo}</td>
                       <td style={{ fontSize: 'var(--text-xs)', whiteSpace: 'nowrap' }}>{formatDateDDMMYYYY(a.thoiGianHocNhanThucDang)}</td>

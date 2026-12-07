@@ -36,40 +36,59 @@ export async function POST(request) {
       return Response.json({ error: 'Nội dung tin nhắn không được để trống.' }, { status: 400 });
     }
 
-    let targetChatId = explicitChatId;
+    let targetIds = explicitChatId ? [explicitChatId] : [];
     let applicant = null;
     if (applicantId) {
       applicant = await prisma.applicant.findUnique({
         where: { id: applicantId },
-        select: { id: true, hoTen: true, chiBoDangBo: true },
+        select: { id: true, hoTen: true, chiBoDangBo: true, zaloChatId: true },
       });
     }
 
-    if (!targetChatId && applicant?.chiBoDangBo) {
-      const chiBo = await prisma.chiBo.findUnique({
-        where: { ten: applicant.chiBoDangBo },
-        select: { zaloChatId: true },
-      });
-      targetChatId = String(chiBo?.zaloChatId || '').trim();
+    if (targetIds.length === 0 && applicant?.chiBoDangBo) {
+      const [chiBo, unitMembers] = await Promise.all([
+        prisma.chiBo.findUnique({
+          where: { ten: applicant.chiBoDangBo },
+          select: { zaloChatId: true },
+        }),
+        prisma.user.findMany({
+          where: {
+            active: true,
+            role: 'thanh_vien',
+            chiBoDangBo: applicant.chiBoDangBo,
+            zaloChatId: { not: '' },
+          },
+          select: { zaloChatId: true },
+        }),
+      ]);
+      const set = new Set();
+      if (chiBo?.zaloChatId?.trim()) set.add(chiBo.zaloChatId.trim());
+      for (const m of unitMembers) {
+        if (m.zaloChatId?.trim()) set.add(m.zaloChatId.trim());
+      }
+      if (applicant?.zaloChatId?.trim()) set.add(applicant.zaloChatId.trim());
+      targetIds = Array.from(set);
     }
 
     let usedFallbackAdmin = false;
-    if (!targetChatId && cfg.adminChatId) {
-      targetChatId = cfg.adminChatId;
+    if (targetIds.length === 0 && cfg.adminChatId) {
+      targetIds = [cfg.adminChatId];
       usedFallbackAdmin = true;
     }
 
-    if (!targetChatId) {
+    if (targetIds.length === 0) {
       return Response.json(
         {
-          error: `Chi bộ "${applicant?.chiBoDangBo || ''}" chưa gắn Zalo Chat ID và chưa có Chat ID mặc định của Ban Xây dựng Đảng.`,
+          error: `Chi bộ "${applicant?.chiBoDangBo || ''}" chưa có thành viên/đơn vị nào liên kết Zalo theo SĐT và chưa có Chat ID mặc định.`,
         },
         { status: 400 }
       );
     }
 
     const formattedText = subject ? `📌 ${subject}\n\n${message}` : message;
-    await sendZaloBotMessage(cfg.botToken, targetChatId, formattedText);
+    for (const cid of targetIds) {
+      await sendZaloBotMessage(cfg.botToken, cid, formattedText);
+    }
 
     await recordAuditLog({
       module: 'alert',
@@ -78,16 +97,16 @@ export async function POST(request) {
       entityName: applicant?.hoTen || subject || 'Thông báo Zalo',
       chiBoDangBo: applicant?.chiBoDangBo || '',
       actor,
-      summary: `Gửi thông báo qua Zalo Bot${applicant ? ` cho hồ sơ "${applicant.hoTen}"` : ''} (Chat ID: ${targetChatId}${usedFallbackAdmin ? ', kênh tổng' : ''})`,
+      summary: `Gửi thông báo qua Zalo Bot${applicant ? ` cho hồ sơ "${applicant.hoTen}"` : ''} (${targetIds.length} người nhận${usedFallbackAdmin ? ', kênh tổng' : ''})`,
     });
 
     return Response.json({
       success: true,
-      chatId: targetChatId,
+      chatIds: targetIds,
       usedFallbackAdmin,
       message: usedFallbackAdmin
-        ? `Chi bộ chưa có Zalo Chat ID riêng, đã gửi thông báo qua kênh Zalo mặc định (${targetChatId})!`
-        : `Đã gửi thông báo qua Zalo Bot tới Chi bộ (${targetChatId})!`,
+        ? `Chi bộ chưa liên kết Zalo, đã gửi thông báo qua kênh Zalo mặc định (${targetIds[0]})!`
+        : `Đã gửi thông báo qua Zalo Bot tới ${targetIds.length} người nhận thuộc ${applicant?.chiBoDangBo || 'hệ thống'}!`,
     });
   } catch (err) {
     return Response.json({ error: err.message || 'Gửi tin Zalo Bot thất bại.' }, { status: 500 });

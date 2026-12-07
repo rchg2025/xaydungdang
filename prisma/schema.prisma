@@ -14,6 +14,7 @@ model User {
   hoTen         String
   email         String?  @default("")
   soDienThoai   String?  @default("")
+  zaloChatId    String?  @default("")
   avatar        String?  @default("")
   role          String   @default("admin") // 'admin', 'bien_tap_vien', 'thanh_vien'
   chiBoDangBo   String?  @default("")
@@ -60,6 +61,7 @@ model Applicant {
   hoTen                      String
   ngaySinh                   String?       @default("")
   soDienThoai                String?       @default("")
+  zaloChatId                 String?       @default("")
   email                      String?       @default("")
   chiBoDangBo                String
   thoiGianHocNhanThucDang    String?       @default("")

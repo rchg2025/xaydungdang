@@ -588,6 +588,13 @@ export async function testZaloAlertAPI(payload) {
   });
 }
 
+export async function checkZaloStatusAPI(payload) {
+  return apiFetch('/api/alerts/config', {
+    method: 'POST',
+    body: JSON.stringify({ ...payload, action: 'check_zalo_status' }),
+  });
+}
+
 export async function fetchZaloRecentChatsAPI(payload) {
   return apiFetch('/api/alerts/config', {
     method: 'POST',

@@ -49,10 +49,105 @@ function splitMessageChunks(text, maxLen = MAX_MESSAGE_CHARS) {
   return chunks;
 }
 
+export function normalizePhoneVN(phone) {
+  let digits = String(phone || '').replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('84') && digits.length >= 11) {
+    digits = `0${digits.slice(2)}`;
+  }
+  if (!digits.startsWith('0') && digits.length === 9) {
+    digits = `0${digits}`;
+  }
+  return digits.length >= 9 && digits.length <= 11 ? digits : '';
+}
+
+export async function linkChatIdByPhone(rawPhone, chatId) {
+  const norm = normalizePhoneVN(rawPhone);
+  const cleanChatId = String(chatId || '').trim();
+  if (!norm || !cleanChatId) {
+    return { normalizedPhone: norm, matchedUsers: [], matchedChiBos: [], matchedApplicants: [] };
+  }
+
+  const [allUsers, allChiBos, allApplicants] = await Promise.all([
+    prisma.user.findMany({
+      where: { active: true },
+      select: { id: true, hoTen: true, username: true, role: true, chiBoDangBo: true, soDienThoai: true, zaloChatId: true },
+    }),
+    prisma.chiBo.findMany({
+      select: { id: true, ten: true, soDienThoai: true, zaloChatId: true },
+    }),
+    prisma.applicant.findMany({
+      where: { deletedAt: null },
+      select: { id: true, hoTen: true, chiBoDangBo: true, soDienThoai: true, zaloChatId: true },
+    }),
+  ]);
+
+  const matchedUsers = allUsers.filter((u) => normalizePhoneVN(u.soDienThoai) === norm);
+  const matchedChiBos = allChiBos.filter((cb) => normalizePhoneVN(cb.soDienThoai) === norm);
+  const matchedApplicants = allApplicants.filter((a) => normalizePhoneVN(a.soDienThoai) === norm);
+
+  const updates = [];
+  for (const u of matchedUsers) {
+    if (u.zaloChatId !== cleanChatId) {
+      updates.push(
+        prisma.user.update({
+          where: { id: u.id },
+          data: { zaloChatId: cleanChatId },
+        })
+      );
+    }
+  }
+  for (const cb of matchedChiBos) {
+    if (cb.zaloChatId !== cleanChatId) {
+      updates.push(
+        prisma.chiBo.update({
+          where: { id: cb.id },
+          data: { zaloChatId: cleanChatId },
+        })
+      );
+    }
+  }
+  for (const a of matchedApplicants) {
+    if (a.zaloChatId !== cleanChatId) {
+      updates.push(
+        prisma.applicant.update({
+          where: { id: a.id },
+          data: { zaloChatId: cleanChatId },
+        })
+      );
+    }
+  }
+
+  if (updates.length > 0) {
+    await prisma.$transaction(updates);
+  }
+
+  return { normalizedPhone: norm, matchedUsers, matchedChiBos, matchedApplicants };
+}
+
+export function normalizeZaloBotToken(rawToken) {
+  let s = String(rawToken || '').trim();
+  if (!s) return '';
+
+  // Handle full Zalo Bot API URLs such as https://bot-api.zaloplatforms.com/bot123:abc/sendMessage
+  const botUrlMatch = s.match(/bot-api\.zaloplatforms\.com\/bot([^/?#\s]+)/i);
+  if (botUrlMatch && botUrlMatch[1]) {
+    s = botUrlMatch[1].trim();
+  } else {
+    s = s.replace(/^bot(?=\d+:)/i, '');
+  }
+
+  return s;
+}
+
 export async function callZaloBotApi(botToken, method, payload = {}) {
-  const token = String(botToken || '').trim();
+  const rawToken = String(botToken || '').trim();
+  const token = normalizeZaloBotToken(rawToken);
   if (!token) {
     throw new Error('Chưa cấu hình Zalo Bot Token.');
+  }
+  if (/^https?:\/\//i.test(token)) {
+    throw new Error('Giá trị đang lưu là đường dẫn URL web, không phải Bot Token. Hãy vào bot.zaloplatforms.com → chọn Bot → sao chép Bot Token (dạng số:chuỗi_ký_tự) rồi dán lại.');
   }
 
   const controller = new AbortController();
@@ -166,13 +261,30 @@ export async function fetchZaloBotRecentChats(botToken) {
     for (const ev of events) {
       const msg = ev?.message || ev;
       const chatId = msg?.chat?.id || msg?.from?.id;
+      const text = String(msg?.text || '').trim();
       if (chatId) {
         merged = await recordRecentZaloChat({
           chatId,
           displayName: msg?.from?.display_name || msg?.chat?.title || '',
           chatType: msg?.chat?.chat_type || 'PRIVATE',
-          lastText: msg?.text || '',
+          lastText: text,
         });
+        const phoneMatch = text.match(/^(?:\/sdt|\/lienket|sdt|lienket)?[\s:]*([+0-9][0-9\s.-]{8,14})$/i);
+        if (phoneMatch) {
+          const linked = await linkChatIdByPhone(phoneMatch[1], chatId);
+          if (linked.matchedUsers.length > 0 || linked.matchedChiBos.length > 0 || linked.matchedApplicants.length > 0) {
+            const labels = [
+              ...linked.matchedUsers.map((u) => `Thành viên: ${u.hoTen}`),
+              ...linked.matchedChiBos.map((c) => `Đơn vị: ${c.ten}`),
+              ...linked.matchedApplicants.map((a) => `Quần chúng: ${a.hoTen} (${a.chiBoDangBo})`),
+            ];
+            await sendZaloBotMessage(
+              botToken,
+              chatId,
+              `✅ LIÊN KẾT THÀNH CÔNG (${linked.normalizedPhone})\n• ${labels.join('\n• ')}\nTừ nay hệ thống sẽ tự động gửi thông báo trạng thái về Zalo này.`
+            ).catch(() => {});
+          }
+        }
       }
     }
     return { chats: merged, source: events.length > 0 ? 'getUpdates+stored' : 'getUpdates' };
@@ -191,23 +303,48 @@ export async function getZaloConfigMap() {
   return {
     enabled: map.ALERT_ZALO_ENABLED === 'true',
     notifyRealtime: map.ALERT_ZALO_NOTIFY_REALTIME !== 'false',
-    botToken: String(map.ALERT_ZALO_BOT_TOKEN || '').trim(),
+    botToken: normalizeZaloBotToken(map.ALERT_ZALO_BOT_TOKEN || ''),
     adminChatId: String(map.ALERT_ZALO_CHAT_ID || '').trim(),
     webhookSecret: String(map.ZALO_WEBHOOK_SECRET || '').trim(),
   };
 }
 
-export async function resolveZaloTargetsForUnit(chiBoName = '', adminChatId = '') {
+export async function resolveZaloTargetsForUnit(chiBoName = '', adminChatId = '', applicantChatId = '') {
   const targets = new Set();
   if (adminChatId) targets.add(adminChatId);
-  if (chiBoName) {
-    const cb = await prisma.chiBo.findUnique({
-      where: { ten: chiBoName },
-      select: { zaloChatId: true },
-    });
-    const unitChatId = String(cb?.zaloChatId || '').trim();
-    if (unitChatId) targets.add(unitChatId);
+  if (applicantChatId && String(applicantChatId).trim()) {
+    targets.add(String(applicantChatId).trim());
   }
+
+  const [chiBo, linkedUsers] = await Promise.all([
+    chiBoName
+      ? prisma.chiBo.findUnique({
+          where: { ten: chiBoName },
+          select: { zaloChatId: true },
+        })
+      : Promise.resolve(null),
+    prisma.user.findMany({
+      where: {
+        active: true,
+        zaloChatId: { not: '' },
+      },
+      select: { role: true, chiBoDangBo: true, zaloChatId: true },
+    }),
+  ]);
+
+  const unitChatId = String(chiBo?.zaloChatId || '').trim();
+  if (unitChatId) targets.add(unitChatId);
+
+  for (const u of linkedUsers) {
+    const cid = String(u.zaloChatId || '').trim();
+    if (!cid) continue;
+    if (u.role === 'admin' || u.role === 'bien_tap_vien') {
+      targets.add(cid);
+    } else if (u.role === 'thanh_vien' && chiBoName && u.chiBoDangBo === chiBoName) {
+      targets.add(cid);
+    }
+  }
+
   return Array.from(targets);
 }
 
@@ -308,14 +445,33 @@ export async function notifyZaloStatusEvent(event) {
 
     const message = event.customMessage || formatZaloStatusMessage(event);
     const unitName = event.type === 'bulk_step_update' ? '' : event.applicant?.chiBoDangBo || '';
-    const targets = await resolveZaloTargetsForUnit(unitName, cfg.adminChatId);
-    if (targets.length === 0) {
+    const includeApplicant =
+      event.type === 'step_update' ||
+      (event.type === 'step_request_reviewed' && event.step?.decision === 'approve');
+    let applicantChatId = includeApplicant ? String(event.applicant?.zaloChatId || '').trim() : '';
+
+    if (includeApplicant && !applicantChatId && event.applicant?.id) {
+      const appRow = await prisma.applicant.findUnique({
+        where: { id: event.applicant.id },
+        select: { zaloChatId: true },
+      });
+      applicantChatId = String(appRow?.zaloChatId || '').trim();
+    }
+
+    const targets = await resolveZaloTargetsForUnit(unitName, cfg.adminChatId, applicantChatId);
+    if (Array.isArray(event.extraChatIds)) {
+      for (const cid of event.extraChatIds) {
+        if (cid && String(cid).trim()) targets.push(String(cid).trim());
+      }
+    }
+    const uniqueTargets = Array.from(new Set(targets));
+    if (uniqueTargets.length === 0) {
       return { sent: 0, skipped: true };
     }
 
     let sent = 0;
     const errors = [];
-    for (const chatId of targets) {
+    for (const chatId of uniqueTargets) {
       try {
         await sendZaloBotMessage(cfg.botToken, chatId, message);
         sent += 1;

@@ -1130,6 +1130,11 @@ export default function AdminPage() {
                       onChange={e => setProfileForm({ ...profileForm, soDienThoai: e.target.value })} 
                       placeholder="0901234567"
                     />
+                    <div style={{ fontSize: '11px', marginTop: '5px', color: currentUser.zaloChatId ? 'var(--color-success)' : 'var(--color-text-muted)' }}>
+                      {currentUser.zaloChatId
+                        ? `💬 Bot Zalo: Đã liên kết nhận thông báo (Chat ID: ${currentUser.zaloChatId})`
+                        : `💬 Bot Zalo: Chưa liên kết — Lưu SĐT rồi nhắn chính SĐT này cho Bot Zalo để tự nhận thông báo.`}
+                    </div>
                   </div>
                   <div className="form-group">
                     <label>Đổi mật khẩu mới (Bỏ trống nếu không đổi)</label>

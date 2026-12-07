@@ -44,7 +44,7 @@ export default function UserManagementTab({ onAlert, currentUser, chiBoList = []
 
   // ---- Form state ----
   const [formData, setFormData] = useState({
-    username: '', hoTen: '', email: '', role: ROLES.BIEN_TAP_VIEN, password: '', chiBoDangBo: '',
+    username: '', hoTen: '', email: '', soDienThoai: '', zaloChatId: '', role: ROLES.BIEN_TAP_VIEN, password: '', chiBoDangBo: '',
   });
   const [resetPwd, setResetPwd] = useState('');
   const [avatarFile, setAvatarFile] = useState(null);
@@ -235,7 +235,7 @@ Ban Xây dựng Đảng — Đảng ủy Phường Chánh Hưng`
 
       await loadUsers();
       setShowAddModal(false);
-      setFormData({ username: '', hoTen: '', email: '', role: ROLES.BIEN_TAP_VIEN, password: '', chiBoDangBo: '' });
+      setFormData({ username: '', hoTen: '', email: '', soDienThoai: '', zaloChatId: '', role: ROLES.BIEN_TAP_VIEN, password: '', chiBoDangBo: '' });
       onAlert({ type: 'success', message: 'Đã thêm thành viên mới!' });
     } catch (err) {
       onAlert({ type: 'error', message: err.message });
@@ -267,6 +267,7 @@ Ban Xây dựng Đảng — Đảng ủy Phường Chánh Hưng`
         hoTen: formData.hoTen,
         email: formData.email,
         soDienThoai: formData.soDienThoai,
+        zaloChatId: formData.zaloChatId || '',
         avatar: finalAvatarId,
         role: formData.role,
         chiBoDangBo: formData.role === ROLES.THANH_VIEN ? formData.chiBoDangBo : '',
@@ -306,7 +307,17 @@ Ban Xây dựng Đảng — Đảng ủy Phường Chánh Hưng`
 
   const openEdit = (user) => {
     setEditingUser(user);
-    setFormData({ username: user.username, hoTen: user.hoTen, email: user.email || '', role: user.role, password: '', chiBoDangBo: user.chiBoDangBo || '', soDienThoai: user.soDienThoai || '', avatar: user.avatar || '' });
+    setFormData({
+      username: user.username,
+      hoTen: user.hoTen,
+      email: user.email || '',
+      role: user.role,
+      password: '',
+      chiBoDangBo: user.chiBoDangBo || '',
+      soDienThoai: user.soDienThoai || '',
+      zaloChatId: user.zaloChatId || '',
+      avatar: user.avatar || '',
+    });
     setAvatarFile(null);
     setAvatarPreview(null);
   };
@@ -402,7 +413,7 @@ Ban Xây dựng Đảng — Đảng ủy Phường Chánh Hưng`
               <button
                 className="btn btn-accent"
                 onClick={() => {
-                  setFormData({ username: '', hoTen: '', email: '', role: ROLES.BIEN_TAP_VIEN, password: '', chiBoDangBo: '' });
+                  setFormData({ username: '', hoTen: '', email: '', soDienThoai: '', zaloChatId: '', role: ROLES.BIEN_TAP_VIEN, password: '', chiBoDangBo: '' });
                   setShowAddModal(true);
                 }}
                 id="btn-add-user"
@@ -465,7 +476,17 @@ Ban Xây dựng Đảng — Đảng ủy Phường Chánh Hưng`
                       </div>
                     </td>
                     <td><code>{u.username}</code></td>
-                    <td style={{ fontSize: 'var(--text-xs)' }}>{u.email || '—'}</td>
+                    <td style={{ fontSize: 'var(--text-xs)' }}>
+                      <div>{u.email || '—'}</div>
+                      {u.soDienThoai && <div style={{ color: 'var(--color-text-muted)', marginTop: '2px' }}>📞 {u.soDienThoai}</div>}
+                      {u.zaloChatId && (
+                        <div style={{ marginTop: '2px' }}>
+                          <span className="status-badge status-da_nhan_phan_hoi" style={{ fontSize: '10px', padding: '1px 6px' }}>
+                            💬 Zalo đã liên kết
+                          </span>
+                        </div>
+                      )}
+                    </td>
                     <td>
                       <span className={`role-badge role-${u.role}`}>
                         {u.role === ROLES.ADMIN ? '👑' : (u.role === ROLES.THANH_VIEN ? '👤' : '✏️')} {ROLE_LABELS[u.role]}
@@ -594,6 +615,15 @@ Ban Xây dựng Đảng — Đảng ủy Phường Chánh Hưng`
                     />
                   </div>
                   <div className="form-group">
+                    <label>Số điện thoại (dùng liên kết Bot Zalo)</label>
+                    <input
+                      type="tel" className="form-input"
+                      value={formData.soDienThoai || ''}
+                      onChange={(e) => setFormData({ ...formData, soDienThoai: e.target.value })}
+                      placeholder="0901234567"
+                    />
+                  </div>
+                  <div className="form-group">
                     <label>Vai trò *</label>
                     <SmartCombobox
                       allowCustom={false}
@@ -709,15 +739,25 @@ Ban Xây dựng Đảng — Đảng ủy Phường Chánh Hưng`
                     />
                   </div>
                   <div className="form-group">
-                    <label>Số điện thoại</label>
+                    <label>Số điện thoại (tự khớp liên kết Bot Zalo)</label>
                     <input
                       type="tel" className="form-input"
                       value={formData.soDienThoai || ''}
                       onChange={(e) => setFormData({ ...formData, soDienThoai: e.target.value })}
+                      placeholder="0901234567"
                     />
                   </div>
                 </div>
                 <div className="form-row">
+                  <div className="form-group">
+                    <label>Zalo Chat ID (tự điền khi nhắn SĐT cho Bot)</label>
+                    <input
+                      type="text" className="form-input"
+                      value={formData.zaloChatId || ''}
+                      onChange={(e) => setFormData({ ...formData, zaloChatId: e.target.value })}
+                      placeholder="Tự động điền hoặc dán Chat ID..."
+                    />
+                  </div>
                   <div className="form-group">
                     <label>Vai trò</label>
                     <SmartCombobox

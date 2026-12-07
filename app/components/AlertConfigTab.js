@@ -6,6 +6,7 @@ import {
   saveAlertConfigAPI,
   testTelegramAlertAPI,
   testZaloAlertAPI,
+  checkZaloStatusAPI,
   fetchZaloRecentChatsAPI,
   registerZaloWebhookAPI,
   deleteZaloWebhookAPI,
@@ -36,9 +37,12 @@ export default function AlertConfigTab({ onAlert }) {
   const [saving, setSaving] = useState(false);
   const [testingTg, setTestingTg] = useState(false);
   const [testingZalo, setTestingZalo] = useState(false);
+  const [checkingZalo, setCheckingZalo] = useState(false);
+  const [zaloStatus, setZaloStatus] = useState(null);
   const [fetchingZaloChats, setFetchingZaloChats] = useState(false);
   const [webhookBusy, setWebhookBusy] = useState(false);
   const [zaloChats, setZaloChats] = useState([]);
+  const [zaloLinked, setZaloLinked] = useState({ members: [], chiBos: [], applicants: [] });
   const [sendingNow, setSendingNow] = useState(false);
   const [preview, setPreview] = useState({ totalAlerts: 0, counts: {} });
   const [form, setForm] = useState({
@@ -71,6 +75,14 @@ export default function AlertConfigTab({ onAlert }) {
       }
       if (Array.isArray(res?.zaloRecentChats)) {
         setZaloChats(res.zaloRecentChats);
+      }
+      setZaloLinked({
+        members: Array.isArray(res?.zaloLinkedMembers) ? res.zaloLinkedMembers : [],
+        chiBos: Array.isArray(res?.zaloLinkedChiBos) ? res.zaloLinkedChiBos : [],
+        applicants: Array.isArray(res?.zaloLinkedApplicants) ? res.zaloLinkedApplicants : [],
+      });
+      if (res?.zaloStatus) {
+        setZaloStatus(res.zaloStatus);
       }
       if (res?.preview) setPreview(res.preview);
     } catch (err) {
@@ -110,6 +122,22 @@ export default function AlertConfigTab({ onAlert }) {
       onAlert?.({ type: 'error', message: err.message });
     } finally {
       setTestingTg(false);
+    }
+  };
+
+  const handleCheckZaloStatus = async () => {
+    setCheckingZalo(true);
+    try {
+      const res = await checkZaloStatusAPI({
+        ALERT_ZALO_BOT_TOKEN: form.ALERT_ZALO_BOT_TOKEN,
+      });
+      if (res?.zaloStatus) setZaloStatus(res.zaloStatus);
+      onAlert?.({ type: 'success', message: res.message || 'Đã kết nối Zalo Bot thành công!' });
+    } catch (err) {
+      setZaloStatus({ connected: false, botName: '', botId: '', webhookUrl: '', error: err.message });
+      onAlert?.({ type: 'error', message: err.message });
+    } finally {
+      setCheckingZalo(false);
     }
   };
 
@@ -383,9 +411,24 @@ export default function AlertConfigTab({ onAlert }) {
 
         {/* ====== ZALO BOT CARD ====== */}
         <div className="danhmuc-add-card" style={{ marginBottom: '1rem' }}>
-          <div className="danhmuc-add-card-title">
-            💬 Kênh Zalo Bot (Thông báo trạng thái tức thì &amp; Nhắc hạn Chi bộ qua Zalo Bot Platform)
+          <div className="danhmuc-add-card-title" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+            <span>💬 Kênh Zalo Bot (Thông báo trạng thái tức thì &amp; Nhắc hạn Chi bộ qua Zalo Bot Platform)</span>
+            {form.HAS_ZALO_TOKEN && zaloStatus && (
+              <span
+                className={`status-badge ${zaloStatus.connected ? 'status-da_nhan_phan_hoi' : 'status-huy_ho_so'}`}
+                style={{ fontSize: '11px' }}
+              >
+                {zaloStatus.connected
+                  ? `🟢 Đã kết nối Bot: ${zaloStatus.botName}${zaloStatus.webhookUrl ? ' · Webhook Bật' : ' · Webhook Chưa bật'}`
+                  : '🔴 Chưa liên kết được Bot'}
+              </span>
+            )}
           </div>
+          {zaloStatus && !zaloStatus.connected && zaloStatus.error && (
+            <div className="alert alert-error" style={{ marginBottom: '0.75rem', fontSize: 'var(--text-xs)' }}>
+              ⚠️ {zaloStatus.error}
+            </div>
+          )}
           <div className="chibo-form-grid">
             <div className="form-group">
               <label>Bật thông báo qua Zalo Bot</label>
@@ -438,6 +481,14 @@ export default function AlertConfigTab({ onAlert }) {
           </div>
 
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '0.6rem' }}>
+            <button
+              type="button"
+              className="btn btn-sm btn-secondary"
+              onClick={handleCheckZaloStatus}
+              disabled={checkingZalo}
+            >
+              {checkingZalo ? '⏳ Đang kiểm tra...' : '🩺 Kiểm tra liên kết Bot'}
+            </button>
             <button
               type="button"
               className="btn btn-sm btn-secondary"
@@ -501,8 +552,33 @@ export default function AlertConfigTab({ onAlert }) {
           )}
 
           <div style={{ marginTop: '0.65rem', fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', lineHeight: 1.5 }}>
-            💡 <strong>Hướng dẫn lấy Zalo Chat ID nhanh:</strong> Mở Zalo tìm Bot vừa tạo trên <code>bot.zaloplatforms.com</code> → nhắn <code>/id</code> (hoặc <em>Xin chào</em>). Nếu đã bật Webhook, Bot sẽ tự trả về mã Chat ID; sau đó gắn cho Ban Xây dựng Đảng ở trên hoặc gắn riêng cho từng đơn vị tại <strong>Danh mục → Chi bộ / Đảng bộ</strong>.
+            💡 <strong>Cách liên kết tự động theo Số điện thoại:</strong> Bật Webhook ở trên → Thành viên, Bí thư Chi bộ hoặc Quần chúng mở Zalo nhắn chính <strong>Số điện thoại</strong> (VD: <code>0901234567</code>) cho Bot → Hệ thống tự khớp SĐT trong danh sách Thành viên / Chi bộ / Quần chúng và tự động gửi thông báo trạng thái &amp; nhắc hạn về Zalo đó.
           </div>
+
+          {(zaloLinked.members.length > 0 || zaloLinked.chiBos.length > 0 || zaloLinked.applicants.length > 0) && (
+            <div style={{ marginTop: '0.75rem', padding: '10px 12px', borderRadius: '8px', background: 'var(--color-bg-secondary)', border: '1px solid var(--color-border)', fontSize: 'var(--text-xs)' }}>
+              <div style={{ fontWeight: 600, marginBottom: '6px' }}>
+                🟢 Đã liên kết nhận tin Zalo theo SĐT: Thành viên ({zaloLinked.members.length}) · Chi bộ ({zaloLinked.chiBos.length}) · Quần chúng ({zaloLinked.applicants.length})
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                {zaloLinked.members.map((m) => (
+                  <span key={`zm-${m.id}`} className="status-badge status-da_nhan_phan_hoi">
+                    👤 {m.hoTen}{m.soDienThoai ? ` (${m.soDienThoai})` : ''}
+                  </span>
+                ))}
+                {zaloLinked.chiBos.map((c) => (
+                  <span key={`zc-${c.id}`} className="status-badge status-da_gui">
+                    🏛️ {c.ten}
+                  </span>
+                ))}
+                {zaloLinked.applicants.slice(0, 12).map((a) => (
+                  <span key={`za-${a.id}`} className="status-badge status-dang_xu_ly">
+                    📝 {a.hoTen}{a.soDienThoai ? ` (${a.soDienThoai})` : ''}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>

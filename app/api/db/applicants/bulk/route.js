@@ -280,6 +280,9 @@ export async function POST(request) {
       });
 
       const firstStepName = updatedApplicants[0]?.quyTrinh?.find((s) => s.soThuTu === soThuTu)?.tenQuyTrinh || '';
+      const affectedChatIds = updatedApplicants
+        .map((a) => String(a.zaloChatId || '').trim())
+        .filter(Boolean);
       notifyZaloStatusEvent({
         type: 'bulk_step_update',
         step: { soThuTu, tenQuyTrinh: firstStepName },
@@ -287,6 +290,7 @@ export async function POST(request) {
         actorName: updaterName,
         note: ghiChu || '',
         extraCount: updatedApplicantIds.length,
+        extraChatIds: affectedChatIds,
       }).catch(() => {});
 
       return Response.json({

@@ -209,7 +209,7 @@ export async function dispatchAutomatedAlerts({ actor = null, forceTelegramTest 
   const configMap = await getAlertConfigMap();
   const settings = extractAlertSettings(configMap);
 
-  const [applicants, templates, chiBoList, customAlertTemplate] = await Promise.all([
+  const [applicants, templates, chiBoList, customAlertTemplate, linkedUsers] = await Promise.all([
     prisma.applicant.findMany({
       where: { deletedAt: null },
       include: { quyTrinh: { orderBy: { soThuTu: 'asc' } } },
@@ -217,6 +217,10 @@ export async function dispatchAutomatedAlerts({ actor = null, forceTelegramTest 
     prisma.processTemplate.findMany({ orderBy: { soThuTu: 'asc' } }),
     prisma.chiBo.findMany(),
     prisma.emailTemplate.findUnique({ where: { type: 'nhac_han' } }),
+    prisma.user.findMany({
+      where: { active: true, zaloChatId: { not: '' } },
+      select: { role: true, chiBoDangBo: true, zaloChatId: true },
+    }),
   ]);
 
   const digest = buildNotificationDigest({ applicants, templates, includeApprovals: true });
@@ -257,15 +261,35 @@ export async function dispatchAutomatedAlerts({ actor = null, forceTelegramTest 
     }
   }
 
-  // 1b. Send Zalo Bot Alerts if enabled (Admin channel + per-Chi bộ Zalo Chat ID)
+  // 1b. Send Zalo Bot Alerts if enabled (Chi bộ Chat ID + linked Member phones + Admin channel)
   if (settings.ALERT_ZALO_ENABLED === 'true' && settings.ZALO_CONFIGURED && digest.totalAlerts > 0) {
     const zaloToken = settings.ALERT_ZALO_BOT_TOKEN;
     const sentZaloIds = new Set();
 
-    // Per-Chi bộ Zalo digest
-    const chiBoZaloMap = new Map(
-      chiBoList.filter((c) => String(c.zaloChatId || '').trim()).map((c) => [c.ten, c.zaloChatId.trim()])
-    );
+    // Build per-Chi bộ recipient sets (ChiBo.zaloChatId + thanh_vien Users linked by phone)
+    const chiBoZaloTargets = new Map();
+    for (const c of chiBoList) {
+      const cid = String(c.zaloChatId || '').trim();
+      if (cid) {
+        if (!chiBoZaloTargets.has(c.ten)) chiBoZaloTargets.set(c.ten, new Set());
+        chiBoZaloTargets.get(c.ten).add(cid);
+      }
+    }
+    const adminZaloIds = new Set();
+    if (String(settings.ALERT_ZALO_CHAT_ID || '').trim()) {
+      adminZaloIds.add(String(settings.ALERT_ZALO_CHAT_ID).trim());
+    }
+    for (const u of linkedUsers) {
+      const cid = String(u.zaloChatId || '').trim();
+      if (!cid) continue;
+      if (u.role === 'admin' || u.role === 'bien_tap_vien') {
+        adminZaloIds.add(cid);
+      } else if (u.role === 'thanh_vien' && u.chiBoDangBo) {
+        if (!chiBoZaloTargets.has(u.chiBoDangBo)) chiBoZaloTargets.set(u.chiBoDangBo, new Set());
+        chiBoZaloTargets.get(u.chiBoDangBo).add(cid);
+      }
+    }
+
     const byChiBoZalo = new Map();
     for (const item of digest.items) {
       if (item.category === 'pending_approval') continue;
@@ -273,27 +297,54 @@ export async function dispatchAutomatedAlerts({ actor = null, forceTelegramTest 
       byChiBoZalo.get(item.chiBoDangBo).push(item);
     }
     for (const [chiBoName, unitItems] of byChiBoZalo.entries()) {
-      const targetChatId = chiBoZaloMap.get(chiBoName);
-      if (!targetChatId || unitItems.length === 0) continue;
-      try {
-        const msg = formatZaloDigestMessage('Chi bộ', chiBoName, unitItems, todayStr);
-        await sendZaloBotMessage(zaloToken, targetChatId, msg);
-        sentZaloIds.add(targetChatId);
-        summary.zaloSentCount += 1;
-      } catch (err) {
-        summary.zaloErrors.push(`${chiBoName}: ${err.message}`);
+      const unitTargets = chiBoZaloTargets.get(chiBoName);
+      if (!unitTargets || unitItems.length === 0) continue;
+      const msg = formatZaloDigestMessage('Chi bộ', chiBoName, unitItems, todayStr);
+      for (const targetChatId of unitTargets) {
+        try {
+          await sendZaloBotMessage(zaloToken, targetChatId, msg);
+          sentZaloIds.add(targetChatId);
+          summary.zaloSentCount += 1;
+        } catch (err) {
+          summary.zaloErrors.push(`${chiBoName} (${targetChatId}): ${err.message}`);
+        }
       }
     }
 
-    // Overall Admin Zalo digest
-    const adminZaloId = String(settings.ALERT_ZALO_CHAT_ID || '').trim();
-    if (adminZaloId && !sentZaloIds.has(adminZaloId)) {
+    // Overall Admin / BTV Zalo digest
+    const overallMsg = formatZaloDigestMessage('Tổng hợp toàn Đảng bộ', '', digest.items, todayStr);
+    for (const adminZaloId of adminZaloIds) {
+      if (sentZaloIds.has(adminZaloId)) continue;
       try {
-        const msg = formatZaloDigestMessage('Tổng hợp toàn Đảng bộ', '', digest.items, todayStr);
-        await sendZaloBotMessage(zaloToken, adminZaloId, msg);
+        await sendZaloBotMessage(zaloToken, adminZaloId, overallMsg);
+        sentZaloIds.add(adminZaloId);
         summary.zaloSentCount += 1;
       } catch (err) {
-        summary.zaloErrors.push(`Admin Zalo: ${err.message}`);
+        summary.zaloErrors.push(`Admin Zalo (${adminZaloId}): ${err.message}`);
+      }
+    }
+
+    // Per-Applicant direct Zalo reminder (for applicants who linked their Zalo by phone number)
+    const applicantZaloMap = new Map(
+      applicants.filter((a) => String(a.zaloChatId || '').trim()).map((a) => [a.id, a.zaloChatId.trim()])
+    );
+    const itemsByApplicantZalo = new Map();
+    for (const item of digest.items) {
+      if (item.category === 'pending_approval') continue;
+      const appChatId = applicantZaloMap.get(item.applicantId);
+      if (!appChatId) continue;
+      if (!itemsByApplicantZalo.has(appChatId)) itemsByApplicantZalo.set(appChatId, []);
+      itemsByApplicantZalo.get(appChatId).push(item);
+    }
+    for (const [appChatId, appItems] of itemsByApplicantZalo.entries()) {
+      if (sentZaloIds.has(appChatId)) continue;
+      try {
+        const msg = formatZaloDigestMessage('Hồ sơ cá nhân', appItems[0]?.hoTen || 'Quần chúng', appItems, todayStr);
+        await sendZaloBotMessage(zaloToken, appChatId, msg);
+        sentZaloIds.add(appChatId);
+        summary.zaloSentCount += 1;
+      } catch (err) {
+        summary.zaloErrors.push(`Quần chúng (${appChatId}): ${err.message}`);
       }
     }
   }

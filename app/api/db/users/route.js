@@ -11,6 +11,7 @@ const SAFE_USER_SELECT = {
   hoTen: true,
   email: true,
   soDienThoai: true,
+  zaloChatId: true,
   avatar: true,
   role: true,
   chiBoDangBo: true,
@@ -51,7 +52,7 @@ export async function POST(request) {
     }
 
     const body = await request.json();
-    const { username, hoTen, password, role, email, chiBoDangBo } = body;
+    const { username, hoTen, password, role, email, soDienThoai, zaloChatId, chiBoDangBo } = body;
 
     if (!username || !hoTen || !password) {
       return Response.json({ error: 'Thiếu thông tin bắt buộc' }, { status: 400 });
@@ -68,6 +69,8 @@ export async function POST(request) {
         hoTen: String(hoTen).trim(),
         password: hashPassword(password),
         email: email ? String(email).trim() : '',
+        soDienThoai: soDienThoai ? String(soDienThoai).trim() : '',
+        zaloChatId: zaloChatId ? String(zaloChatId).trim() : '',
         role: role || 'bien_tap_vien',
         chiBoDangBo: chiBoDangBo || '',
         ngayTao: getVNTodayISO(),

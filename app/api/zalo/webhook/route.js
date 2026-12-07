@@ -3,6 +3,7 @@ export const dynamic = 'force-dynamic';
 
 import {
   getZaloConfigMap,
+  linkChatIdByPhone,
   recordRecentZaloChat,
   sendZaloBotMessage,
 } from '../../../lib/zaloBotService';
@@ -42,7 +43,33 @@ export async function POST(request) {
 
     if (chatId && cfg.botToken) {
       const lower = text.toLowerCase();
-      if (
+      const phoneMatch = text.match(/^(?:\/sdt|\/lienket|sdt|lienket)?[\s:]*([+0-9][0-9\s.-]{8,14})$/i);
+
+      if (phoneMatch) {
+        const linked = await linkChatIdByPhone(phoneMatch[1], chatId);
+        if (linked.matchedUsers.length > 0 || linked.matchedChiBos.length > 0 || linked.matchedApplicants.length > 0) {
+          const lines = [
+            '✅ LIÊN KẾT BOT ZALO THÀNH CÔNG!',
+            `📱 Số điện thoại: ${linked.normalizedPhone}`,
+            ...linked.matchedUsers.map((u) => `• Thành viên: ${u.hoTen} (@${u.username})`),
+            ...linked.matchedChiBos.map((c) => `• Đơn vị Chi bộ: ${c.ten}`),
+            ...linked.matchedApplicants.map((a) => `• Hồ sơ Quần chúng: ${a.hoTen} (${a.chiBoDangBo})`),
+            '',
+            'Từ nay hệ thống sẽ tự động gửi thông báo trạng thái hồ sơ & nhắc hạn trực tiếp về Zalo này.',
+          ];
+          await sendZaloBotMessage(cfg.botToken, chatId, lines.join('\n')).catch((err) => {
+            console.warn('[Zalo Webhook] phone link reply error:', err.message);
+          });
+        } else {
+          const notFoundReply = [
+            `⚠️ Không tìm thấy Thành viên, Chi bộ hoặc Quần chúng nào sử dụng SĐT "${linked.normalizedPhone || text}" trong hệ thống.`,
+            '',
+            `💬 Chat ID của bạn là: ${chatId}`,
+            'Hãy kiểm tra lại Số điện thoại trong hồ sơ hoặc danh sách Thành viên / Chi bộ, rồi gửi lại SĐT.',
+          ].join('\n');
+          await sendZaloBotMessage(cfg.botToken, chatId, notFoundReply).catch(() => {});
+        }
+      } else if (
         lower === '/start' ||
         lower === '/id' ||
         lower === 'id' ||
@@ -54,12 +81,11 @@ export async function POST(request) {
           '🏛️ HỆ THỐNG XÂY DỰNG ĐẢNG — PHƯỜNG CHÁNH HƯNG',
           `👋 Xin chào${displayName ? ` ${displayName}` : ''}!`,
           '',
-          `💬 Chat ID của cuộc trò chuyện này là:`,
-          `${chatId}`,
+          '📌 Cách liên kết nhanh theo Số điện thoại:',
+          '👉 Nhắn trực tiếp Số điện thoại đã khai báo của bạn (VD: 0901234567) vào đây để Bot tự động liên kết với Thành viên, Chi bộ hoặc Quần chúng có hồ sơ liên quan.',
           '',
-          '📌 Cách gắn nhận thông báo tự động:',
-          '1. Sao chép mã Chat ID phía trên.',
-          '2. Dán vào ô "Zalo Chat ID" trong mục Cấu hình → Nhắc hạn, Telegram & Zalo (cho Ban Xây dựng Đảng) hoặc Danh mục → Sửa Chi bộ (cho riêng từng Chi bộ).',
+          `💬 Hoặc dùng mã Chat ID của bạn:`,
+          `${chatId}`,
         ].join('\n');
 
         await sendZaloBotMessage(cfg.botToken, chatId, reply).catch((err) => {

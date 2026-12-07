@@ -9,6 +9,7 @@ import {
   dispatchAutomatedAlerts,
 } from '../../../lib/alertService';
 import {
+  normalizeZaloBotToken,
   getZaloBotInfo,
   sendZaloBotMessage,
   fetchZaloBotRecentChats,
@@ -35,7 +36,7 @@ export async function GET(request) {
     }
 
     await ensureAlertCronSecret();
-    const [configMap, applicants, templates, recentZaloChats] = await Promise.all([
+    const [configMap, applicants, templates, recentZaloChats, linkedUsers, linkedChiBos, linkedApplicants] = await Promise.all([
       getAlertConfigMap(),
       prisma.applicant.findMany({
         where: { deletedAt: null },
@@ -43,20 +44,71 @@ export async function GET(request) {
       }),
       prisma.processTemplate.findMany({ orderBy: { soThuTu: 'asc' } }),
       getStoredRecentZaloChats(),
+      prisma.user.findMany({
+        where: { active: true, zaloChatId: { not: '' } },
+        select: { id: true, hoTen: true, username: true, role: true, soDienThoai: true, chiBoDangBo: true, zaloChatId: true },
+        orderBy: { hoTen: 'asc' },
+      }),
+      prisma.chiBo.findMany({
+        where: { zaloChatId: { not: '' } },
+        select: { id: true, ten: true, soDienThoai: true, zaloChatId: true },
+        orderBy: { ten: 'asc' },
+      }),
+      prisma.applicant.findMany({
+        where: { deletedAt: null, zaloChatId: { not: '' } },
+        select: { id: true, hoTen: true, soDienThoai: true, chiBoDangBo: true, zaloChatId: true },
+        orderBy: { hoTen: 'asc' },
+      }),
     ]);
 
     const settings = extractAlertSettings(configMap);
     const preview = buildNotificationDigest({ applicants, templates, includeApprovals: true });
+
+    let zaloStatus = {
+      connected: false,
+      botName: '',
+      botId: '',
+      webhookUrl: '',
+      error: '',
+    };
+    const rawSavedZaloToken = String(settings.ALERT_ZALO_BOT_TOKEN || '').trim();
+    if (rawSavedZaloToken) {
+      try {
+        const [botInfo, whInfo] = await Promise.all([
+          getZaloBotInfo(rawSavedZaloToken),
+          getZaloWebhookInfo(rawSavedZaloToken).catch(() => null),
+        ]);
+        zaloStatus = {
+          connected: true,
+          botName: botInfo?.display_name || botInfo?.name || botInfo?.username || 'Zalo Bot',
+          botId: String(botInfo?.id || ''),
+          webhookUrl: String(whInfo?.url || ''),
+          error: '',
+        };
+      } catch (err) {
+        zaloStatus = {
+          connected: false,
+          botName: '',
+          botId: '',
+          webhookUrl: '',
+          error: err.message || 'Không kết nối được tới Zalo Bot API',
+        };
+      }
+    }
 
     return Response.json({
       settings: {
         ...settings,
         ALERT_TELEGRAM_BOT_TOKEN: settings.ALERT_TELEGRAM_BOT_TOKEN ? maskSecret(settings.ALERT_TELEGRAM_BOT_TOKEN) : '',
         HAS_TELEGRAM_TOKEN: Boolean(settings.ALERT_TELEGRAM_BOT_TOKEN),
-        ALERT_ZALO_BOT_TOKEN: settings.ALERT_ZALO_BOT_TOKEN ? maskSecret(settings.ALERT_ZALO_BOT_TOKEN) : '',
-        HAS_ZALO_TOKEN: Boolean(settings.ALERT_ZALO_BOT_TOKEN),
+        ALERT_ZALO_BOT_TOKEN: rawSavedZaloToken ? maskSecret(rawSavedZaloToken) : '',
+        HAS_ZALO_TOKEN: Boolean(rawSavedZaloToken),
       },
+      zaloStatus,
       zaloRecentChats: recentZaloChats,
+      zaloLinkedMembers: linkedUsers,
+      zaloLinkedChiBos: linkedChiBos,
+      zaloLinkedApplicants: linkedApplicants,
       preview: {
         totalAlerts: preview.totalAlerts,
         counts: preview.counts,
@@ -97,16 +149,35 @@ export async function POST(request) {
       return Response.json({ success: true, message: 'Đã gửi tin nhắn kiểm tra tới Telegram thành công!' });
     }
 
-    if (action === 'test_zalo' || action === 'fetch_zalo_chats' || action === 'register_zalo_webhook' || action === 'delete_zalo_webhook') {
+    if (action === 'check_zalo_status' || action === 'test_zalo' || action === 'fetch_zalo_chats' || action === 'register_zalo_webhook' || action === 'delete_zalo_webhook') {
       const configMap = await getAlertConfigMap();
       const rawInputToken = String(body.ALERT_ZALO_BOT_TOKEN || '').trim();
       const token =
         rawInputToken && !rawInputToken.includes('••••')
-          ? rawInputToken
-          : configMap.ALERT_ZALO_BOT_TOKEN || '';
+          ? normalizeZaloBotToken(rawInputToken)
+          : normalizeZaloBotToken(configMap.ALERT_ZALO_BOT_TOKEN || '');
 
       if (!token) {
         return Response.json({ error: 'Vui lòng nhập Zalo Bot Token trước.' }, { status: 400 });
+      }
+
+      if (action === 'check_zalo_status') {
+        const [botInfo, whInfo] = await Promise.all([
+          getZaloBotInfo(token),
+          getZaloWebhookInfo(token).catch(() => null),
+        ]);
+        const botName = botInfo?.display_name || botInfo?.name || botInfo?.username || 'Zalo Bot';
+        return Response.json({
+          success: true,
+          zaloStatus: {
+            connected: true,
+            botName,
+            botId: String(botInfo?.id || ''),
+            webhookUrl: String(whInfo?.url || ''),
+            error: '',
+          },
+          message: `Đã kết nối thành công với Bot "${botName}"${whInfo?.url ? ' (Webhook đang bật)' : ' (Chưa bật Webhook)'}!`,
+        });
       }
 
       if (action === 'fetch_zalo_chats') {
@@ -219,8 +290,9 @@ export async function POST(request) {
         create: { key: 'ALERT_ZALO_BOT_TOKEN', value: '' },
       });
     } else if (typeof body.ALERT_ZALO_BOT_TOKEN === 'string') {
-      const zTok = body.ALERT_ZALO_BOT_TOKEN.trim();
-      if (zTok && !zTok.includes('••••')) {
+      const zTokRaw = body.ALERT_ZALO_BOT_TOKEN.trim();
+      if (zTokRaw && !zTokRaw.includes('••••')) {
+        const zTok = normalizeZaloBotToken(zTokRaw);
         await prisma.systemConfig.upsert({
           where: { key: 'ALERT_ZALO_BOT_TOKEN' },
           update: { value: zTok },
