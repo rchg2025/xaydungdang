@@ -1,22 +1,9 @@
 // API: /api/db/email-templates — GET, POST/PUT
 import prisma from '../../../lib/prisma';
 import { resolveActor, recordAuditLog } from '../../../lib/auditLog';
+import { DEFAULT_EMAIL_TEMPLATES } from '../../../lib/emailTemplateStore';
 
-// Default templates
-const DEFAULTS = {
-  hoan_thanh: {
-    subject: 'Chúc mừng hoàn thành quy trình - {{hoTen}}',
-    body: `Kính gửi {{hoTen}},\n\nChúc mừng bạn đã hoàn thành toàn bộ quy trình kết nạp Đảng tại {{chiBo}}.\n\nTrân trọng,\n{{nguoiGui}}`,
-  },
-  huy_ho_so: {
-    subject: 'Thông báo Hủy hồ sơ - {{hoTen}}',
-    body: `Kính gửi {{hoTen}},\n\nHồ sơ kết nạp Đảng của bạn tại {{chiBo}} đã bị hủy.\n\nVui lòng liên hệ Chi bộ/Đảng bộ cơ sở để biết thêm chi tiết.\n\nTrân trọng,\n{{nguoiGui}}`,
-  },
-  cap_nhat_buoc: {
-    subject: '[Cập nhật Hồ sơ] {{hoTen}} - Bước {{buocHienTai}}: {{tenBuoc}}',
-    body: `Kính gửi {{chiBo}},\n\nHệ thống Tiếp nhận và Xử lý hồ sơ Kết nạp Đảng xin thông báo:\n\nHồ sơ quần chúng vừa được cập nhật trạng thái:\n\n- Họ tên: {{hoTen}}\n- Số CCCD: {{cccd}}\n- Chi bộ/Đảng bộ: {{chiBo}}\n- Bước đang xử lý: Bước {{buocHienTai}}/{{tongBuoc}} — {{tenBuoc}}\n- Trạng thái: {{trangThai}}\n- Ngày cập nhật: {{ngay}}\n- Người cập nhật: {{nguoiGui}}\n\nVui lòng kiểm tra hệ thống để biết thêm chi tiết.\n\nTrân trọng,\nHệ thống Tiếp nhận và Xử lý hồ sơ Kết nạp Đảng`,
-  },
-};
+const DEFAULTS = DEFAULT_EMAIL_TEMPLATES;
 
 export async function GET() {
   try {
@@ -52,7 +39,7 @@ export async function POST(request) {
         actor,
         summary: `Khôi phục mặc định mẫu email "${type}"`,
       });
-      return Response.json(DEFAULTS[type] || DEFAULTS.thong_bao);
+      return Response.json(DEFAULTS[type] || DEFAULTS.cap_nhat_buoc);
     }
 
     if (!subject?.trim() || !body?.trim()) {

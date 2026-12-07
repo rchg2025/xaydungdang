@@ -8,15 +8,17 @@ const TEMPLATE_KEY = 'xaydungdang_email_templates';
 const EMAILJS_CONFIG_KEY = 'xaydungdang_emailjs_config';
 
 export const TEMPLATE_TYPES = {
+  CAP_NHAT_BUOC: 'cap_nhat_buoc',
   HOAN_THANH: 'hoan_thanh',
   HUY_HO_SO: 'huy_ho_so',
-  CAP_NHAT_BUOC: 'cap_nhat_buoc',
+  NHAC_HAN: 'nhac_han',
 };
 
 export const TEMPLATE_LABELS = {
-  hoan_thanh: '✅ Thông báo Hoàn thành',
-  huy_ho_so: '❌ Thông báo Hủy hồ sơ',
   cap_nhat_buoc: '🔔 Cập nhật Bước → Chi bộ',
+  hoan_thanh: '✅ Hoàn thành Quy trình → Chi bộ',
+  huy_ho_so: '❌ Hủy / Điều chỉnh Hồ sơ → Chi bộ',
+  nhac_han: '⏰ Cảnh báo Nhắc hạn Định kỳ → Chi bộ',
 };
 
 // ---- Template variables user can use ----
@@ -32,50 +34,86 @@ export const TEMPLATE_VARIABLES = [
   { key: '{{nguoiGui}}', label: 'Tên người gửi' },
 ];
 
-// ---- Defaults ----
-const DEFAULT_TEMPLATES = {
-  hoan_thanh: {
-    subject: 'Chúc mừng hoàn thành quy trình - {{hoTen}}',
-    body: `Kính gửi {{hoTen}},
-
-Chúc mừng bạn đã hoàn thành toàn bộ quy trình kết nạp Đảng tại {{chiBo}}.
-
-Trân trọng,
-{{nguoiGui}}`,
-  },
-  huy_ho_so: {
-    subject: 'Thông báo Hủy hồ sơ - {{hoTen}}',
-    body: `Kính gửi {{hoTen}},
-
-Hồ sơ kết nạp Đảng của bạn tại {{chiBo}} đã bị hủy.
-
-Vui lòng liên hệ Chi bộ/Đảng bộ cơ sở để biết thêm chi tiết.
-
-Trân trọng,
-{{nguoiGui}}`,
-  },
+// ---- Unified Official System Templates ----
+export const DEFAULT_EMAIL_TEMPLATES = {
   cap_nhat_buoc: {
     subject: '[Cập nhật Hồ sơ] {{hoTen}} - Bước {{buocHienTai}}: {{tenBuoc}}',
-    body: `Kính gửi {{chiBo}},
+    body: `Kính gửi Chi ủy / Bí thư {{chiBo}},
 
-Hệ thống Tiếp nhận và Xử lý hồ sơ Kết nạp Đảng xin thông báo:
+Ban Xây dựng Đảng — Đảng ủy Phường Chánh Hưng xin thông báo tình hình xử lý hồ sơ quần chúng:
 
-Hồ sơ quần chúng vừa được cập nhật trạng thái:
-
-- Họ tên: {{hoTen}}
+- Họ và tên: {{hoTen}}
 - Số CCCD: {{cccd}}
-- Chi bộ/Đảng bộ: {{chiBo}}
+- Chi bộ / Đảng bộ: {{chiBo}}
 - Bước đang xử lý: Bước {{buocHienTai}}/{{tongBuoc}} — {{tenBuoc}}
 - Trạng thái: {{trangThai}}
 - Ngày cập nhật: {{ngay}}
-- Người cập nhật: {{nguoiGui}}
+- Cán bộ cập nhật: {{nguoiGui}}
 
-Vui lòng kiểm tra hệ thống để biết thêm chi tiết.
+Đề nghị Chi bộ theo dõi và phối hợp thực hiện các bước tiếp theo theo đúng quy định.
 
 Trân trọng,
-Hệ thống Tiếp nhận và Xử lý hồ sơ Kết nạp Đảng`,
+{{nguoiGui}}
+Ban Xây dựng Đảng — Đảng ủy Phường Chánh Hưng`,
+  },
+  hoan_thanh: {
+    subject: '[Hoàn thành Quy trình] {{hoTen}} - {{chiBo}}',
+    body: `Kính gửi Chi ủy / Bí thư {{chiBo}},
+
+Ban Xây dựng Đảng — Đảng ủy Phường Chánh Hưng chúc mừng và thông báo hồ sơ quần chúng đã hoàn thành toàn bộ quy trình kết nạp Đảng:
+
+- Họ và tên: {{hoTen}}
+- Số CCCD: {{cccd}}
+- Chi bộ / Đảng bộ: {{chiBo}}
+- Tiến độ: Hoàn thành {{tongBuoc}}/{{tongBuoc}} bước
+- Ngày ghi nhận: {{ngay}}
+- Cán bộ xử lý: {{nguoiGui}}
+
+Đề nghị Chi bộ tiếp tục hướng dẫn, bồi dưỡng và theo dõi đảng viên theo đúng quy định Điều lệ Đảng.
+
+Trân trọng,
+{{nguoiGui}}
+Ban Xây dựng Đảng — Đảng ủy Phường Chánh Hưng`,
+  },
+  huy_ho_so: {
+    subject: '[Thông báo Hủy hồ sơ] {{hoTen}} - {{chiBo}}',
+    body: `Kính gửi Chi ủy / Bí thư {{chiBo}},
+
+Ban Xây dựng Đảng — Đảng ủy Phường Chánh Hưng xin thông báo tình trạng hồ sơ quần chúng cần điều chỉnh / dừng xử lý:
+
+- Họ và tên: {{hoTen}}
+- Số CCCD: {{cccd}}
+- Chi bộ / Đảng bộ: {{chiBo}}
+- Bước phát sinh: Bước {{buocHienTai}}/{{tongBuoc}} — {{tenBuoc}}
+- Trạng thái: {{trangThai}}
+- Ngày cập nhật: {{ngay}}
+- Cán bộ xử lý: {{nguoiGui}}
+
+Đề nghị Chi bộ kiểm tra lại thông tin hồ sơ và liên hệ Văn phòng / Ban Xây dựng Đảng để được hướng dẫn xử lý kịp thời.
+
+Trân trọng,
+{{nguoiGui}}
+Ban Xây dựng Đảng — Đảng ủy Phường Chánh Hưng`,
+  },
+  nhac_han: {
+    subject: '[Cảnh báo & Nhắc hạn {{ngay}}] {{chiBo}} - Hồ sơ cần xử lý',
+    body: `Kính gửi Chi ủy / Bí thư {{chiBo}},
+
+Ban Xây dựng Đảng — Đảng ủy Phường Chánh Hưng đề nghị Chi bộ rà soát, đôn đốc xử lý các hồ sơ sắp đến hạn / quá hạn theo quy định:
+
+- Đơn vị tiếp nhận: {{chiBo}}
+- Ngày tổng hợp: {{ngay}}
+- Nội dung rà soát: Quá hạn SLA từng bước, hạn 12 tháng Đảng viên dự bị và hạn 05 năm Giấy chứng nhận Nhận thức về Đảng
+
+Chi tiết danh sách hồ sơ cần lưu ý được tổng hợp ở bảng bên dưới. Đề nghị Chi bộ khẩn trương phối hợp thực hiện.
+
+Trân trọng,
+{{nguoiGui}}
+Ban Xây dựng Đảng — Đảng ủy Phường Chánh Hưng`,
   },
 };
+
+const DEFAULT_TEMPLATES = DEFAULT_EMAIL_TEMPLATES;
 
 // =============================================
 // TEMPLATE CRUD

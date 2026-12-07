@@ -12,6 +12,7 @@ import {
   GeminiExecutionError,
   runStructuredGeminiInteraction,
 } from '../../../lib/geminiAi';
+import { normalizeEmailLineBreaks } from '../../../lib/emailHtmlTemplate';
 
 const DRAFT_EMAIL_SCHEMA = {
   type: 'object',
@@ -105,13 +106,38 @@ export async function POST(request) {
       nguoiGui: actor.actorName || 'Văn phòng Đảng ủy',
     };
 
+    const toneSubjectHint = {
+      nhac_viec: '[Nhắc việc tiến độ]',
+      bo_sung: '[Đề nghị bổ sung hồ sơ]',
+      sap_het_han: '[Cảnh báo Hạn Nhận thức Đảng]',
+      tu_choi: '[Thông báo Điều chỉnh / Tạm dừng]',
+    }[tone];
+
     const systemInstruction = [
-      'Bạn là cán bộ tham mưu Văn phòng Đảng ủy cơ sở soạn email thông báo nghiệp vụ phát triển Đảng gửi Bí thư / Chi ủy Chi bộ.',
-      'Hãy trả về JSON gồm subject và body chuẩn văn phong hành chính Đảng: trang trọng, rõ ràng, lịch sự, mang tính phối hợp đôn đốc.',
-      'Định dạng body tương thích tốt với mẫu email hệ thống: có lời chào kính gửi Chi ủy/Bí thư Chi bộ, các dòng tóm tắt thông tin dùng gạch đầu dòng "- Nhãn: Giá trị", lời đề nghị phối hợp cụ thể và lời chào trân trọng cuối thư.',
+      'Bạn là cán bộ Ban Xây dựng Đảng — Đảng ủy Phường Chánh Hưng soạn email thông báo gửi Chi bộ cơ sở.',
+      'BẮT BUỘC tuân thủ đúng cấu trúc & quy tắc xuống dòng sau để hiển thị chuẩn trên hệ thống:',
+      `1. "subject": Bắt đầu bằng "${toneSubjectHint}" + Tên quần chúng + Nội dung ngắn gọn.`,
+      '2. "body": Tách rõ các đoạn bằng MỘT dòng trống (\\n\\n) theo đúng thứ tự:',
+      '   - Dòng 1: Kính gửi Chi ủy / Bí thư <Tên Chi bộ>,',
+      '   - (1 dòng trống)',
+      '   - Đoạn 2: Ban Xây dựng Đảng — Đảng ủy Phường Chánh Hưng <nêu rõ mục đích thông báo>:',
+      '   - (1 dòng trống)',
+      '   - Khối thông tin tóm tắt (MỖI MỤC 1 DÒNG BẮT ĐẦU BẰNG "- ", KHÔNG dùng dấu ** thừa):',
+      '     - Họ và tên: ...',
+      '     - Chi bộ / Đảng bộ: ...',
+      '     - Bước hiện tại: ...',
+      '     - Trạng thái: ...',
+      '     - Hạn Nhận thức về Đảng: ...',
+      '   - (1 dòng trống)',
+      '   - Đoạn 4: Lời đề nghị Chi bộ phối hợp xử lý cụ thể, rõ mốc thời gian (nếu có ghi chú của cán bộ).',
+      '   - (1 dòng trống)',
+      '   - Đoạn kết (mỗi phần 1 dòng riêng):',
+      '     Trân trọng,',
+      `     ${actor.actorName || 'Ban Xây dựng Đảng'}`,
+      '     Ban Xây dựng Đảng — Đảng ủy Phường Chánh Hưng',
       maskPii
-        ? `Trong đầu vào, tên quần chúng được thay bằng mã ${refToken}. Hãy giữ nguyên chuỗi ${refToken} trong subject/body để hệ thống điền lại đúng họ tên sau.`
-        : 'Không đưa số CCCD, SĐT hay thông tin nhạy cảm thừa vào nội dung email.',
+        ? `Trong đầu vào, tên quần chúng được thay bằng mã ${refToken}. Hãy giữ nguyên chính xác chuỗi ${refToken} trong subject/body để hệ thống tự điền họ tên sau.`
+        : 'Không đưa số CCCD, số điện thoại cá nhân vào nội dung email.',
     ].join('\n');
 
     const aiResult = await runStructuredGeminiInteraction({
@@ -129,11 +155,12 @@ export async function POST(request) {
     });
 
     const subject = maskPii
-      ? String(aiResult.data.subject).split(refToken).join(applicant.hoTen)
-      : String(aiResult.data.subject);
-    const emailBody = maskPii
+      ? String(aiResult.data.subject).split(refToken).join(applicant.hoTen).trim()
+      : String(aiResult.data.subject).trim();
+    const rawEmailBody = maskPii
       ? String(aiResult.data.body).split(refToken).join(applicant.hoTen)
       : String(aiResult.data.body);
+    const emailBody = normalizeEmailLineBreaks(rawEmailBody);
 
     await recordAuditLog({
       module: 'ai',

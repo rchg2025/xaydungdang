@@ -13,6 +13,7 @@ import {
   TEMPLATE_VARIABLES,
   processTemplateData,
 } from '../lib/emailTemplateStore';
+import { formatEmailBodyLinesToHtml } from '../lib/emailHtmlTemplate';
 import { testEmailConnection } from '../lib/emailService';
 import HistoryModal from './HistoryModal';
 
@@ -393,16 +394,43 @@ export default function EmailTemplateTab({ onAlert, currentUser }) {
         {showPreview && (
           <div className="email-preview">
             <div className="email-preview-header">
-              <span>📧 Xem trước email</span>
-              <span className="email-preview-badge">Preview</span>
+              <span>📧 Xem trước theo mẫu chung hệ thống</span>
+              <span className="email-preview-badge">HTML chuẩn</span>
             </div>
             <div className="email-preview-subject">
               <strong>Tiêu đề:</strong> {previewData.subject}
             </div>
-            <div className="email-preview-body">
-              {previewData.body.split('\n').map((line, i) => (
-                <div key={i}>{line || <br />}</div>
-              ))}
+            <div
+              style={{
+                border: '1px solid var(--color-border)',
+                borderRadius: '8px',
+                overflow: 'hidden',
+                background: '#ffffff',
+                color: '#333333',
+              }}
+            >
+              <div
+                style={{
+                  background: '#b71c1c',
+                  color: '#ffffff',
+                  textAlign: 'center',
+                  padding: '14px 16px',
+                  borderBottom: '3px solid #ffca28',
+                  fontWeight: 700,
+                  fontSize: '14px',
+                  letterSpacing: '0.4px',
+                }}
+              >
+                ĐẢNG BỘ PHƯỜNG CHÁNH HƯNG, TP.HCM
+                <div style={{ fontSize: '11px', color: '#fde68a', fontWeight: 500, marginTop: '2px' }}>
+                  Ban Xây dựng Đảng — Hệ thống Theo dõi Hồ sơ Kết nạp Đảng
+                </div>
+              </div>
+              <div
+                className="email-preview-body"
+                style={{ padding: '18px 20px', fontSize: '13.5px', lineHeight: 1.6, background: '#ffffff', color: '#333333' }}
+                dangerouslySetInnerHTML={{ __html: formatEmailBodyLinesToHtml(previewData.body) }}
+              />
             </div>
           </div>
         )}

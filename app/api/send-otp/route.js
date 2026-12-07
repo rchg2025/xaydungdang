@@ -7,6 +7,7 @@
 import nodemailer from 'nodemailer';
 import prisma from '../../lib/prisma';
 import { getVNTimeString, getVNYear } from '../../lib/dateUtils';
+import { renderUnifiedSystemEmailHtml } from '../../lib/emailHtmlTemplate';
 
 // In-memory store cho OTP (tồn tại trong Node.js process)
 // Key: email, Value: { otp, expiresAt, attempts }
@@ -90,72 +91,40 @@ export async function POST(request) {
       },
     });
 
-    const htmlContent = `
-<!DOCTYPE html>
-<html lang="vi">
-<head>
-  <meta charset="UTF-8"/>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-</head>
-<body style="margin:0;padding:0;background:#f4f6fb;font-family:'Segoe UI',Arial,sans-serif;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f6fb;padding:40px 0;">
-    <tr>
-      <td align="center">
-        <table width="520" cellpadding="0" cellspacing="0" style="background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,0.08);">
-          <!-- Header -->
-          <tr>
-            <td style="background:linear-gradient(135deg,#c0392b 0%,#8e0000 100%);padding:36px 40px;text-align:center;">
-              <div style="font-size:36px;margin-bottom:8px;">⭐</div>
-              <h1 style="margin:0;color:#fff;font-size:22px;font-weight:700;letter-spacing:1px;">HỆ THỐNG XÂY DỰNG ĐẢNG</h1>
-              <p style="margin:4px 0 0;color:rgba(255,255,255,0.8);font-size:13px;">Đảng bộ Phường Chánh Hưng, TP.HCM</p>
-            </td>
-          </tr>
-          <!-- Body -->
-          <tr>
-            <td style="padding:40px 40px 32px;">
-              <h2 style="margin:0 0 8px;color:#1a1a2e;font-size:20px;">Mã xác thực đặt lại mật khẩu</h2>
-              <p style="margin:0 0 28px;color:#666;font-size:14px;line-height:1.6;">
-                Chúng tôi nhận được yêu cầu đặt lại mật khẩu cho tài khoản quản trị liên kết với địa chỉ email này.
-              </p>
+    const otpBoxHtml = `
+      <div style="background:#fdfaf9;border:2px solid #b71c1c;border-radius:10px;padding:24px;text-align:center;margin:16px 0;">
+        <p style="margin:0 0 8px;color:#b71c1c;font-size:12px;font-weight:700;letter-spacing:2px;text-transform:uppercase;">Mã xác thực OTP</p>
+        <div style="font-size:44px;font-weight:800;letter-spacing:10px;color:#111827;font-family:'Courier New',monospace;line-height:1.2;">${otp}</div>
+        <p style="margin:10px 0 0;color:#6b7280;font-size:12px;">Có hiệu lực trong <strong>5 phút</strong> (hết hạn lúc <strong>${getVNTimeString(expiresAt)}</strong>)</p>
+      </div>
+      <div style="background:#fff8e1;border-left:4px solid #d97706;border-radius:4px;padding:12px 14px;margin-top:12px;">
+        <p style="margin:0;color:#92400e;font-size:13px;line-height:1.5;">
+          ⚠️ <strong>Lưu ý bảo mật:</strong> Không chia sẻ mã này cho bất kỳ ai. Nếu bạn không thực hiện yêu cầu đặt lại mật khẩu, vui lòng bỏ qua email này.
+        </p>
+      </div>
+    `;
 
-              <!-- OTP Box -->
-              <div style="background:linear-gradient(135deg,#fff5f5,#fff);border:2px solid #c0392b;border-radius:12px;padding:28px;text-align:center;margin-bottom:28px;">
-                <p style="margin:0 0 8px;color:#c0392b;font-size:12px;font-weight:600;letter-spacing:2px;text-transform:uppercase;">Mã OTP của bạn</p>
-                <div style="font-size:48px;font-weight:800;letter-spacing:12px;color:#1a1a2e;font-family:'Courier New',monospace;line-height:1.2;">${otp}</div>
-                <p style="margin:12px 0 0;color:#999;font-size:12px;">⏱ Mã có hiệu lực trong <strong>5 phút</strong></p>
-              </div>
+    const otpMessage = [
+      'Kính gửi Cán bộ / Quản trị viên,',
+      '',
+      'Ban Xây dựng Đảng — Đảng ủy Phường Chánh Hưng đã tiếp nhận yêu cầu cấp mã OTP đặt lại mật khẩu cho tài khoản liên kết với email này:',
+      '',
+      `- Email tài khoản: ${email.trim()}`,
+      `- Thời hạn mã: 5 phút (tới ${getVNTimeString(expiresAt)})`,
+    ].join('\n');
 
-              <div style="background:#fff8e1;border-left:4px solid #f59e0b;border-radius:4px;padding:14px 16px;margin-bottom:24px;">
-                <p style="margin:0;color:#92400e;font-size:13px;line-height:1.5;">
-                  ⚠️ <strong>Lưu ý bảo mật:</strong> Không chia sẻ mã này với bất kỳ ai. Nếu bạn không thực hiện yêu cầu này, hãy bỏ qua email này.
-                </p>
-              </div>
-
-              <p style="margin:0;color:#aaa;font-size:12px;text-align:center;">
-                Mã sẽ hết hiệu lực lúc <strong>${getVNTimeString(expiresAt)}</strong>
-              </p>
-            </td>
-          </tr>
-          <!-- Footer -->
-          <tr>
-            <td style="background:#f8f9fa;padding:20px 40px;text-align:center;border-top:1px solid #eee;">
-              <p style="margin:0;color:#bbb;font-size:11px;">
-                © ${getVNYear()} Xây dựng Đảng — Đảng bộ Phường Chánh Hưng<br/>
-                Email này được gửi tự động, vui lòng không trả lời.
-              </p>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>`;
+    const htmlContent = renderUnifiedSystemEmailHtml({
+      message: otpMessage,
+      extraHtml: otpBoxHtml,
+      subtitle: 'Xác thực đặt lại mật khẩu hệ thống',
+      year: getVNYear(),
+    });
 
     await transporter.sendMail({
       from: `"${gmailDisplayName}" <${gmailUser}>`,
       to: email,
-      subject: `[XÂY DỰNG ĐẢNG] Mã OTP đặt lại mật khẩu: ${otp}`,
+      subject: `[Xác thực OTP] Mã đặt lại mật khẩu hệ thống: ${otp}`,
+      text: `${otpMessage}\n\nMã OTP của bạn: ${otp}`,
       html: htmlContent,
     });
 

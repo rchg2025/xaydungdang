@@ -156,21 +156,21 @@ export default function UserManagementTab({ onAlert, currentUser, chiBoList = []
               body: JSON.stringify({
                 to: row.email.trim(),
                 toName: row.hoTen,
-                subject: 'THÔNG BÁO TẠO TÀI KHOẢN MỚI - HỆ THỐNG XÂY DỰNG ĐẢNG',
+                subject: '[Thông báo Tài khoản] Cấp tài khoản Hệ thống Xây dựng Đảng',
                 message: `Kính gửi ${row.hoTen},
 
-Tài khoản truy cập Hệ thống Quản lý và Tiếp nhận hồ sơ Xây dựng Đảng của bạn đã được tạo thành công.
+Ban Xây dựng Đảng — Đảng ủy Phường Chánh Hưng thông báo tài khoản truy cập Hệ thống Tiếp nhận và Xử lý Hồ sơ Kết nạp Đảng của đồng chí đã được khởi tạo:
 
-Dưới đây là thông tin đăng nhập của bạn:
 - Tên đăng nhập: ${row.username}
 - Mật khẩu: ${row.password}
 - Vai trò: ${ROLE_LABELS[row.role] || row.role}
 ${row.chiBoDangBo ? `- Chi bộ/Đảng bộ quản lý: ${row.chiBoDangBo}\n` : ''}- Đường dẫn truy cập: ${loginUrl}
 
-Vui lòng đăng nhập vào hệ thống để bắt đầu công việc. (Bạn có thể đổi mật khẩu nếu cần thiết).
+Đề nghị đồng chí đăng nhập vào hệ thống để kiểm tra thông tin và đổi mật khẩu khi cần thiết.
 
 Trân trọng,
-Quản trị viên Hệ thống`
+Quản trị viên Hệ thống
+Ban Xây dựng Đảng — Đảng ủy Phường Chánh Hưng`
               })
             });
           } catch (emailErr) {
@@ -211,21 +211,21 @@ Quản trị viên Hệ thống`
             body: JSON.stringify({
               to: formData.email.trim(),
               toName: formData.hoTen,
-              subject: 'THÔNG BÁO TẠO TÀI KHOẢN MỚI - HỆ THỐNG XÂY DỰNG ĐẢNG',
+              subject: '[Thông báo Tài khoản] Cấp tài khoản Hệ thống Xây dựng Đảng',
               message: `Kính gửi ${formData.hoTen},
 
-Tài khoản truy cập Hệ thống Quản lý và Tiếp nhận hồ sơ Xây dựng Đảng của bạn đã được tạo thành công.
+Ban Xây dựng Đảng — Đảng ủy Phường Chánh Hưng thông báo tài khoản truy cập Hệ thống Tiếp nhận và Xử lý Hồ sơ Kết nạp Đảng của đồng chí đã được khởi tạo:
 
-Dưới đây là thông tin đăng nhập của bạn:
 - Tên đăng nhập: ${formData.username}
 - Mật khẩu: ${formData.password}
 - Vai trò: ${ROLE_LABELS[formData.role]}
 ${formData.chiBoDangBo ? `- Chi bộ/Đảng bộ quản lý: ${formData.chiBoDangBo}\n` : ''}- Đường dẫn truy cập: ${loginUrl}
 
-Vui lòng đăng nhập vào hệ thống để bắt đầu công việc. (Bạn có thể đổi mật khẩu nếu cần thiết).
+Đề nghị đồng chí đăng nhập vào hệ thống để kiểm tra thông tin và đổi mật khẩu khi cần thiết.
 
 Trân trọng,
-Quản trị viên Hệ thống`
+Quản trị viên Hệ thống
+Ban Xây dựng Đảng — Đảng ủy Phường Chánh Hưng`
             })
           });
         } catch (emailErr) {

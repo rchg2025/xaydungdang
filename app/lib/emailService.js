@@ -87,17 +87,20 @@ export async function testEmailConnection(testEmail) {
     body: JSON.stringify({
       to: testEmail.trim(),
       toName: 'Test',
-      subject: '✅ Test kết nối Gmail - Hệ thống Kết nạp Đảng',
-      message: `Xin chào,
+      subject: '[Kiểm tra Kết nối Email] Hệ thống Xây dựng Đảng',
+      message: `Kính gửi Cán bộ Quản trị,
 
-Đây là email test kết nối từ Hệ thống tiếp nhận và xử lý hồ sơ Kết nạp Đảng.
+Đây là thư kiểm tra cấu hình gửi email tự động từ Hệ thống Tiếp nhận và Xử lý Hồ sơ Kết nạp Đảng:
 
-Nếu bạn nhận được email này, cấu hình Gmail đã hoạt động thành công! ✅
+- Trạng thái kết nối: Hoạt động ổn định
+- Thời gian kiểm tra: ${getVNDateTimeString(new Date(), true)}
+- Địa chỉ nhận thử: ${testEmail.trim()}
 
-Thời gian gửi: ${getVNDateTimeString(new Date(), true)}
+Cấu hình Gmail SMTP đã sẵn sàng gửi thông báo cập nhật tiến độ và cảnh báo nhắc hạn đến các Chi bộ.
 
 Trân trọng,
-Hệ thống tiếp nhận và xử lý hồ sơ xin kết nạp Đảng`,
+Hệ thống Tiếp nhận và Xử lý Hồ sơ Kết nạp Đảng
+Ban Xây dựng Đảng — Đảng ủy Phường Chánh Hưng`,
     }),
   });
 

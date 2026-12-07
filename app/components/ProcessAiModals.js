@@ -6,7 +6,9 @@ import {
   precheckApplicantDossier,
   fetchApplicantDocumentsAPI,
 } from '../lib/apiClient';
-import { DOCUMENT_TYPE_LABELS } from '../lib/constants';
+import { DOCUMENT_TYPE_LABELS, STATUS_LABELS } from '../lib/constants';
+import { getEffectiveExpiryDate } from '../lib/dateUtils';
+import { buildStandardChiBoNoticeDraft, normalizeEmailLineBreaks } from '../lib/emailHtmlTemplate';
 import SmartCombobox from './SmartCombobox';
 import { SparklesIcon } from './Icons';
 
@@ -42,17 +44,38 @@ export default function ProcessAiModals({
   const [emailSubject, setEmailSubject] = useState('');
   const [emailBody, setEmailBody] = useState('');
   const [draftModel, setDraftModel] = useState('');
+  const [hasCustomEdits, setHasCustomEdits] = useState(false);
+
+  const buildStarterDraft = (targetApplicant, targetTone, note = '') => {
+    if (!targetApplicant) return { subject: '', body: '' };
+    const steps = targetApplicant.quyTrinh || [];
+    const activeStep =
+      steps.find((s) => s.trangThai === 'huy_ho_so') ||
+      steps.find((s) => s.trangThai !== 'da_nhan_phan_hoi') ||
+      steps[steps.length - 1];
+    return buildStandardChiBoNoticeDraft({
+      tone: targetTone,
+      hoTen: targetApplicant.hoTen,
+      chiBo: targetApplicant.chiBoDangBo,
+      buocLabel: activeStep ? `Bước ${activeStep.soThuTu}/${steps.length} — ${activeStep.tenQuyTrinh}` : '',
+      trangThai: activeStep ? (STATUS_LABELS[activeStep.trangThai] || activeStep.trangThai) : '',
+      hanNhanThuc: getEffectiveExpiryDate(targetApplicant) || '',
+      customNote: note,
+    });
+  };
 
   useEffect(() => {
     if (!emailApplicant) return;
     const matchedChiBo = chiBoList.find((cb) => cb.ten === emailApplicant.chiBoDangBo);
+    const starter = buildStarterDraft(emailApplicant, 'nhac_viec', '');
     Promise.resolve().then(() => {
       setTone('nhac_viec');
       setCustomNote('');
       setRecipientEmail(matchedChiBo?.email || '');
-      setEmailSubject('');
-      setEmailBody('');
+      setEmailSubject(starter.subject);
+      setEmailBody(starter.body);
       setDraftModel('');
+      setHasCustomEdits(false);
     });
   }, [emailApplicant, chiBoList]);
 
@@ -104,7 +127,8 @@ export default function ProcessAiModals({
         customNote,
       });
       setEmailSubject(res.subject || '');
-      setEmailBody(res.body || '');
+      setEmailBody(normalizeEmailLineBreaks(res.body || ''));
+      setHasCustomEdits(true);
       if (res.recipientEmail && !recipientEmail) {
         setRecipientEmail(res.recipientEmail);
       }
@@ -211,7 +235,15 @@ export default function ProcessAiModals({
                     allowCustom={false}
                     options={TONE_OPTIONS}
                     value={tone}
-                    onChange={(val) => setTone(val || 'nhac_viec')}
+                    onChange={(val) => {
+                      const nextTone = val || 'nhac_viec';
+                      setTone(nextTone);
+                      if (!hasCustomEdits && emailApplicant) {
+                        const starter = buildStarterDraft(emailApplicant, nextTone, customNote);
+                        setEmailSubject(starter.subject);
+                        setEmailBody(starter.body);
+                      }
+                    }}
                   />
                 </div>
 
@@ -227,16 +259,33 @@ export default function ProcessAiModals({
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem', gap: '8px', flexWrap: 'wrap' }}>
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-primary"
-                    onClick={handleGenerateEmail}
-                    disabled={draftLoading}
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-                  >
-                    <SparklesIcon size={14} />
-                    <span>{draftLoading ? '⏳ AI đang soạn...' : emailBody ? '🔄 Soạn lại nội dung' : '✨ AI soạn nội dung'}</span>
-                  </button>
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-primary"
+                      onClick={handleGenerateEmail}
+                      disabled={draftLoading}
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                    >
+                      <SparklesIcon size={14} />
+                      <span>{draftLoading ? '⏳ AI đang soạn...' : draftModel ? '🔄 AI soạn lại' : '✨ AI soạn nội dung'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-secondary"
+                      onClick={() => {
+                        const starter = buildStarterDraft(emailApplicant, tone, customNote);
+                        setEmailSubject(starter.subject);
+                        setEmailBody(starter.body);
+                        setDraftModel('');
+                        setHasCustomEdits(false);
+                      }}
+                      disabled={draftLoading}
+                      title="Đưa nội dung về đúng mẫu chuẩn hệ thống"
+                    >
+                      📄 Điền mẫu chuẩn
+                    </button>
+                  </div>
                   {draftModel && (
                     <span style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>
                       Model: {draftModel}
@@ -249,7 +298,7 @@ export default function ProcessAiModals({
                   <input
                     type="email"
                     className="form-input"
-                    placeholder="chibo@example.com"
+                    placeholder="Nhập email Chi bộ..."
                     value={recipientEmail}
                     onChange={(e) => setRecipientEmail(e.target.value)}
                   />
@@ -260,20 +309,27 @@ export default function ProcessAiModals({
                   <input
                     type="text"
                     className="form-input"
-                    placeholder="Tiêu đề sẽ hiện sau khi bấm AI soạn nội dung..."
+                    placeholder="Tiêu đề email thông báo..."
                     value={emailSubject}
-                    onChange={(e) => setEmailSubject(e.target.value)}
+                    onChange={(e) => {
+                      setEmailSubject(e.target.value);
+                      setHasCustomEdits(true);
+                    }}
                   />
                 </div>
 
                 <div className="form-group">
-                  <label>Nội dung thông báo (có thể chỉnh sửa trước khi gửi)</label>
+                  <label>Nội dung thông báo (đã chuẩn hóa xuống dòng, có thể chỉnh sửa trước khi gửi)</label>
                   <textarea
-                    rows={8}
+                    rows={11}
                     className="form-input"
-                    placeholder="Nhấn ✨ AI soạn nội dung để tạo dự thảo email chuẩn..."
+                    style={{ lineHeight: 1.55 }}
+                    placeholder="Nội dung email theo mẫu chung hệ thống..."
                     value={emailBody}
-                    onChange={(e) => setEmailBody(e.target.value)}
+                    onChange={(e) => {
+                      setEmailBody(e.target.value);
+                      setHasCustomEdits(true);
+                    }}
                   />
                 </div>
               </div>
