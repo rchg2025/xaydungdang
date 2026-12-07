@@ -29,7 +29,7 @@ export async function POST(request) {
       }
 
       const targets = await prisma.applicant.findMany({
-        where: { id: { in: uniqueIds } },
+        where: { id: { in: uniqueIds }, deletedAt: null },
         select: { id: true, hoTen: true, cccd: true, chiBoDangBo: true },
       });
 
@@ -39,6 +39,98 @@ export async function POST(request) {
 
       const targetIds = targets.map((t) => t.id);
 
+      await prisma.applicant.updateMany({
+        where: { id: { in: targetIds } },
+        data: {
+          deletedAt: new Date(),
+          deletedBy: actor.actorName || 'Quản trị',
+        },
+      });
+
+      await prisma.auditLog.createMany({
+        data: targets.map((t) => ({
+          module: 'applicant',
+          action: 'delete',
+          entityId: t.id,
+          entityName: t.hoTen,
+          chiBoDangBo: t.chiBoDangBo || '',
+          actorId: actor.actorId || '',
+          actorName: actor.actorName || 'Hệ thống',
+          actorRole: actor.actorRole || '',
+          summary: `Chuyển đồng loạt hồ sơ "${t.hoTen}" (${t.chiBoDangBo}) vào Thùng rác`,
+          changes: JSON.stringify([
+            {
+              field: 'deletedAt',
+              label: 'Thùng rác',
+              from: 'Đang hoạt động',
+              to: 'Đã chuyển vào Thùng rác',
+            },
+          ]),
+        })),
+      });
+
+      return Response.json({
+        success: true,
+        deletedCount: targets.length,
+      });
+    }
+
+    if (action === 'restore') {
+      if (!['admin', 'bien_tap_vien'].includes(actor.actorRole)) {
+        return Response.json(
+          { error: 'Chỉ Quản trị viên hoặc Biên tập viên mới có quyền khôi phục hồ sơ!' },
+          { status: 403 }
+        );
+      }
+
+      const targets = await prisma.applicant.findMany({
+        where: { id: { in: uniqueIds }, deletedAt: { not: null } },
+        select: { id: true, hoTen: true, chiBoDangBo: true },
+      });
+      if (targets.length === 0) {
+        return Response.json({ error: 'Không tìm thấy hồ sơ nào trong Thùng rác!' }, { status: 404 });
+      }
+
+      const targetIds = targets.map((t) => t.id);
+      await prisma.applicant.updateMany({
+        where: { id: { in: targetIds } },
+        data: { deletedAt: null, deletedBy: '' },
+      });
+
+      await prisma.auditLog.createMany({
+        data: targets.map((t) => ({
+          module: 'applicant',
+          action: 'restore',
+          entityId: t.id,
+          entityName: t.hoTen,
+          chiBoDangBo: t.chiBoDangBo || '',
+          actorId: actor.actorId || '',
+          actorName: actor.actorName || 'Hệ thống',
+          actorRole: actor.actorRole || '',
+          summary: `Khôi phục đồng loạt hồ sơ "${t.hoTen}" (${t.chiBoDangBo}) từ Thùng rác`,
+        })),
+      });
+
+      return Response.json({ success: true, restoredCount: targets.length });
+    }
+
+    if (action === 'purge') {
+      if (actor.actorRole !== 'admin') {
+        return Response.json(
+          { error: 'Chỉ Quản trị viên (Admin) mới có quyền xóa vĩnh viễn hồ sơ!' },
+          { status: 403 }
+        );
+      }
+
+      const targets = await prisma.applicant.findMany({
+        where: { id: { in: uniqueIds }, deletedAt: { not: null } },
+        select: { id: true, hoTen: true, cccd: true, chiBoDangBo: true },
+      });
+      if (targets.length === 0) {
+        return Response.json({ error: 'Không tìm thấy hồ sơ trong Thùng rác để xóa vĩnh viễn!' }, { status: 404 });
+      }
+
+      const targetIds = targets.map((t) => t.id);
       await prisma.$transaction([
         prisma.processStep.deleteMany({ where: { applicantId: { in: targetIds } } }),
         prisma.applicant.deleteMany({ where: { id: { in: targetIds } } }),
@@ -54,22 +146,11 @@ export async function POST(request) {
           actorId: actor.actorId || '',
           actorName: actor.actorName || 'Hệ thống',
           actorRole: actor.actorRole || '',
-          summary: `Xóa đồng loạt hồ sơ "${t.hoTen}" (${t.chiBoDangBo})`,
-          changes: JSON.stringify([
-            {
-              field: 'deleted',
-              label: 'Hồ sơ quần chúng',
-              from: `${t.hoTen}${t.cccd ? ` (${t.cccd})` : ''}`,
-              to: '(Đã xóa)',
-            },
-          ]),
+          summary: `Xóa vĩnh viễn hồ sơ "${t.hoTen}" (${t.chiBoDangBo})`,
         })),
       });
 
-      return Response.json({
-        success: true,
-        deletedCount: targets.length,
-      });
+      return Response.json({ success: true, purgedCount: targets.length });
     }
 
     if (action === 'update_step') {
@@ -96,7 +177,7 @@ export async function POST(request) {
       }
 
       const applicants = await prisma.applicant.findMany({
-        where: { id: { in: uniqueIds } },
+        where: { id: { in: uniqueIds }, deletedAt: null },
         include: {
           quyTrinh: {
             where: { soThuTu },

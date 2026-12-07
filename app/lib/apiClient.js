@@ -61,14 +61,37 @@ export async function updateApplicantAPI(id, data) {
   return apiFetch(`${API}/applicants/${id}`, { method: 'PUT', body: JSON.stringify(data) });
 }
 
-export async function deleteApplicantAPI(id) {
-  return apiFetch(`${API}/applicants/${id}`, { method: 'DELETE' });
+export async function deleteApplicantAPI(id, { permanent = false } = {}) {
+  const qs = permanent ? '?permanent=true' : '';
+  return apiFetch(`${API}/applicants/${id}${qs}`, { method: 'DELETE' });
+}
+
+export async function fetchDeletedApplicants() {
+  return apiFetch(`${API}/applicants?deletedOnly=1`);
+}
+
+export async function restoreApplicantAPI(id) {
+  return apiFetch(`${API}/applicants/${id}`, { method: 'PATCH' });
 }
 
 export async function bulkDeleteApplicantsAPI(ids) {
   return apiFetch(`${API}/applicants/bulk`, {
     method: 'POST',
     body: JSON.stringify({ action: 'delete', ids }),
+  });
+}
+
+export async function bulkRestoreApplicantsAPI(ids) {
+  return apiFetch(`${API}/applicants/bulk`, {
+    method: 'POST',
+    body: JSON.stringify({ action: 'restore', ids }),
+  });
+}
+
+export async function bulkPurgeApplicantsAPI(ids) {
+  return apiFetch(`${API}/applicants/bulk`, {
+    method: 'POST',
+    body: JSON.stringify({ action: 'purge', ids }),
   });
 }
 
@@ -444,6 +467,7 @@ export function setCurrentUser(user) {
 export function logout() {
   if (typeof window === 'undefined') return;
   localStorage.removeItem(SESSION_KEY);
+  fetch('/api/auth/logout', { method: 'POST', keepalive: true }).catch(() => {});
 }
 
 // =============================================

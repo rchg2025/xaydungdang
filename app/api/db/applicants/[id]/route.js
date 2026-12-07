@@ -20,6 +20,8 @@ const APPLICANT_FIELD_LABELS = {
 export async function GET(request, { params }) {
   try {
     const { id } = await params;
+    const { searchParams } = new URL(request.url);
+    const includeDeleted = searchParams.get('includeDeleted') === '1';
     const applicant = await prisma.applicant.findUnique({
       where: { id },
       include: {
@@ -29,7 +31,9 @@ export async function GET(request, { params }) {
       }
     });
 
-    if (!applicant) return Response.json({ error: 'Không tìm thấy hồ sơ' }, { status: 404 });
+    if (!applicant || (!includeDeleted && applicant.deletedAt)) {
+      return Response.json({ error: 'Không tìm thấy hồ sơ' }, { status: 404 });
+    }
     return Response.json(applicant);
   } catch (err) {
     return Response.json({ error: err.message }, { status: 500 });
@@ -186,14 +190,45 @@ Kết quả: ${statusText}`;
 export async function DELETE(request, { params }) {
   try {
     const { id } = await params;
+    const { searchParams } = new URL(request.url);
+    const permanent = searchParams.get('permanent') === 'true';
+
     const actor = await resolveActor(request);
-    if (actor.actorRole === 'thanh_vien') {
-      return Response.json({ error: 'Thành viên không có quyền xóa hồ sơ!' }, { status: 403 });
+    if (!['admin', 'bien_tap_vien'].includes(actor.actorRole)) {
+      return Response.json({ error: 'Bạn không có quyền xóa hồ sơ!' }, { status: 403 });
     }
+    if (permanent && actor.actorRole !== 'admin') {
+      return Response.json({ error: 'Chỉ Quản trị viên (Admin) mới có quyền xóa vĩnh viễn hồ sơ!' }, { status: 403 });
+    }
+
     const existing = await prisma.applicant.findUnique({ where: { id } });
     if (!existing) return Response.json({ error: 'Không tìm thấy hồ sơ' }, { status: 404 });
 
-    await prisma.applicant.delete({ where: { id } });
+    if (permanent) {
+      await prisma.applicant.delete({ where: { id } });
+      await recordAuditLog({
+        module: 'applicant',
+        action: 'delete',
+        entityId: existing.id,
+        entityName: existing.hoTen,
+        chiBoDangBo: existing.chiBoDangBo,
+        actor,
+        summary: `Xóa vĩnh viễn hồ sơ "${existing.hoTen}" (${existing.chiBoDangBo})`,
+      });
+      return Response.json({ success: true, permanent: true });
+    }
+
+    if (existing.deletedAt) {
+      return Response.json({ success: true, alreadyDeleted: true });
+    }
+
+    await prisma.applicant.update({
+      where: { id },
+      data: {
+        deletedAt: new Date(),
+        deletedBy: actor.actorName || 'Quản trị',
+      },
+    });
 
     await recordAuditLog({
       module: 'applicant',
@@ -202,10 +237,45 @@ export async function DELETE(request, { params }) {
       entityName: existing.hoTen,
       chiBoDangBo: existing.chiBoDangBo,
       actor,
-      summary: `Xóa hồ sơ quần chúng "${existing.hoTen}" (${existing.chiBoDangBo})`,
+      summary: `Chuyển hồ sơ "${existing.hoTen}" (${existing.chiBoDangBo}) vào Thùng rác`,
     });
 
-    return Response.json({ success: true });
+    return Response.json({ success: true, softDeleted: true });
+  } catch (err) {
+    return Response.json({ error: err.message }, { status: 500 });
+  }
+}
+
+export async function PATCH(request, { params }) {
+  try {
+    const { id } = await params;
+    const actor = await resolveActor(request);
+    if (!['admin', 'bien_tap_vien'].includes(actor.actorRole)) {
+      return Response.json({ error: 'Chỉ Quản trị viên hoặc Biên tập viên mới có quyền khôi phục hồ sơ!' }, { status: 403 });
+    }
+
+    const existing = await prisma.applicant.findUnique({ where: { id } });
+    if (!existing || !existing.deletedAt) {
+      return Response.json({ error: 'Không tìm thấy hồ sơ trong Thùng rác.' }, { status: 404 });
+    }
+
+    const restored = await prisma.applicant.update({
+      where: { id },
+      data: { deletedAt: null, deletedBy: '' },
+      include: { quyTrinh: { orderBy: { soThuTu: 'asc' } } },
+    });
+
+    await recordAuditLog({
+      module: 'applicant',
+      action: 'restore',
+      entityId: restored.id,
+      entityName: restored.hoTen,
+      chiBoDangBo: restored.chiBoDangBo,
+      actor,
+      summary: `Khôi phục hồ sơ "${restored.hoTen}" (${restored.chiBoDangBo}) từ Thùng rác`,
+    });
+
+    return Response.json({ success: true, applicant: restored });
   } catch (err) {
     return Response.json({ error: err.message }, { status: 500 });
   }

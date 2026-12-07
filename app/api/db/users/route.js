@@ -1,14 +1,38 @@
-// API: /api/db/users — GET, POST
+// API: /api/db/users — GET, POST (Admin only, never exposes password hashes)
 import prisma from '../../../lib/prisma';
 import { seedDatabase } from '../../../lib/seed';
 import { resolveActor, recordAuditLog } from '../../../lib/auditLog';
 import { getVNTodayISO } from '../../../lib/dateUtils';
+import { hashPassword } from '../../../lib/passwordHash';
 
-export async function GET() {
+const SAFE_USER_SELECT = {
+  id: true,
+  username: true,
+  hoTen: true,
+  email: true,
+  soDienThoai: true,
+  avatar: true,
+  role: true,
+  chiBoDangBo: true,
+  ngayTao: true,
+  active: true,
+  createdAt: true,
+  updatedAt: true,
+};
+
+export async function GET(request) {
   try {
     await seedDatabase();
+    const actor = await resolveActor(request);
+    if (actor.actorRole !== 'admin') {
+      return Response.json(
+        { error: 'Chỉ Quản trị viên (Admin) mới có quyền xem danh sách tài khoản!' },
+        { status: 403 }
+      );
+    }
     const users = await prisma.user.findMany({
-      orderBy: { createdAt: 'desc' }
+      select: SAFE_USER_SELECT,
+      orderBy: { createdAt: 'desc' },
     });
     return Response.json(users);
   } catch (err) {
@@ -18,6 +42,14 @@ export async function GET() {
 
 export async function POST(request) {
   try {
+    const actor = await resolveActor(request);
+    if (actor.actorRole !== 'admin') {
+      return Response.json(
+        { error: 'Chỉ Quản trị viên (Admin) mới có quyền tạo tài khoản!' },
+        { status: 403 }
+      );
+    }
+
     const body = await request.json();
     const { username, hoTen, password, role, email, chiBoDangBo } = body;
 
@@ -30,15 +62,18 @@ export async function POST(request) {
       return Response.json({ error: `Tên đăng nhập "${username}" đã tồn tại!` }, { status: 400 });
     }
 
-    const actor = await resolveActor(request);
     const user = await prisma.user.create({
       data: {
-        username, hoTen, password, email: email || '',
+        username: String(username).trim(),
+        hoTen: String(hoTen).trim(),
+        password: hashPassword(password),
+        email: email ? String(email).trim() : '',
         role: role || 'bien_tap_vien',
         chiBoDangBo: chiBoDangBo || '',
         ngayTao: getVNTodayISO(),
         active: true,
-      }
+      },
+      select: SAFE_USER_SELECT,
     });
 
     await recordAuditLog({

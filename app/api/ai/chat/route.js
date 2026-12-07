@@ -15,6 +15,7 @@ import {
   GeminiExecutionError,
   runTextGeminiInteraction,
 } from '../../../lib/geminiAi';
+import { resolveUserFromSessionCookie } from '../../../lib/sessionAuth';
 import {
   retrieveKnowledgeChunks,
   seedDefaultPartyKnowledgeIfEmpty,
@@ -117,19 +118,21 @@ export async function POST(request) {
           .map((h) => ({ role: h.role, content: h.content.slice(0, 600) }))
       : [];
 
-    // Authoritative user & scope verification from PostgreSQL
-    const rawActorId = request.headers.get('x-actor-id')?.trim() || '';
-    let dbUser = null;
-    if (rawActorId) {
-      dbUser = await prisma.user.findUnique({
-        where: { id: rawActorId },
-        select: { id: true, username: true, hoTen: true, role: true, chiBoDangBo: true, active: true },
-      });
-      if (!dbUser || dbUser.active === false || !VALID_AUTH_ROLES.has(dbUser.role)) {
-        return Response.json(
-          { error: 'Phiên đăng nhập không hợp lệ hoặc tài khoản đã bị vô hiệu hóa.' },
-          { status: 401 }
-        );
+    // Authoritative user & scope verification from PostgreSQL (cookie first, then X-Actor-Id)
+    let dbUser = await resolveUserFromSessionCookie(request);
+    if (!dbUser) {
+      const rawActorId = request.headers.get('x-actor-id')?.trim() || '';
+      if (rawActorId) {
+        dbUser = await prisma.user.findUnique({
+          where: { id: rawActorId },
+          select: { id: true, username: true, hoTen: true, role: true, chiBoDangBo: true, active: true },
+        });
+        if (!dbUser || dbUser.active === false || !VALID_AUTH_ROLES.has(dbUser.role)) {
+          return Response.json(
+            { error: 'Phiên đăng nhập không hợp lệ hoặc tài khoản đã bị vô hiệu hóa.' },
+            { status: 401 }
+          );
+        }
       }
     }
 
@@ -137,7 +140,9 @@ export async function POST(request) {
     const isAuthenticated = Boolean(dbUser);
     const memberUnit = isMember ? String(dbUser.chiBoDangBo || '').trim() : '';
 
-    const applicantWhere = isMember ? { chiBoDangBo: memberUnit || '__none__' } : {};
+    const applicantWhere = isMember
+      ? { deletedAt: null, chiBoDangBo: memberUnit || '__none__' }
+      : { deletedAt: null };
     const chiBoWhere = isMember ? { ten: memberUnit || '__none__' } : {};
 
     const [applicants, chiBoRows, templates] = await Promise.all([

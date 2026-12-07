@@ -25,6 +25,7 @@ export async function GET(request) {
 
     const [allApplicants, templates] = await Promise.all([
       prisma.applicant.findMany({
+        where: { deletedAt: null },
         select: {
           chiBoDangBo: true,
           ngayTao: true,

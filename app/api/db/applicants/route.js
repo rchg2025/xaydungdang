@@ -10,16 +10,31 @@ export async function GET(request) {
     await seedDatabase();
     const { searchParams } = new URL(request.url);
     const paramChiBo = searchParams.get('chiBoDangBo');
+    const deletedOnly = searchParams.get('deletedOnly') === '1';
     const actor = await resolveActor(request);
 
-    let where = {};
+    if (deletedOnly) {
+      if (!['admin', 'bien_tap_vien'].includes(actor.actorRole)) {
+        return Response.json({ error: 'Không có quyền xem Thùng rác hồ sơ.' }, { status: 403 });
+      }
+      const deletedList = await prisma.applicant.findMany({
+        where: { deletedAt: { not: null } },
+        orderBy: { deletedAt: 'desc' },
+        include: {
+          quyTrinh: { orderBy: { soThuTu: 'asc' } },
+        },
+      });
+      return Response.json(deletedList);
+    }
+
+    let where = { deletedAt: null };
     if (actor.actorRole === 'thanh_vien') {
       if (!actor.actorChiBo) {
         return Response.json([]);
       }
-      where = { chiBoDangBo: actor.actorChiBo };
+      where = { deletedAt: null, chiBoDangBo: actor.actorChiBo };
     } else if (paramChiBo) {
-      where = { chiBoDangBo: paramChiBo };
+      where = { deletedAt: null, chiBoDangBo: paramChiBo };
     }
 
     const applicants = await prisma.applicant.findMany({
@@ -93,6 +108,14 @@ export async function POST(request) {
     if (normalizedCccd) {
       const existing = await prisma.applicant.findUnique({ where: { cccd: normalizedCccd } });
       if (existing) {
+        if (existing.deletedAt) {
+          return Response.json(
+            {
+              error: `Số Căn cước ${normalizedCccd} đang nằm trong Thùng rác (${existing.hoTen}). Vui lòng khôi phục từ Thùng rác hoặc xóa vĩnh viễn trước khi tạo mới!`,
+            },
+            { status: 400 }
+          );
+        }
         return Response.json({ error: `Số Căn cước ${normalizedCccd} đã tồn tại trong hệ thống!` }, { status: 400 });
       }
     }

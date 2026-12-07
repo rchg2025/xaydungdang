@@ -2,6 +2,7 @@
 // Database Seed Logic — chỉ chạy 1 lần duy nhất
 // =============================================
 import prisma from './prisma.js';
+import { hashPassword } from './passwordHash.js';
 
 const DEFAULT_ADMIN = {
   username: 'qtv',
@@ -41,7 +42,9 @@ export async function seedDatabase() {
   // Seed admin user if no users exist
   const userCount = await prisma.user.count();
   if (userCount === 0) {
-    await prisma.user.create({ data: DEFAULT_ADMIN });
+    await prisma.user.create({
+      data: { ...DEFAULT_ADMIN, password: hashPassword(DEFAULT_ADMIN.password) },
+    });
     console.log('[Seed] Created default admin user');
   }
 

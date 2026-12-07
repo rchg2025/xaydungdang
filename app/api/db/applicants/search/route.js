@@ -15,6 +15,7 @@ export async function GET(request) {
     }
 
     const allApplicants = await prisma.applicant.findMany({
+      where: { deletedAt: null },
       include: {
         quyTrinh: {
           orderBy: { soThuTu: 'asc' }

@@ -30,6 +30,7 @@ import SmartCombobox from './SmartCombobox';
 import ProcessTimeline from './ProcessTimeline';
 import Pagination, { DEFAULT_PAGE_SIZE } from './Pagination';
 import HistoryModal from './HistoryModal';
+import TrashModal from './TrashModal';
 
 // =============================================
 // Applicant Tab
@@ -58,6 +59,7 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
   const [showProcessModal, setShowProcessModal] = useState(false);
   const [selectedApplicant, setSelectedApplicant] = useState(null);
   const [historyTarget, setHistoryTarget] = useState(null);
+  const [showTrashModal, setShowTrashModal] = useState(false);
 
   // Bulk selection & actions
   const [selectedIds, setSelectedIds] = useState([]);
@@ -245,7 +247,7 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
       setShowBulkDeleteConfirm(false);
       setSelectedIds([]);
       onReload();
-      onAlert({ type: 'success', message: `Đã xóa đồng loạt ${res.deletedCount} hồ sơ thành công!` });
+      onAlert({ type: 'success', message: `Đã chuyển ${res.deletedCount} hồ sơ vào Thùng rác!` });
     } catch (err) {
       onAlert({ type: 'error', message: err.message });
     } finally {
@@ -347,7 +349,7 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
     await deleteApplicantAPI(id);
     setShowDeleteConfirm(null);
     onReload();
-    onAlert({ type: 'success', message: 'Đã xóa hồ sơ thành công!' });
+    onAlert({ type: 'success', message: 'Đã chuyển hồ sơ vào Thùng rác! Có thể khôi phục khi cần.' });
   };
 
   // ---- Approval logic ----
@@ -509,6 +511,16 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
             >
               🕒 Lịch sử
             </button>
+            {canEditProcess && (
+              <button
+                className="btn btn-secondary"
+                onClick={() => setShowTrashModal(true)}
+                id="btn-applicant-trash"
+                title="Xem và khôi phục hồ sơ đã xóa trong Thùng rác"
+              >
+                🗑️ Thùng rác
+              </button>
+            )}
             <button className="btn btn-accent" onClick={openAdd} id="btn-add-applicant">＋ Thêm quần chúng</button>
           </>
         }
@@ -942,11 +954,11 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
               <button className="modal-close" onClick={() => setShowDeleteConfirm(null)}>✕</button>
             </div>
             <div className="modal-body">
-              <p>Bạn có chắc chắn muốn xóa hồ sơ này? Hành động này không thể hoàn tác.</p>
+              <p>Hồ sơ sẽ được chuyển vào <strong>Thùng rác</strong> và có thể khôi phục lại bởi Admin hoặc Biên tập viên.</p>
             </div>
             <div className="modal-footer">
               <button className="btn btn-secondary" onClick={() => setShowDeleteConfirm(null)}>Hủy</button>
-              <button className="btn btn-danger" onClick={() => handleDelete(showDeleteConfirm)}>Xóa</button>
+              <button className="btn btn-danger" onClick={() => handleDelete(showDeleteConfirm)}>Chuyển vào Thùng rác</button>
             </div>
           </div>
         </div>
@@ -1119,12 +1131,12 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
         <div className="modal-overlay" onClick={() => !bulkLoading && setShowBulkDeleteConfirm(false)}>
           <div className="modal" style={{ maxWidth: '480px' }} onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <h3>⚠️ Xác nhận xóa đồng loạt</h3>
+              <h3>⚠️ Xác nhận chuyển vào Thùng rác</h3>
               <button className="modal-close" onClick={() => !bulkLoading && setShowBulkDeleteConfirm(false)}>✕</button>
             </div>
             <div className="modal-body">
               <p style={{ marginBottom: '10px' }}>
-                Bạn có chắc chắn muốn xóa vĩnh viễn <strong>{validSelectedIds.length}</strong> hồ sơ quần chúng đã chọn? Hành động này không thể hoàn tác.
+                Bạn có chắc chắn muốn chuyển <strong>{validSelectedIds.length}</strong> hồ sơ quần chúng đã chọn vào <strong>Thùng rác</strong>? Bạn vẫn có thể khôi phục lại trong mục Thùng rác.
               </p>
               <div
                 style={{
@@ -1154,12 +1166,21 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
                 Hủy
               </button>
               <button type="button" className="btn btn-danger" onClick={handleBulkDelete} disabled={bulkLoading}>
-                {bulkLoading ? '⏳ Đang xóa...' : `🗑️ Xóa ${validSelectedIds.length} hồ sơ`}
+                {bulkLoading ? '⏳ Đang chuyển...' : `🗑️ Chuyển ${validSelectedIds.length} hồ sơ vào Thùng rác`}
               </button>
             </div>
           </div>
         </div>
       )}
+
+      {/* ====== TRASH MODAL (Soft Delete / Restore / Purge) ====== */}
+      <TrashModal
+        open={showTrashModal}
+        onClose={() => setShowTrashModal(false)}
+        userIsAdmin={userIsAdmin}
+        onAlert={onAlert}
+        onRestored={() => onReload()}
+      />
     </>
   );
 }

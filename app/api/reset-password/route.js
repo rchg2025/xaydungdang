@@ -1,11 +1,12 @@
 // =============================================
 // API Route: POST /api/reset-password
-// Đặt lại mật khẩu sau khi xác thực OTP thành công
-// Cập nhật trực tiếp vào localStorage thông qua client
-// (Server chỉ xác nhận token hợp lệ)
+// Đặt lại mật khẩu trong PostgreSQL sau khi xác thực OTP thành công
 // =============================================
 
-// Sử dụng cùng global OTP store
+import prisma from '../../lib/prisma';
+import { hashPassword } from '../../lib/passwordHash';
+import { recordAuditLog } from '../../lib/auditLog';
+
 if (!global._otpStore) {
   global._otpStore = new Map();
 }
@@ -22,14 +23,14 @@ export async function POST(request) {
       );
     }
 
-    if (newPassword.length < 6) {
+    if (String(newPassword).length < 6) {
       return Response.json(
         { error: 'Mật khẩu mới phải có ít nhất 6 ký tự!' },
         { status: 400 }
       );
     }
 
-    const key = email.toLowerCase();
+    const key = String(email).trim().toLowerCase();
     const record = global._otpStore.get(key);
 
     if (!record) {
@@ -46,7 +47,6 @@ export async function POST(request) {
       );
     }
 
-    // Kiểm tra thời gian xác thực (tối đa 10 phút sau khi verify)
     if (Date.now() > record.verifiedAt + 10 * 60 * 1000) {
       global._otpStore.delete(key);
       return Response.json(
@@ -55,7 +55,6 @@ export async function POST(request) {
       );
     }
 
-    // Kiểm tra OTP khớp lần cuối
     if (record.otp !== otp.toString().trim()) {
       return Response.json(
         { error: 'Token không hợp lệ!' },
@@ -63,19 +62,45 @@ export async function POST(request) {
       );
     }
 
-    // Xóa OTP record sau khi sử dụng
     global._otpStore.delete(key);
 
-    // Trả về token xác nhận để client cập nhật localStorage
+    // Update user password directly in PostgreSQL with scrypt hash
+    const targetUser = await prisma.user.findFirst({
+      where: {
+        email: { equals: String(email).trim(), mode: 'insensitive' },
+      },
+    });
+
+    if (targetUser) {
+      await prisma.user.update({
+        where: { id: targetUser.id },
+        data: { password: hashPassword(newPassword) },
+      });
+
+      await recordAuditLog({
+        module: 'user',
+        action: 'reset',
+        entityId: targetUser.id,
+        entityName: `${targetUser.hoTen} (${targetUser.username})`,
+        chiBoDangBo: targetUser.chiBoDangBo || '',
+        actor: {
+          actorId: targetUser.id,
+          actorName: targetUser.hoTen || targetUser.username,
+          actorRole: targetUser.role,
+        },
+        summary: `Đặt lại mật khẩu qua OTP (${targetUser.username})`,
+      });
+    }
+
     return Response.json({
       success: true,
-      message: 'Xác thực thành công! Mật khẩu sẽ được cập nhật.',
-      confirmed: true,
+      message: 'Xác thực đặt lại mật khẩu thành công!',
+      updated: Boolean(targetUser),
     });
   } catch (err) {
-    console.error('Reset password error:', err);
+    console.error('Reset Password Error:', err);
     return Response.json(
-      { error: err.message || 'Lỗi đặt lại mật khẩu' },
+      { error: `Lỗi đặt lại mật khẩu: ${err.message}` },
       { status: 500 }
     );
   }

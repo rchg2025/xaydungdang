@@ -5,6 +5,7 @@ import {
   getGoogleConfigMap,
   verifyPendingToken,
 } from '../../../../lib/googleAuth';
+import { attachSessionCookie } from '../../../../lib/sessionAuth';
 
 export async function POST(request) {
   try {
@@ -31,6 +32,7 @@ export async function POST(request) {
     const { password: _, ...safeUser } = user;
     const res = NextResponse.json(safeUser);
     res.cookies.delete(GOOGLE_PENDING_COOKIE);
+    await attachSessionCookie(res, request, user);
     return res;
   } catch (err) {
     return NextResponse.json({ error: err.message }, { status: 500 });

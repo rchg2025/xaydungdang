@@ -1,7 +1,10 @@
 // API: /api/db/users/login — POST
+import { NextResponse } from 'next/server';
 import prisma from '../../../../lib/prisma';
 import { seedDatabase } from '../../../../lib/seed';
 import { recordAuditLog } from '../../../../lib/auditLog';
+import { hashPassword, verifyPassword } from '../../../../lib/passwordHash';
+import { attachSessionCookie } from '../../../../lib/sessionAuth';
 
 export async function POST(request) {
   try {
@@ -9,20 +12,29 @@ export async function POST(request) {
     const { username, password } = await request.json();
 
     if (!username || !password) {
-      return Response.json({ error: 'Thiếu tên đăng nhập hoặc mật khẩu' }, { status: 400 });
+      return NextResponse.json({ error: 'Thiếu tên đăng nhập hoặc mật khẩu' }, { status: 400 });
     }
 
     const user = await prisma.user.findUnique({ where: { username } });
     if (!user) {
-      return Response.json({ error: 'Sai tên đăng nhập hoặc mật khẩu!' }, { status: 401 });
+      return NextResponse.json({ error: 'Sai tên đăng nhập hoặc mật khẩu!' }, { status: 401 });
     }
 
     if (!user.active) {
-      return Response.json({ error: 'Tài khoản đã bị vô hiệu hóa!' }, { status: 403 });
+      return NextResponse.json({ error: 'Tài khoản đã bị vô hiệu hóa!' }, { status: 403 });
     }
 
-    if (user.password !== password) {
-      return Response.json({ error: 'Sai tên đăng nhập hoặc mật khẩu!' }, { status: 401 });
+    const { valid, needsRehash } = verifyPassword(password, user.password);
+    if (!valid) {
+      return NextResponse.json({ error: 'Sai tên đăng nhập hoặc mật khẩu!' }, { status: 401 });
+    }
+
+    // Transparently upgrade legacy plaintext password to scrypt hash
+    if (needsRehash) {
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { password: hashPassword(password) },
+      });
     }
 
     // Record login event in audit log
@@ -40,10 +52,12 @@ export async function POST(request) {
       summary: `Đăng nhập hệ thống (${user.username})`,
     });
 
-    // Return user without password
+    // Return safe user without password & attach signed HttpOnly session cookie
     const { password: _, ...safeUser } = user;
-    return Response.json(safeUser);
+    const res = NextResponse.json(safeUser);
+    await attachSessionCookie(res, request, user);
+    return res;
   } catch (err) {
-    return Response.json({ error: err.message }, { status: 500 });
+    return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }

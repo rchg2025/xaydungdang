@@ -3,6 +3,7 @@
 // =============================================
 
 import prisma from './prisma';
+import { resolveUserFromSessionCookie } from './sessionAuth';
 
 function decodeHeader(val) {
   if (!val) return '';
@@ -28,6 +29,22 @@ export function getActorFromRequest(request, fallback = {}) {
  * falling back to request headers/body metadata.
  */
 export async function resolveActor(request, fallback = {}) {
+  try {
+    const cookieUser = await resolveUserFromSessionCookie(request);
+    if (cookieUser) {
+      return {
+        actorId: cookieUser.id,
+        actorName: cookieUser.hoTen || cookieUser.username,
+        actorRole: cookieUser.role,
+        actorChiBo: cookieUser.chiBoDangBo || '',
+        active: cookieUser.active,
+        authSource: 'cookie',
+      };
+    }
+  } catch (err) {
+    console.warn('[AuditLog] session cookie check:', err.message);
+  }
+
   const base = getActorFromRequest(request, fallback);
   if (base.actorId) {
     try {
@@ -35,20 +52,28 @@ export async function resolveActor(request, fallback = {}) {
         where: { id: base.actorId },
         select: { id: true, username: true, hoTen: true, role: true, chiBoDangBo: true, active: true },
       });
-      if (dbUser) {
+      if (dbUser && dbUser.active !== false) {
         return {
           actorId: dbUser.id,
           actorName: dbUser.hoTen || dbUser.username,
           actorRole: dbUser.role,
           actorChiBo: dbUser.chiBoDangBo || '',
           active: dbUser.active,
+          authSource: 'db_header',
         };
       }
     } catch (err) {
       console.warn('[AuditLog] resolveActor fallback:', err.message);
     }
   }
-  return { ...base, active: true };
+  return {
+    actorId: '',
+    actorName: base.actorName || '',
+    actorRole: '',
+    actorChiBo: '',
+    active: false,
+    authSource: 'anonymous',
+  };
 }
 
 export function diffFields(before = {}, after = {}, fieldLabels = {}) {

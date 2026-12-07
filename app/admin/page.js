@@ -8,7 +8,6 @@ import {
   fetchApplicants,
   fetchChiBoList,
   fetchProcessTemplates,
-  fetchUsers,
   fetchUser,
   loginAPI,
   updateUserAPI,
@@ -340,22 +339,11 @@ export default function AdminPage() {
     }, 1000);
   };
 
-  // Bước 1: Gửi OTP đến email
+  // Bước 1: Gửi OTP đến email (server tự kiểm tra email tồn tại & đang hoạt động)
   const handleSendOtp = async (e) => {
     e.preventDefault();
     setFpError('');
     setFpSuccess('');
-
-    // Kiểm tra email tồn tại trong hệ thống
-    try {
-      const allUsers = await fetchUsers();
-      const userFound = allUsers.find(u => u.email === fpEmail);
-      if (!userFound) {
-        setFpError('Không tìm thấy tài khoản nào liên kết với email này!');
-        return;
-      }
-    } catch { setFpError('Lỗi kiểm tra email'); return; }
-
     setFpLoading(true);
     try {
       const res = await fetch('/api/send-otp', {
@@ -437,7 +425,7 @@ export default function AdminPage() {
 
     setFpLoading(true);
     try {
-      // Xác nhận lần cuối với server
+      // Server tự xác thực OTP và băm + cập nhật mật khẩu trực tiếp vào DB
       const res = await fetch('/api/reset-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -445,13 +433,6 @@ export default function AdminPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Lỗi đặt lại mật khẩu');
-
-      // Cập nhật mật khẩu qua API
-      const allUsers = await fetchUsers();
-      const targetUser = allUsers.find(u => u.email === fpEmail);
-      if (targetUser) {
-        await updateUserAPI(targetUser.id, { password: fpNewPwd });
-      }
 
       setFpSuccess('🎉 Đặt lại mật khẩu thành công! Đang chuyển về trang đăng nhập...');
       setTimeout(() => {

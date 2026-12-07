@@ -30,6 +30,20 @@ export async function POST(request) {
       );
     }
 
+    const matchedUser = await prisma.user.findFirst({
+      where: {
+        email: { equals: String(email).trim(), mode: 'insensitive' },
+        active: true,
+      },
+      select: { id: true, email: true },
+    });
+    if (!matchedUser) {
+      return Response.json(
+        { error: 'Không tìm thấy tài khoản nào đang hoạt động liên kết với email này!' },
+        { status: 404 }
+      );
+    }
+
     // Fetch config from DB
     const configs = await prisma.systemConfig.findMany({
       where: { key: { in: ['GMAIL_USER', 'GMAIL_APP_PASSWORD', 'GMAIL_DISPLAY_NAME'] } }

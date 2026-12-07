@@ -79,8 +79,8 @@ export async function POST(request) {
 
     const isThanhVien = actor.actorRole === 'thanh_vien';
     const whereClause = isThanhVien
-      ? { chiBoDangBo: actor.actorChiBo || '__none__' }
-      : {};
+      ? { deletedAt: null, chiBoDangBo: actor.actorChiBo || '__none__' }
+      : { deletedAt: null };
 
     const [applicants, templates] = await Promise.all([
       prisma.applicant.findMany({
