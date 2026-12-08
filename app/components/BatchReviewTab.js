@@ -6,6 +6,8 @@ import { STATUSES } from '../lib/constants';
 import { getEffectiveExpiryDate, getExpiryStatus, getProbationMeta, getVNDateParts } from '../lib/dateUtils';
 import { evaluateApplicantDocCompleteness } from '../lib/docChecklist';
 import { generateBatchReviewDocxBlob } from '../lib/docxReportExport';
+import Pagination, { DEFAULT_PAGE_SIZE } from './Pagination';
+import { SearchIcon } from './Icons';
 
 const ApplicantDocumentsModal = dynamic(() => import('./ApplicantDocumentsModal'), { ssr: false });
 const ProbationReviewModal = dynamic(() => import('./ProbationReviewModal'), { ssr: false });
@@ -27,6 +29,9 @@ export default function BatchReviewTab({
   const vnNow = getVNDateParts();
   const [sessionType, setSessionType] = useState('admission'); // 'admission' | 'official'
   const [onlyFullyEligible, setOnlyFullyEligible] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [periodInput, setPeriodInput] = useState(`Tháng ${String(vnNow.month).padStart(2, '0')}/${vnNow.year}`);
   const [signerName, setSignerName] = useState(currentUser?.hoTen || '');
   const [selectedIds, setSelectedIds] = useState(new Set());
@@ -99,14 +104,29 @@ export default function BatchReviewTab({
       }
     }
 
+    const kw = searchTerm.trim().toLowerCase();
     return out
       .filter((x) => (!onlyFullyEligible ? true : x.fullyEligible))
+      .filter((x) => {
+        if (!kw) return true;
+        const a = x.applicant;
+        return (
+          (a.hoTen || '').toLowerCase().includes(kw) ||
+          (a.cccd || '').toLowerCase().includes(kw) ||
+          (a.chiBoDangBo || '').toLowerCase().includes(kw)
+        );
+      })
       .sort((a, b) => b.passedCount - a.passedCount || b.progressPct - a.progressPct);
-  }, [applicants, processTemplates, sessionType, onlyFullyEligible]);
+  }, [applicants, processTemplates, sessionType, onlyFullyEligible, searchTerm]);
 
   useEffect(() => {
     setSelectedIds(new Set(evaluatedCandidates.filter((c) => c.fullyEligible).map((c) => c.applicant.id)));
   }, [sessionType, evaluatedCandidates]);
+
+  const effectiveSize = pageSize >= evaluatedCandidates.length ? Math.max(1, evaluatedCandidates.length) : pageSize;
+  const totalPages = Math.max(1, Math.ceil(evaluatedCandidates.length / effectiveSize));
+  const safePage = Math.min(page, totalPages);
+  const pagedCandidates = evaluatedCandidates.slice((safePage - 1) * effectiveSize, safePage * effectiveSize);
 
   const selectedItems = evaluatedCandidates.filter((c) => selectedIds.has(c.applicant.id));
 
@@ -182,14 +202,14 @@ export default function BatchReviewTab({
           <button
             type="button"
             className={`dashboard-seg-btn ${sessionType === 'admission' ? 'active' : ''}`}
-            onClick={() => setSessionType('admission')}
+            onClick={() => { setSessionType('admission'); setPage(1); }}
           >
             🌱 Xét Kết nạp Đảng mới
           </button>
           <button
             type="button"
             className={`dashboard-seg-btn ${sessionType === 'official' ? 'active' : ''}`}
-            onClick={() => setSessionType('official')}
+            onClick={() => { setSessionType('official'); setPage(1); }}
           >
             ⭐ Công nhận Đảng viên chính thức
           </button>
@@ -199,10 +219,30 @@ export default function BatchReviewTab({
           <input
             type="checkbox"
             checked={onlyFullyEligible}
-            onChange={(e) => setOnlyFullyEligible(e.target.checked)}
+            onChange={(e) => { setOnlyFullyEligible(e.target.checked); setPage(1); }}
           />
           Chỉ hiện hồ sơ đạt 4/4 điều kiện
         </label>
+      </div>
+
+      <div className="toolbar" style={{ marginBottom: '0.85rem', gap: '8px', flexWrap: 'wrap' }}>
+        <div className="toolbar-search">
+          <span className="toolbar-search-icon"><SearchIcon size={15} /></span>
+          <input
+            type="text"
+            placeholder="Tìm ứng viên theo họ tên, CCCD hoặc Chi bộ..."
+            value={searchTerm}
+            onChange={(e) => { setSearchTerm(e.target.value); setPage(1); }}
+          />
+          {searchTerm && (
+            <button type="button" className="smart-search-clear" onClick={() => { setSearchTerm(''); setPage(1); }}>
+              ✕
+            </button>
+          )}
+        </div>
+        <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)' }}>
+          Đã chọn <strong>{selectedItems.length}</strong> / {evaluatedCandidates.length} ứng viên · Trang {safePage}/{totalPages}
+        </span>
       </div>
 
       <div className="form-row" style={{ marginBottom: '0.85rem' }}>
@@ -247,14 +287,14 @@ export default function BatchReviewTab({
             </tr>
           </thead>
           <tbody>
-            {evaluatedCandidates.length === 0 ? (
+            {pagedCandidates.length === 0 ? (
               <tr>
                 <td colSpan="6" style={{ textAlign: 'center', padding: '24px', color: 'var(--color-text-muted)' }}>
                   Không có hồ sơ ứng viên phù hợp ở chế độ lọc hiện tại.
                 </td>
               </tr>
             ) : (
-              evaluatedCandidates.map((item) => {
+              pagedCandidates.map((item) => {
                 const a = item.applicant;
                 const checked = selectedIds.has(a.id);
                 return (
@@ -342,6 +382,15 @@ export default function BatchReviewTab({
           </tbody>
         </table>
       </div>
+
+      <Pagination
+        page={safePage}
+        totalItems={evaluatedCandidates.length}
+        pageSize={pageSize}
+        unitLabel="ứng viên"
+        onPage={setPage}
+        onPageSizeChange={(next) => { setPageSize(next); setPage(1); }}
+      />
 
       <ApplicantDocumentsModal
         applicant={docApplicant}
