@@ -1230,7 +1230,7 @@ html.dark-theme .applicant-chibo {
   border-bottom: none;
 }
 
-/* Sticky Actions Column (2 buttons per row) */
+/* Sticky Actions Column (3 buttons per row) */
 .data-table th.col-actions,
 .data-table td.col-actions {
   position: sticky;
@@ -1238,12 +1238,12 @@ html.dark-theme .applicant-chibo {
   z-index: 2;
   background: var(--color-bg-secondary);
   border-left: 1px solid var(--color-border);
-  box-shadow: -8px 0 14px -8px rgba(0, 0, 0, 0.35);
+  box-shadow: -8px 0 14px -8px rgba(0, 0, 0, 0.25);
   text-align: center;
   vertical-align: middle;
   width: 1%;
   white-space: nowrap;
-  padding: 8px 10px;
+  padding: 8px 8px;
 }
 
 .data-table thead th.col-actions {
@@ -1257,8 +1257,8 @@ html.dark-theme .applicant-chibo {
 
 .table-actions {
   display: grid;
-  grid-template-columns: repeat(2, minmax(34px, auto));
-  gap: 5px;
+  grid-template-columns: repeat(3, minmax(30px, 32px));
+  gap: 4px;
   align-items: center;
   justify-content: center;
 }
@@ -1267,12 +1267,16 @@ html.dark-theme .applicant-chibo {
   grid-template-columns: auto;
 }
 
+.table-actions:has(> :nth-child(2):last-child) {
+  grid-template-columns: repeat(2, minmax(30px, 32px));
+}
+
 .table-actions .btn,
 .table-actions a.btn {
   width: 100%;
-  min-width: 34px;
-  min-height: 30px;
-  padding: 5px 8px;
+  min-width: 30px;
+  min-height: 28px;
+  padding: 4px 6px;
   font-size: 12px;
   justify-content: center;
 }
@@ -1640,24 +1644,32 @@ html.dark-theme .applicant-chibo {
 
   .data-table th.col-actions,
   .data-table td.col-actions {
-    padding: 6px 7px;
+    padding: 6px 6px;
   }
 
   .table-actions {
-    grid-template-columns: repeat(2, minmax(30px, auto));
-    gap: 4px;
+    grid-template-columns: repeat(3, 28px);
+    gap: 3px;
+  }
+
+  .table-actions:has(> :only-child) {
+    grid-template-columns: auto;
+  }
+
+  .table-actions:has(> :nth-child(2):last-child) {
+    grid-template-columns: repeat(2, 28px);
   }
 
   .table-actions .btn,
   .table-actions a.btn {
-    min-width: 30px;
-    min-height: 28px;
-    padding: 4px 6px;
+    min-width: 28px;
+    min-height: 26px;
+    padding: 3px 4px;
   }
 
   .table-actions-labeled {
-    grid-template-columns: repeat(2, minmax(30px, auto));
-    gap: 4px;
+    grid-template-columns: repeat(3, 28px);
+    gap: 3px;
   }
 
   .table-actions-labeled .btn-label-desktop {
@@ -5240,27 +5252,44 @@ html.dark-theme .process-step-select {
 }
 
 @media (max-width: 768px) {
-  /* Disable sticky actions column on mobile so table text is never covered */
+  /* Keep sticky actions column compact (3 buttons per row) on mobile */
   .data-table th.col-actions,
   .data-table td.col-actions {
-    position: static;
-    box-shadow: none;
-    white-space: nowrap;
+    position: sticky;
+    right: 0;
+    z-index: 2;
+    box-shadow: -6px 0 12px -6px rgba(0, 0, 0, 0.28);
+    padding: 6px 6px;
   }
 
   .table-actions,
   .table-actions-labeled {
-    display: inline-flex;
-    flex-wrap: nowrap;
-    gap: 4px;
-    justify-content: flex-end;
+    display: grid;
+    grid-template-columns: repeat(3, 28px);
+    gap: 3px;
+    justify-content: center;
+  }
+
+  .table-actions:has(> :only-child),
+  .table-actions-labeled:has(> :only-child) {
+    grid-template-columns: auto;
+  }
+
+  .table-actions:has(> :nth-child(2):last-child),
+  .table-actions-labeled:has(> :nth-child(2):last-child) {
+    grid-template-columns: repeat(2, 28px);
+  }
+
+  .table-actions-labeled .btn-label-desktop {
+    display: none;
   }
 
   .table-actions .btn,
   .table-actions a.btn {
-    width: auto;
-    min-width: 30px;
-    padding: 4px 7px;
+    width: 100%;
+    min-width: 28px;
+    min-height: 26px;
+    padding: 3px 4px;
   }
 
   .admin-main {

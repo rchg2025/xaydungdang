@@ -946,16 +946,19 @@ export default function ApplicantTab({
                     <tr
                       key={a.id}
                       id={`applicant-row-${a.id}`}
-                      style={
-                        isFocusedRow
+                      onClick={() => openProcess(a)}
+                      title="Nhấp để mở cập nhật quy trình hồ sơ"
+                      style={{
+                        cursor: 'pointer',
+                        ...(isFocusedRow
                           ? { backgroundColor: 'rgba(185, 28, 28, 0.1)', outline: '2px solid rgba(185, 28, 28, 0.35)' }
                           : isSelected
                           ? { backgroundColor: 'rgba(59, 130, 246, 0.08)' }
-                          : undefined
-                      }
+                          : {}),
+                      }}
                     >
                       {canSelectRows && (
-                        <td style={{ textAlign: 'center' }}>
+                        <td style={{ textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
                           <input
                             type="checkbox"
                             checked={isSelected}
@@ -1055,7 +1058,7 @@ export default function ApplicantTab({
                           </div>
                         )}
                       </td>
-                      <td className="col-actions">
+                      <td className="col-actions" onClick={(e) => e.stopPropagation()}>
                         <div className="table-actions">
                           {(!isThanhVien && a.trangThaiDuyet === 'cho_duyet') && (
                             <>
