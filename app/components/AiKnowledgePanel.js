@@ -9,6 +9,7 @@ import {
 } from '../lib/apiClient';
 import { formatDateDDMMYYYY } from '../lib/dateUtils';
 import SmartCombobox from './SmartCombobox';
+import Pagination, { DEFAULT_PAGE_SIZE } from './Pagination';
 
 const CATEGORY_OPTIONS = [
   'Quy định chung',
@@ -22,6 +23,8 @@ const CATEGORY_OPTIONS = [
 export default function AiKnowledgePanel({ onAlert }) {
   const [loading, setLoading] = useState(true);
   const [docs, setDocs] = useState([]);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [seeding, setSeeding] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [mode, setMode] = useState('text'); // 'text' | 'file'
@@ -233,7 +236,13 @@ export default function AiKnowledgePanel({ onAlert }) {
         <div className="empty-state" style={{ padding: '1.5rem' }}>
           <p>Chưa có tài liệu nào trong Kho tri thức RAG. Bạn có thể bấm <strong>Nạp 5 tài liệu nghiệp vụ chuẩn</strong> ở trên hoặc thêm văn bản mới.</p>
         </div>
-      ) : (
+      ) : (() => {
+        const effSize = pageSize >= docs.length ? Math.max(1, docs.length) : pageSize;
+        const totalPages = Math.max(1, Math.ceil(docs.length / effSize));
+        const safePage = Math.min(page, totalPages);
+        const pagedDocs = docs.slice((safePage - 1) * effSize, safePage * effSize);
+        return (
+        <>
         <div className="data-table-wrapper">
           <table className="data-table">
             <thead>
@@ -246,7 +255,7 @@ export default function AiKnowledgePanel({ onAlert }) {
               </tr>
             </thead>
             <tbody>
-              {docs.map((d) => (
+              {pagedDocs.map((d) => (
                 <tr key={d.id}>
                   <td>
                     <div style={{ fontWeight: 600 }}>{d.title}</div>
@@ -282,7 +291,17 @@ export default function AiKnowledgePanel({ onAlert }) {
             </tbody>
           </table>
         </div>
-      )}
+        <Pagination
+          page={safePage}
+          totalItems={docs.length}
+          pageSize={pageSize}
+          unitLabel="tài liệu"
+          onPage={setPage}
+          onPageSizeChange={(next) => { setPageSize(next); setPage(1); }}
+        />
+        </>
+        );
+      })()}
     </div>
   );
 }

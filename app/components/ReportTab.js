@@ -134,6 +134,8 @@ export default function ReportTab({
   const [reportView, setReportView] = useState('list'); // 'list' | 'units'
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
+  const [unitPage, setUnitPage] = useState(1);
+  const [unitPageSize, setUnitPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [viewApplicant, setViewApplicant] = useState(null);
   const [exporting, setExporting] = useState(false);
 
@@ -325,6 +327,11 @@ export default function ReportTab({
   const totalPages = Math.max(1, Math.ceil(sortedData.length / pageSize));
   const safePage = Math.min(page, totalPages);
   const pagedData = sortedData.slice((safePage - 1) * pageSize, safePage * pageSize);
+
+  const effUnitSize = unitPageSize >= unitRows.length ? Math.max(1, unitRows.length) : unitPageSize;
+  const unitTotalPages = Math.max(1, Math.ceil(unitRows.length / effUnitSize));
+  const safeUnitPage = Math.min(unitPage, unitTotalPages);
+  const pagedUnitRows = unitRows.slice((safeUnitPage - 1) * effUnitSize, safeUnitPage * effUnitSize);
 
   const expiryWarningCount = (summary.hanNhanThuc?.expiring_soon || 0) + (summary.hanNhanThuc?.expired || 0);
 
@@ -691,6 +698,7 @@ export default function ReportTab({
             />
           </>
         ) : (
+          <>
           <div className="data-table-wrapper">
             <table className="data-table">
               <thead>
@@ -719,9 +727,9 @@ export default function ReportTab({
                   </tr>
                 ) : (
                   <>
-                    {unitRows.map((u, idx) => (
+                    {pagedUnitRows.map((u, idx) => (
                       <tr key={u.ten}>
-                        <td>{idx + 1}</td>
+                        <td>{(safeUnitPage - 1) * effUnitSize + idx + 1}</td>
                         <td style={{ fontWeight: 600 }}>{u.ten}</td>
                         <td style={{ textAlign: 'right', fontWeight: 700 }}>{u.total}</td>
                         <td style={{ textAlign: 'right', color: 'var(--color-primary)' }}>{u.choXuLy}</td>
@@ -789,6 +797,15 @@ export default function ReportTab({
               </tbody>
             </table>
           </div>
+          <Pagination
+            page={safeUnitPage}
+            totalItems={unitRows.length}
+            pageSize={unitPageSize}
+            unitLabel="đơn vị"
+            onPage={setUnitPage}
+            onPageSizeChange={(next) => { setUnitPageSize(next); setUnitPage(1); }}
+          />
+          </>
         )}
       </div>
 

@@ -9,6 +9,7 @@ import {
   bulkPurgeApplicantsAPI,
 } from '../lib/apiClient';
 import { formatDateDDMMYYYY, getVNDateTimeString } from '../lib/dateUtils';
+import Pagination, { DEFAULT_PAGE_SIZE } from './Pagination';
 
 export default function TrashModal({
   open,
@@ -19,6 +20,8 @@ export default function TrashModal({
 }) {
   const [loading, setLoading] = useState(false);
   const [items, setItems] = useState([]);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [selectedIds, setSelectedIds] = useState([]);
   const [busyId, setBusyId] = useState('');
   const [bulkBusy, setBulkBusy] = useState(false);
@@ -175,7 +178,13 @@ export default function TrashModal({
               <h3>Thùng rác đang trống</h3>
               <p>Chưa có hồ sơ nào bị xóa tạm thời.</p>
             </div>
-          ) : (
+          ) : (() => {
+            const effSize = pageSize >= items.length ? Math.max(1, items.length) : pageSize;
+            const totalPages = Math.max(1, Math.ceil(items.length / effSize));
+            const safePage = Math.min(page, totalPages);
+            const pagedItems = items.slice((safePage - 1) * effSize, safePage * effSize);
+            return (
+            <>
             <div className="data-table-wrapper">
               <table className="data-table">
                 <thead>
@@ -196,7 +205,7 @@ export default function TrashModal({
                   </tr>
                 </thead>
                 <tbody>
-                  {items.map((item) => (
+                  {pagedItems.map((item) => (
                     <tr key={item.id}>
                       <td style={{ textAlign: 'center' }}>
                         <input
@@ -239,7 +248,17 @@ export default function TrashModal({
                 </tbody>
               </table>
             </div>
-          )}
+            <Pagination
+              page={safePage}
+              totalItems={items.length}
+              pageSize={pageSize}
+              unitLabel="hồ sơ"
+              onPage={setPage}
+              onPageSizeChange={(next) => { setPageSize(next); setPage(1); }}
+            />
+            </>
+            );
+          })()}
         </div>
 
         <div className="modal-footer">

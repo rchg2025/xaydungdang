@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { fetchAiBottleneckInsights } from '../lib/apiClient';
 import { DEFAULT_SMART_FILTERS } from '../lib/applicantFilters';
+import Pagination, { DEFAULT_PAGE_SIZE } from './Pagination';
 import { SparklesIcon } from './Icons';
 
 const SEVERITY_STYLE = {
@@ -21,6 +22,8 @@ export default function AiInsightsPanel({
   const [error, setError] = useState('');
   const [result, setResult] = useState(null);
   const [collapsed, setCollapsed] = useState(false);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
 
   const handleAnalyze = async () => {
     setLoading(true);
@@ -247,10 +250,16 @@ export default function AiInsightsPanel({
           </div>
 
           {/* Priority Cases */}
-          {insights.priorityCases?.length > 0 && (
+          {insights.priorityCases?.length > 0 && (() => {
+            const totalCases = insights.priorityCases.length;
+            const effSize = pageSize >= totalCases ? Math.max(1, totalCases) : pageSize;
+            const totalPages = Math.max(1, Math.ceil(totalCases / effSize));
+            const safePage = Math.min(page, totalPages);
+            const pagedCases = insights.priorityCases.slice((safePage - 1) * effSize, safePage * effSize);
+            return (
             <div style={{ border: '1px solid var(--color-border)', borderRadius: '10px', padding: '0.85rem' }}>
               <div style={{ fontWeight: 700, fontSize: 'var(--text-sm)', marginBottom: '0.6rem' }}>
-                🚨 Hồ sơ cần ưu tiên rà soát ({insights.priorityCases.length})
+                🚨 Hồ sơ cần ưu tiên rà soát ({totalCases})
               </div>
               <div className="data-table-wrapper">
                 <table className="data-table">
@@ -265,7 +274,7 @@ export default function AiInsightsPanel({
                     </tr>
                   </thead>
                   <tbody>
-                    {insights.priorityCases.map((c, idx) => {
+                    {pagedCases.map((c, idx) => {
                       const st = SEVERITY_STYLE[c.urgency] || SEVERITY_STYLE.medium;
                       return (
                         <tr key={c.applicantId || c.refId || idx}>
@@ -303,8 +312,17 @@ export default function AiInsightsPanel({
                   </tbody>
                 </table>
               </div>
+              <Pagination
+                page={safePage}
+                totalItems={totalCases}
+                pageSize={pageSize}
+                unitLabel="hồ sơ"
+                onPage={setPage}
+                onPageSizeChange={(next) => { setPageSize(next); setPage(1); }}
+              />
             </div>
-          )}
+            );
+          })()}
         </div>
       )}
     </div>

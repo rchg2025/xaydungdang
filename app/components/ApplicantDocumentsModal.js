@@ -11,6 +11,7 @@ import {
 import { DOCUMENT_TYPE_OPTIONS, DOCUMENT_TYPE_LABELS } from '../lib/constants';
 import { evaluateApplicantDocCompleteness } from '../lib/docChecklist';
 import { getVNDateTimeString } from '../lib/dateUtils';
+import Pagination, { DEFAULT_PAGE_SIZE } from './Pagination';
 import SmartCombobox from './SmartCombobox';
 
 function formatBytes(bytes) {
@@ -35,6 +36,8 @@ export default function ApplicantDocumentsModal({
   const [downloadingZip, setDownloadingZip] = useState(false);
   const [deletingId, setDeletingId] = useState('');
   const [previewDoc, setPreviewDoc] = useState(null);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
 
   const [stepNum, setStepNum] = useState('0');
   const [docType, setDocType] = useState('don_xin_vao_dang');
@@ -306,9 +309,15 @@ export default function ApplicantDocumentsModal({
               <h4>Chưa có tài liệu nào được lưu cho hồ sơ này</h4>
               <p>Sử dụng khung phía trên để tải đơn xin vào Đảng, lý lịch, giấy chứng nhận NTĐ hoặc nghị quyết Chi bộ lên Google Drive.</p>
             </div>
-          ) : (
+          ) : (() => {
+            const effSize = pageSize >= docs.length ? Math.max(1, docs.length) : pageSize;
+            const totalPages = Math.max(1, Math.ceil(docs.length / effSize));
+            const safePage = Math.min(page, totalPages);
+            const pagedDocs = docs.slice((safePage - 1) * effSize, safePage * effSize);
+            return (
+            <>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              {docs.map((doc) => {
+              {pagedDocs.map((doc) => {
                 const isImg = String(doc.mimeType || '').startsWith('image/');
                 const isPdf = String(doc.mimeType || '') === 'application/pdf';
                 const stepLabel = doc.soThuTu > 0
@@ -397,7 +406,17 @@ export default function ApplicantDocumentsModal({
                 );
               })}
             </div>
-          )}
+            <Pagination
+              page={safePage}
+              totalItems={docs.length}
+              pageSize={pageSize}
+              unitLabel="tài liệu"
+              onPage={setPage}
+              onPageSizeChange={(next) => { setPageSize(next); setPage(1); }}
+            />
+            </>
+            );
+          })()}
 
           {/* Inline File Preview */}
           {previewDoc && (

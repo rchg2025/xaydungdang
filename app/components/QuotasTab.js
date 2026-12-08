@@ -8,6 +8,7 @@ import {
 } from '../lib/apiClient';
 import { getVNYear } from '../lib/dateUtils';
 import SmartCombobox from './SmartCombobox';
+import Pagination, { DEFAULT_PAGE_SIZE } from './Pagination';
 import { DownloadIcon, SearchIcon, TargetIcon } from './Icons';
 
 export default function QuotasTab({
@@ -33,9 +34,11 @@ export default function QuotasTab({
   const [quickTarget, setQuickTarget] = useState('1');
   const [quickNote, setQuickNote] = useState('');
 
-  // List filter state
+  // List filter & pagination state
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'assigned' | 'unassigned' | 'achieved' | 'behind'
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
 
   const buildMergedDraft = useCallback(
     (dataRows, units) => {
@@ -196,6 +199,11 @@ export default function QuotasTab({
     });
   }, [rowsDraft, searchTerm, statusFilter]);
 
+  const effectiveSize = pageSize >= filteredRows.length ? Math.max(1, filteredRows.length) : pageSize;
+  const totalPages = Math.max(1, Math.ceil(filteredRows.length / effectiveSize));
+  const safePage = Math.min(page, totalPages);
+  const pagedRows = filteredRows.slice((safePage - 1) * effectiveSize, safePage * effectiveSize);
+
   const unitComboOptions = useMemo(() => {
     const set = new Set([
       ...(chiBoList || []).map((c) => c.ten),
@@ -230,7 +238,7 @@ export default function QuotasTab({
               className="form-input"
               style={{ width: '88px', padding: '5px 8px', fontSize: 'var(--text-xs)' }}
               value={year}
-              onChange={(e) => setYear(Number(e.target.value) || getVNYear())}
+              onChange={(e) => { setYear(Number(e.target.value) || getVNYear()); setPage(1); }}
             />
           </div>
           {onNavigateTab && (
@@ -348,10 +356,10 @@ export default function QuotasTab({
             type="text"
             placeholder="Tìm theo tên Chi bộ / ghi chú..."
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={(e) => { setSearchTerm(e.target.value); setPage(1); }}
           />
           {searchTerm && (
-            <button type="button" className="smart-search-clear" onClick={() => setSearchTerm('')}>
+            <button type="button" className="smart-search-clear" onClick={() => { setSearchTerm(''); setPage(1); }}>
               ✕
             </button>
           )}
@@ -369,7 +377,7 @@ export default function QuotasTab({
               key={opt.value}
               type="button"
               className={`btn btn-xs ${statusFilter === opt.value ? 'btn-primary' : 'btn-secondary'}`}
-              onClick={() => setStatusFilter(opt.value)}
+              onClick={() => { setStatusFilter(opt.value); setPage(1); }}
             >
               {opt.label}
             </button>
@@ -394,6 +402,7 @@ export default function QuotasTab({
           ⏳ Đang tải danh sách chỉ tiêu năm {year}...
         </div>
       ) : (
+        <>
         <div className="data-table-wrapper">
           <table className="data-table">
             <thead>
@@ -408,14 +417,14 @@ export default function QuotasTab({
               </tr>
             </thead>
             <tbody>
-              {filteredRows.length === 0 ? (
+              {pagedRows.length === 0 ? (
                 <tr>
                   <td colSpan="7" style={{ textAlign: 'center', padding: '24px', color: 'var(--color-text-muted)' }}>
                     Không có đơn vị nào phù hợp với bộ lọc hiện tại.
                   </td>
                 </tr>
               ) : (
-                filteredRows.map((row, idx) => {
+                pagedRows.map((row, idx) => {
                   const pct = row.targetCount > 0 ? Math.round((row.actualCount / row.targetCount) * 100) : 0;
                   const barColor =
                     row.targetCount <= 0
@@ -428,7 +437,7 @@ export default function QuotasTab({
 
                   return (
                     <tr key={row.chiBoDangBo}>
-                      <td>{idx + 1}</td>
+                      <td>{(safePage - 1) * effectiveSize + idx + 1}</td>
                       <td>
                         {onOpenChiBoApplicants ? (
                           <button
@@ -527,6 +536,15 @@ export default function QuotasTab({
             </tbody>
           </table>
         </div>
+        <Pagination
+          page={safePage}
+          totalItems={filteredRows.length}
+          pageSize={pageSize}
+          unitLabel="đơn vị"
+          onPage={setPage}
+          onPageSizeChange={(next) => { setPageSize(next); setPage(1); }}
+        />
+        </>
       )}
 
       {isAdmin && hasUnsavedChanges && (

@@ -3,12 +3,15 @@
 import { useState, useEffect, useCallback } from 'react';
 import { fetchNotificationLogsAPI, retryNotificationLogAPI } from '../lib/apiClient';
 import { getVNDateTimeString } from '../lib/dateUtils';
+import Pagination, { DEFAULT_PAGE_SIZE } from './Pagination';
 
 export default function NotificationLogsTab({ onAlert, onNavigateTab, onOpenApplicant }) {
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [channelFilter, setChannelFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [retryingId, setRetryingId] = useState(null);
 
   const loadLogs = useCallback(async (ch = channelFilter, st = statusFilter) => {
@@ -79,7 +82,7 @@ export default function NotificationLogsTab({ onAlert, onNavigateTab, onOpenAppl
             key={opt.value}
             type="button"
             className={`btn btn-sm ${channelFilter === opt.value ? 'btn-primary' : 'btn-secondary'}`}
-            onClick={() => setChannelFilter(opt.value)}
+            onClick={() => { setChannelFilter(opt.value); setPage(1); }}
           >
             {opt.label}
           </button>
@@ -94,7 +97,7 @@ export default function NotificationLogsTab({ onAlert, onNavigateTab, onOpenAppl
             key={opt.value}
             type="button"
             className={`btn btn-sm ${statusFilter === opt.value ? 'btn-primary' : 'btn-secondary'}`}
-            onClick={() => setStatusFilter(opt.value)}
+            onClick={() => { setStatusFilter(opt.value); setPage(1); }}
           >
             {opt.label}
           </button>
@@ -110,9 +113,15 @@ export default function NotificationLogsTab({ onAlert, onNavigateTab, onOpenAppl
           <h4>Chưa có bản ghi nhật ký gửi tin nào khớp bộ lọc hiện tại</h4>
           <p>Mọi lượt gửi thông báo qua Email, BOT Zalo và Telegram sẽ được lưu tự động tại đây.</p>
         </div>
-      ) : (
+      ) : (() => {
+        const effSize = pageSize >= logs.length ? Math.max(1, logs.length) : pageSize;
+        const totalPages = Math.max(1, Math.ceil(logs.length / effSize));
+        const safePage = Math.min(page, totalPages);
+        const pagedLogs = logs.slice((safePage - 1) * effSize, safePage * effSize);
+        return (
+        <>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          {logs.map((item) => {
+          {pagedLogs.map((item) => {
             const isOk = item.status === 'success';
             const channelLabel =
               item.channel === 'zalo' ? '💬 Zalo' : item.channel === 'email' ? '📧 Email' : '✈️ Telegram';
@@ -202,7 +211,17 @@ export default function NotificationLogsTab({ onAlert, onNavigateTab, onOpenAppl
             );
           })}
         </div>
-      )}
+        <Pagination
+          page={safePage}
+          totalItems={logs.length}
+          pageSize={pageSize}
+          unitLabel="thông báo"
+          onPage={setPage}
+          onPageSizeChange={(next) => { setPageSize(next); setPage(1); }}
+        />
+        </>
+        );
+      })()}
     </div>
   );
 }

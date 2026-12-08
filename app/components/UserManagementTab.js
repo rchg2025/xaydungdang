@@ -25,6 +25,7 @@ export default function UserManagementTab({ onAlert, currentUser, chiBoList = []
   const [activeSubTab, setActiveSubTab] = useState('list'); // 'list' | 'history'
   const [users, setUsers] = useState([]);
   const [showAddModal, setShowAddModal] = useState(false);
+  const [showAddPwd, setShowAddPwd] = useState(false);
   const [editingUser, setEditingUser] = useState(null);
   const [deletingUser, setDeletingUser] = useState(null);
   const [resetUser, setResetUser] = useState(null);
@@ -587,52 +588,65 @@ Ban Xây dựng Đảng — Đảng ủy Phường Chánh Hưng`
       {/* ====== ADD MODAL ====== */}
       {showAddModal && (
         <div className="modal-overlay">
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
+          <div className="modal" style={{ maxWidth: '580px' }} onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h3>➕ Thêm thành viên mới</h3>
               <button className="modal-close" onClick={() => setShowAddModal(false)}>✕</button>
             </div>
             <form onSubmit={handleAdd}>
-              <div className="modal-body">
+              <div className="modal-body" style={{ maxHeight: '78vh', overflowY: 'auto' }}>
                 <div className="form-row">
                   <div className="form-group">
                     <label>Họ tên *</label>
                     <input
-                      type="text" className="form-input" required
+                      type="text"
+                      className="form-input"
+                      required
                       value={formData.hoTen}
                       onChange={(e) => setFormData({ ...formData, hoTen: e.target.value })}
-                      placeholder="Nguyễn Văn A"
+                      placeholder="VD: Nguyễn Văn A"
                     />
                   </div>
                   <div className="form-group">
                     <label>Tên đăng nhập *</label>
                     <input
-                      type="text" className="form-input" required
+                      type="text"
+                      className="form-input"
+                      required
                       value={formData.username}
                       onChange={(e) => setFormData({ ...formData, username: e.target.value })}
-                      placeholder="nguyenvana"
+                      placeholder="VD: nguyenvana"
                     />
                   </div>
                 </div>
+
                 <div className="form-row">
                   <div className="form-group">
                     <label>Email</label>
                     <input
-                      type="email" className="form-input"
+                      type="email"
+                      className="form-input"
                       value={formData.email}
                       onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                       placeholder="email@example.com"
                     />
                   </div>
                   <div className="form-group">
-                    <label>Số điện thoại (dùng liên kết Bot Zalo)</label>
+                    <label>Số điện thoại</label>
                     <input
-                      type="tel" className="form-input"
+                      type="tel"
+                      className="form-input"
                       value={formData.soDienThoai || ''}
                       onChange={(e) => setFormData({ ...formData, soDienThoai: e.target.value })}
                       placeholder="0901234567"
                     />
+                    <div style={{ fontSize: '11px', color: 'var(--color-text-muted)', marginTop: '4px' }}>
+                      Dùng để tự động liên kết nhận tin BOT Zalo.
+                    </div>
                   </div>
+                </div>
+
+                <div className="form-row">
                   <div className="form-group">
                     <label>Vai trò *</label>
                     <SmartCombobox
@@ -647,7 +661,31 @@ Ban Xây dựng Đảng — Đảng ủy Phường Chánh Hưng`
                       placeholder="Chọn vai trò"
                     />
                   </div>
+                  <div className="form-group">
+                    <label>Mật khẩu * (tối thiểu 6 ký tự)</label>
+                    <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                      <input
+                        type={showAddPwd ? 'text' : 'password'}
+                        className="form-input"
+                        required
+                        minLength={6}
+                        value={formData.password}
+                        onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                        placeholder="Nhập mật khẩu"
+                        style={{ flex: 1 }}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-secondary"
+                        onClick={() => setShowAddPwd((v) => !v)}
+                        title={showAddPwd ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                      >
+                        {showAddPwd ? '🙈' : '👁️'}
+                      </button>
+                    </div>
+                  </div>
                 </div>
+
                 {formData.role === ROLES.THANH_VIEN && (
                   <div className="form-group">
                     <label>Chi bộ / Đảng bộ quản lý *</label>
@@ -662,18 +700,9 @@ Ban Xây dựng Đảng — Đảng ủy Phường Chánh Hưng`
                     />
                   </div>
                 )}
-                <div className="form-group">
-                  <label>Mật khẩu * (tối thiểu 6 ký tự)</label>
-                  <input
-                    type="password" className="form-input" required minLength={6}
-                    value={formData.password}
-                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                    placeholder="Nhập mật khẩu"
-                  />
-                </div>
 
                 {/* Role info */}
-                <div className="danhmuc-info-note" style={{ marginTop: '1rem' }}>
+                <div className="danhmuc-info-note" style={{ marginTop: '0.75rem' }}>
                   <span>ℹ️</span>
                   <span>
                     <strong>Quản trị viên:</strong> Toàn quyền quản lý hệ thống.{' '}
@@ -684,7 +713,7 @@ Ban Xây dựng Đảng — Đảng ủy Phường Chánh Hưng`
               </div>
               <div className="modal-footer">
                 <button type="button" className="btn btn-secondary" onClick={() => setShowAddModal(false)}>Hủy</button>
-                <button type="submit" className="btn btn-primary">Thêm thành viên</button>
+                <button type="submit" className="btn btn-primary">✓ Thêm thành viên</button>
               </div>
             </form>
           </div>
@@ -694,7 +723,7 @@ Ban Xây dựng Đảng — Đảng ủy Phường Chánh Hưng`
       {/* ====== EDIT MODAL ====== */}
       {editingUser && (
         <div className="modal-overlay">
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
+          <div className="modal" style={{ maxWidth: '580px' }} onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h3>✏️ Sửa thành viên — {editingUser.hoTen}</h3>
               <button className="modal-close" onClick={() => setEditingUser(null)}>✕</button>
@@ -749,24 +778,30 @@ Ban Xây dựng Đảng — Đảng ủy Phường Chánh Hưng`
                     />
                   </div>
                   <div className="form-group">
-                    <label>Số điện thoại (tự khớp liên kết Bot Zalo)</label>
+                    <label>Số điện thoại</label>
                     <input
                       type="tel" className="form-input"
                       value={formData.soDienThoai || ''}
                       onChange={(e) => setFormData({ ...formData, soDienThoai: e.target.value })}
                       placeholder="0901234567"
                     />
+                    <div style={{ fontSize: '11px', color: 'var(--color-text-muted)', marginTop: '4px' }}>
+                      Tự khớp liên kết BOT Zalo
+                    </div>
                   </div>
                 </div>
                 <div className="form-row">
                   <div className="form-group">
-                    <label>Zalo Chat ID (tự điền khi nhắn SĐT cho Bot)</label>
+                    <label>Zalo Chat ID</label>
                     <input
                       type="text" className="form-input"
                       value={formData.zaloChatId || ''}
                       onChange={(e) => setFormData({ ...formData, zaloChatId: e.target.value })}
                       placeholder="Tự động điền hoặc dán Chat ID..."
                     />
+                    <div style={{ fontSize: '11px', color: 'var(--color-text-muted)', marginTop: '4px' }}>
+                      Tự điền khi thành viên nhắn SĐT cho Bot
+                    </div>
                   </div>
                   <div className="form-group">
                     <label>Vai trò</label>
