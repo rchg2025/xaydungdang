@@ -126,8 +126,8 @@ export default function DashboardTab({
           🧭 Truy cập nhanh các phân hệ nghiệp vụ:
         </span>
         <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-          <button type="button" className="btn btn-xs btn-secondary" onClick={() => onNavigateTab?.('calendar')}>
-            📅 Lịch Mốc Công tác
+          <button type="button" className="btn btn-xs btn-secondary" onClick={() => onNavigateTab?.('applicants')}>
+            👥 Danh sách Quần chúng
           </button>
           {!isThanhVien && (
             <>

@@ -44,7 +44,6 @@ const GeminiAiTab = dynamic(() => import('../components/GeminiAiTab'), { loading
 const AlertConfigTab = dynamic(() => import('../components/AlertConfigTab'), { loading: TabFallback });
 const ZaloBotTab = dynamic(() => import('../components/ZaloBotTab'), { loading: TabFallback });
 const NotificationLogsTab = dynamic(() => import('../components/NotificationLogsTab'), { loading: TabFallback });
-const WorkCalendarPanel = dynamic(() => import('../components/WorkCalendarPanel'), { loading: TabFallback });
 const BatchReviewTab = dynamic(() => import('../components/BatchReviewTab'), { loading: TabFallback });
 const ReportTab = dynamic(() => import('../components/ReportTab'), { loading: TabFallback });
 const AiChatWidget = dynamic(() => import('../components/AiChatWidget'), { ssr: false });
@@ -52,7 +51,6 @@ import ThemeToggle from '../components/ThemeToggle';
 import NotificationBell from '../components/NotificationBell';
 import {
   BellIcon,
-  CalendarIcon,
   ChartBarIcon,
   CheckSquareIcon,
   CloudIcon,
@@ -96,12 +94,12 @@ export default function AdminPage() {
   useEffect(() => {
     const handleHashChange = () => {
       const hash = window.location.hash.replace('#', '');
-      if (hash && hash !== 'history') {
+      if (hash && hash !== 'history' && hash !== 'calendar') {
         setActiveTab(hash);
         if (hash === 'email' || hash === 'drive' || hash === 'backup' || hash === 'google' || hash === 'gemini') {
           setConfigMenuOpen(true);
         }
-      } else if (hash === 'history') {
+      } else if (hash === 'history' || hash === 'calendar') {
         setActiveTab('dashboard');
       }
     };
@@ -799,7 +797,6 @@ export default function AdminPage() {
 
   const primaryMenuItems = [
     { id: 'dashboard', icon: <ChartBarIcon size={16} />, label: 'Tổng quan', show: true },
-    { id: 'calendar', icon: <CalendarIcon size={16} />, label: 'Lịch Mốc Công tác', show: true },
     { id: 'applicants', icon: <UsersIcon size={16} />, label: 'Danh sách Quần chúng', show: true },
     { id: 'processes', icon: <WorkflowIcon size={16} />, label: 'Tiến độ hồ sơ', show: !isThanhVien },
     { id: 'batch-review', icon: <CheckSquareIcon size={16} />, label: 'Phiên họp Xét duyệt', show: !isThanhVien },
@@ -833,7 +830,6 @@ export default function AdminPage() {
 
   const activePageMeta = {
     dashboard: { icon: <ChartBarIcon size={17} />, title: 'Tổng quan', group: 'Nghiệp vụ' },
-    calendar: { icon: <CalendarIcon size={17} />, title: 'Lịch Mốc Công tác & Hạn SLA', group: 'Nghiệp vụ' },
     applicants: { icon: <UsersIcon size={17} />, title: 'Danh sách Quần chúng', group: 'Nghiệp vụ' },
     processes: { icon: <WorkflowIcon size={17} />, title: 'Tiến độ hồ sơ', group: 'Nghiệp vụ' },
     'batch-review': { icon: <CheckSquareIcon size={17} />, title: 'Phiên họp Xét duyệt (05-HD/VPTW)', group: 'Nghiệp vụ' },
@@ -1056,7 +1052,7 @@ export default function AdminPage() {
                 <span>{activePageMeta.title}</span>
               </span>
             </div>
-            {['dashboard', 'calendar', 'applicants', 'processes', 'batch-review', 'report'].includes(activeTab) && (
+            {['dashboard', 'applicants', 'processes', 'batch-review', 'report'].includes(activeTab) && (
               <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', alignItems: 'center' }} title="Lọc phạm vi hồ sơ theo năm / lưu trữ">
                 {[
                   { value: 'all', label: '📦 Tất cả năm' },
@@ -1093,15 +1089,6 @@ export default function AdminPage() {
             currentUser={currentUser}
             onNavigateTab={changeTab}
             onOpenApplicant={openLinkedApplicant}
-          />
-        )}
-        {activeTab === 'calendar' && (
-          <WorkCalendarPanel
-            applicants={applicants}
-            processTemplates={processTemplates}
-            onSelectApplicant={(a) => openLinkedApplicant(a.id, isThanhVien ? 'applicants' : 'processes', a.hoTen)}
-            onOpenApplicant={openLinkedApplicant}
-            onNavigateTab={changeTab}
           />
         )}
         {activeTab === 'batch-review' && !isThanhVien && (
