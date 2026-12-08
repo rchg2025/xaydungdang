@@ -410,17 +410,35 @@ export default function AlertConfigTab({ onAlert }) {
         </div>
 
         {/* ====== ZALO BOT CARD ====== */}
-        <div className="danhmuc-add-card" style={{ marginBottom: '1rem' }}>
-          <div className="danhmuc-add-card-title" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-            <span>💬 Kênh Zalo Bot (Thông báo trạng thái tức thì &amp; Nhắc hạn Chi bộ qua Zalo Bot Platform)</span>
+        <div className="danhmuc-add-card" style={{ marginBottom: '1rem', minWidth: 0, maxWidth: '100%' }}>
+          <div className="danhmuc-add-card-title" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '8px', minWidth: 0 }}>
+            <span style={{ flex: '1 1 220px', minWidth: 0, lineHeight: 1.4 }}>
+              💬 Kênh Zalo Bot (Thông báo trạng thái tức thì &amp; Nhắc hạn Chi bộ qua Zalo Bot Platform)
+            </span>
             {form.HAS_ZALO_TOKEN && zaloStatus && (
               <span
                 className={`status-badge ${zaloStatus.connected ? 'status-da_nhan_phan_hoi' : 'status-huy_ho_so'}`}
-                style={{ fontSize: '11px' }}
+                style={{
+                  fontSize: '11px',
+                  whiteSpace: 'normal',
+                  maxWidth: '100%',
+                  lineHeight: 1.4,
+                  borderRadius: '10px',
+                  padding: '5px 10px',
+                  wordBreak: 'break-word',
+                  flex: '0 1 auto',
+                }}
               >
-                {zaloStatus.connected
-                  ? `🟢 Đã kết nối Bot: ${zaloStatus.botName}${zaloStatus.webhookUrl ? ' · Webhook Bật' : ' · Webhook Chưa bật'}`
-                  : '🔴 Chưa liên kết được Bot'}
+                {zaloStatus.connected ? (
+                  <span>
+                    🟢 <strong>Đã kết nối Bot:</strong> {zaloStatus.botName}{' '}
+                    <span style={{ whiteSpace: 'nowrap' }}>
+                      ({zaloStatus.webhookUrl ? 'Webhook Bật' : 'Webhook Chưa bật'})
+                    </span>
+                  </span>
+                ) : (
+                  '🔴 Chưa liên kết được Bot'
+                )}
               </span>
             )}
           </div>
@@ -536,7 +554,16 @@ export default function AlertConfigTab({ onAlert }) {
                     key={c.chatId}
                     type="button"
                     className="btn btn-sm btn-secondary"
-                    style={{ fontSize: '11px', padding: '4px 8px' }}
+                    style={{
+                      fontSize: '11px',
+                      padding: '5px 9px',
+                      whiteSpace: 'normal',
+                      height: 'auto',
+                      maxWidth: '100%',
+                      textAlign: 'left',
+                      lineHeight: 1.4,
+                      wordBreak: 'break-word',
+                    }}
                     onClick={() => {
                       setForm((prev) => ({ ...prev, ALERT_ZALO_CHAT_ID: c.chatId }));
                       navigator.clipboard?.writeText(c.chatId);
@@ -544,7 +571,7 @@ export default function AlertConfigTab({ onAlert }) {
                     }}
                     title={`Nhấn để gắn mặc định & sao chép (${c.lastText || 'Không có tin nhắn'})`}
                   >
-                    👤 {c.displayName}: <code>{c.chatId}</code>
+                    👤 {c.displayName}: <code style={{ wordBreak: 'break-all' }}>{c.chatId}</code>
                   </button>
                 ))}
               </div>
@@ -562,17 +589,29 @@ export default function AlertConfigTab({ onAlert }) {
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                 {zaloLinked.members.map((m) => (
-                  <span key={`zm-${m.id}`} className="status-badge status-da_nhan_phan_hoi">
+                  <span
+                    key={`zm-${m.id}`}
+                    className="status-badge status-da_nhan_phan_hoi"
+                    style={{ whiteSpace: 'normal', maxWidth: '100%', lineHeight: 1.35, wordBreak: 'break-word' }}
+                  >
                     👤 {m.hoTen}{m.soDienThoai ? ` (${m.soDienThoai})` : ''}
                   </span>
                 ))}
                 {zaloLinked.chiBos.map((c) => (
-                  <span key={`zc-${c.id}`} className="status-badge status-da_gui">
+                  <span
+                    key={`zc-${c.id}`}
+                    className="status-badge status-da_gui"
+                    style={{ whiteSpace: 'normal', maxWidth: '100%', lineHeight: 1.35, wordBreak: 'break-word' }}
+                  >
                     🏛️ {c.ten}
                   </span>
                 ))}
                 {zaloLinked.applicants.slice(0, 12).map((a) => (
-                  <span key={`za-${a.id}`} className="status-badge status-dang_xu_ly">
+                  <span
+                    key={`za-${a.id}`}
+                    className="status-badge status-dang_xu_ly"
+                    style={{ whiteSpace: 'normal', maxWidth: '100%', lineHeight: 1.35, wordBreak: 'break-word' }}
+                  >
                     📝 {a.hoTen}{a.soDienThoai ? ` (${a.soDienThoai})` : ''}
                   </span>
                 ))}
