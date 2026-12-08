@@ -7,6 +7,21 @@ import { recordAuditLog } from '../../../../lib/auditLog';
 import { checkAiAvailability } from '../../../../lib/geminiAi';
 import { createRateLimiter, getClientIp } from '../../../../lib/rateLimit';
 import { notifyZaloStatusEvent } from '../../../../lib/zaloBotService';
+import {
+  createDriveClient,
+  ensureApplicantDossierFolder,
+  uploadBufferToDrive,
+  sanitizeDriveSegment,
+} from '../../../../lib/driveClient';
+
+const ALLOWED_QR_MIME = new Set([
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+]);
+const MAX_QR_FILE_BYTES = 8 * 1024 * 1024;
 
 const allowPublicRegister = createRateLimiter({
   windowMs: 15 * 60 * 1000,
@@ -58,7 +73,41 @@ export async function POST(request, { params }) {
       return Response.json({ error: 'Đơn vị Chi bộ không tồn tại.' }, { status: 404 });
     }
 
-    const body = await request.json().catch(() => ({}));
+    const contentType = request.headers.get('content-type') || '';
+    let body = {};
+    const uploadedAttachments = [];
+
+    if (contentType.includes('multipart/form-data')) {
+      const fd = await request.formData();
+      body = {
+        hoTen: fd.get('hoTen'),
+        cccd: fd.get('cccd'),
+        ngaySinh: fd.get('ngaySinh'),
+        soDienThoai: fd.get('soDienThoai'),
+        email: fd.get('email'),
+        thoiGianHocNhanThucDang: fd.get('thoiGianHocNhanThucDang'),
+        thoiGianHetHanNhanThucDang: fd.get('thoiGianHetHanNhanThucDang'),
+        website: fd.get('website'),
+      };
+      const ocrFile = fd.get('ocrFile');
+      if (ocrFile && typeof ocrFile.arrayBuffer === 'function' && ocrFile.size > 0) {
+        uploadedAttachments.push({
+          file: ocrFile,
+          loaiTaiLieu: 'nhan_thuc_dang',
+          tenTaiLieu: 'Giấy tờ quét tự khai (OCR)',
+        });
+      }
+      const attachFile = fd.get('attachFile');
+      if (attachFile && typeof attachFile.arrayBuffer === 'function' && attachFile.size > 0) {
+        uploadedAttachments.push({
+          file: attachFile,
+          loaiTaiLieu: String(fd.get('attachDocType') || 'don_xin_vao_dang').trim(),
+          tenTaiLieu: String(fd.get('attachTitle') || attachFile.name || 'Tài liệu tự khai').trim(),
+        });
+      }
+    } else {
+      body = await request.json().catch(() => ({}));
+    }
     // Honeypot check
     if (String(body?.website || '').trim()) {
       return Response.json({ success: true, id: 'ok' }, { status: 201 });
@@ -122,11 +171,60 @@ export async function POST(request, { params }) {
       },
       select: {
         id: true,
+        cccd: true,
         hoTen: true,
         chiBoDangBo: true,
         trangThaiDuyet: true,
       },
     });
+
+    let uploadedDocCount = 0;
+    let driveWarning = '';
+    if (uploadedAttachments.length > 0) {
+      const validAttachments = [];
+      for (const item of uploadedAttachments) {
+        const mime = String(item.file.type || '').toLowerCase();
+        if (!ALLOWED_QR_MIME.has(mime)) continue;
+        const buf = Buffer.from(await item.file.arrayBuffer());
+        if (buf.length === 0 || buf.length > MAX_QR_FILE_BYTES) continue;
+        validAttachments.push({ ...item, buffer: buf, mimeType: mime });
+      }
+      if (validAttachments.length > 0) {
+        try {
+          const { drive, rootFolderId } = await createDriveClient();
+          const folderId = await ensureApplicantDossierFolder(drive, rootFolderId, created);
+          for (const att of validAttachments) {
+            const safeName = `${sanitizeDriveSegment(att.tenTaiLieu, 'Tai-lieu')}-${Date.now()}-${att.file.name || 'file'}`;
+            const uploaded = await uploadBufferToDrive(drive, {
+              buffer: att.buffer,
+              fileName: safeName,
+              mimeType: att.mimeType,
+              parentId: folderId,
+            });
+            await prisma.applicantDocument.create({
+              data: {
+                applicantId: created.id,
+                soThuTu: att.loaiTaiLieu === 'nhan_thuc_dang' ? 3 : 1,
+                loaiTaiLieu: att.loaiTaiLieu,
+                tenTaiLieu: att.tenTaiLieu,
+                fileName: att.file.name || safeName,
+                mimeType: att.mimeType,
+                sizeBytes: uploaded.size || att.buffer.length,
+                driveFileId: uploaded.id,
+                driveFolderId: folderId,
+                driveWebViewLink: uploaded.webViewLink,
+                uploadedBy: `${created.hoTen} (QR)`,
+                uploadedRole: 'public',
+              },
+            });
+            uploadedDocCount += 1;
+          }
+        } catch (driveErr) {
+          console.warn('[Public QR Drive Upload]', driveErr.message);
+          driveWarning = driveErr.message;
+        }
+      }
+    }
 
     await recordAuditLog({
       module: 'applicant',
@@ -135,7 +233,7 @@ export async function POST(request, { params }) {
       entityName: created.hoTen,
       chiBoDangBo: created.chiBoDangBo,
       actor: { actorId: '', actorName: 'Quần chúng tự khai (QR)', actorRole: 'public' },
-      summary: `Quần chúng "${created.hoTen}" tự khai hồ sơ qua mã QR của ${created.chiBoDangBo} (Chờ duyệt)`,
+      summary: `Quần chúng "${created.hoTen}" tự khai hồ sơ qua mã QR của ${created.chiBoDangBo} (Chờ duyệt${uploadedDocCount > 0 ? `, kèm ${uploadedDocCount} tài liệu Drive` : ''})`,
     });
 
     notifyZaloStatusEvent({
@@ -143,7 +241,10 @@ export async function POST(request, { params }) {
       applicant: created,
     }).catch(() => {});
 
-    return Response.json({ success: true, applicant: created }, { status: 201 });
+    return Response.json(
+      { success: true, applicant: created, uploadedDocCount, driveWarning },
+      { status: 201 }
+    );
   } catch (err) {
     return Response.json({ error: err.message || 'Không thể gửi phiếu tự khai.' }, { status: 500 });
   }

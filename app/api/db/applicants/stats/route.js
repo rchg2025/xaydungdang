@@ -8,6 +8,7 @@ import {
   filterApplicants,
   computeApplicantDashboardStats,
 } from '../../../../lib/applicantFilters';
+import { getPublicSecuritySettings } from '../../../../lib/publicSecurity';
 
 export async function GET(request) {
   try {
@@ -24,7 +25,7 @@ export async function GET(request) {
     const dateFrom = (searchParams.get('dateFrom') || '').trim();
     const dateTo = (searchParams.get('dateTo') || '').trim();
 
-    const [allApplicants, templates] = await Promise.all([
+    const [allApplicants, templates, publicSecurity] = await Promise.all([
       prisma.applicant.findMany({
         where: { deletedAt: null },
         select: {
@@ -52,6 +53,7 @@ export async function GET(request) {
           tenQuyTrinh: true,
         },
       }),
+      getPublicSecuritySettings(),
     ]);
 
     const filters = {
@@ -74,6 +76,7 @@ export async function GET(request) {
         ...computed,
         totalAll: allApplicants.length,
         templates,
+        publicSecurity,
       },
       {
         headers: {

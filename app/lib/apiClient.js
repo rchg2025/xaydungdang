@@ -157,6 +157,13 @@ export async function bulkUpdateStepAPI(ids, soThuTu, trangThai, ghiChu = '', ly
   });
 }
 
+export async function bulkApproveApplicantsAPI(ids) {
+  return apiFetch(`${API}/applicants/bulk`, {
+    method: 'POST',
+    body: JSON.stringify({ action: 'approve', ids }),
+  });
+}
+
 export async function updateProcessStepAPI(id, soThuTu, trangThai, ghiChu = '', nguoiCapNhat = '', lyDoTuChoi = '') {
   return apiFetch(`${API}/applicants/${id}/process`, {
     method: 'PUT',
@@ -164,10 +171,11 @@ export async function updateProcessStepAPI(id, soThuTu, trangThai, ghiChu = '', 
   });
 }
 
-export async function searchApplicantsAPI(query = '', chiBo = '') {
+export async function searchApplicantsAPI(query = '', chiBo = '', last4 = '') {
   const params = new URLSearchParams();
   if (query) params.set('q', query);
   if (chiBo) params.set('chiBo', chiBo);
+  if (last4) params.set('last4', last4);
   return apiFetch(`${API}/applicants/search?${params}`);
 }
 
@@ -789,10 +797,11 @@ export async function fetchPublicRegisterInfoAPI(chiBoId) {
 }
 
 export async function submitPublicRegisterAPI(chiBoId, payload) {
+  const isFormData = typeof FormData !== 'undefined' && payload instanceof FormData;
   const res = await fetch(`/api/public/register/${encodeURIComponent(chiBoId)}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
+    headers: isFormData ? undefined : { 'Content-Type': 'application/json' },
+    body: isFormData ? payload : JSON.stringify(payload),
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gửi thông tin tự khai thất bại');
@@ -869,3 +878,18 @@ export const ROLE_LABELS = {
   bien_tap_vien: 'Biên tập viên',
   thanh_vien: 'Thành viên',
 };
+
+// =============================================
+// SYSTEM HEALTH & PUBLIC SECURITY (4B & 3B)
+// =============================================
+export async function fetchSystemHealthAPI({ verify = false } = {}) {
+  const qs = verify ? '?verify=1' : '';
+  return apiFetch(`/api/admin/health${qs}`, { cache: 'no-store' });
+}
+
+export async function savePublicSecurityConfigAPI(payload) {
+  return apiFetch('/api/admin/health', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}

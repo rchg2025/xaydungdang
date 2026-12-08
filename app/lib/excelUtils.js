@@ -826,3 +826,103 @@ export async function parseXlsxFileUser(file) {
     reader.readAsArrayBuffer(file);
   });
 }
+
+// =============================================
+// EXPORT SỔ THEO DÕI PHÁT TRIỂN ĐẢNG (4 SHEETS)
+// =============================================
+export async function exportPartyLedgerWorkbookToXlsx(applicants = [], unitRows = [], quotaData = null) {
+  const XLSX = await import('xlsx');
+  const today = getVNTodayISO();
+
+  const approved = (applicants || []).filter((a) => a.trangThaiDuyet !== 'tu_choi');
+  const officialList = [];
+  const probationList = [];
+  const prospectList = [];
+
+  for (const a of approved) {
+    const pm = getProbationMeta(a);
+    if (a.ngayChuyenChinhThuc || pm.status === 'official') {
+      officialList.push(a);
+    } else if (a.ngayKetNapDuBi || pm.isProbationary) {
+      probationList.push(a);
+    } else {
+      prospectList.push(a);
+    }
+  }
+
+  const mapProspect = (a, idx) => ({
+    STT: idx + 1,
+    'Họ và Tên': a.hoTen || '',
+    'CCCD': a.cccd || '',
+    'Ngày sinh': normalizeDateInput(a.ngaySinh),
+    'Số điện thoại': a.soDienThoai || '',
+    'Chi bộ / Đảng bộ': a.chiBoDangBo || '',
+    'Ngày học NTĐ': normalizeDateInput(a.thoiGianHocNhanThucDang),
+    'Hạn NTĐ': getEffectiveExpiryDate(a),
+    'Đảng viên giúp đỡ 1': a.nguoiHuongDan1 || '',
+    'Đảng viên giúp đỡ 2': a.nguoiHuongDan2 || '',
+    'Bước hiện tại': getCurrentStepLabel(a),
+    'Tiến độ (%)': getProgress(a),
+  });
+
+  const mapProbation = (a, idx) => {
+    const pm = getProbationMeta(a);
+    return {
+      STT: idx + 1,
+      'Họ và Tên': a.hoTen || '',
+      'CCCD': a.cccd || '',
+      'Ngày sinh': normalizeDateInput(a.ngaySinh),
+      'Chi bộ / Đảng bộ': a.chiBoDangBo || '',
+      'Ngày kết nạp dự bị': normalizeDateInput(a.ngayKetNapDuBi),
+      'Dự kiến đủ 12 tháng': getEffectiveProbationEndDate(a),
+      'Số ngày còn lại': pm.daysRemaining ?? '',
+      'Số QĐ / Thẻ Đảng': a.soTheDangQuyetDinh || '',
+      'ĐV giúp đỡ 1': a.nguoiHuongDan1 || '',
+      'ĐV giúp đỡ 2': a.nguoiHuongDan2 || '',
+    };
+  };
+
+  const mapOfficial = (a, idx) => ({
+    STT: idx + 1,
+    'Họ và Tên': a.hoTen || '',
+    'CCCD': a.cccd || '',
+    'Ngày sinh': normalizeDateInput(a.ngaySinh),
+    'Chi bộ / Đảng bộ': a.chiBoDangBo || '',
+    'Ngày kết nạp dự bị': normalizeDateInput(a.ngayKetNapDuBi),
+    'Ngày công nhận chính thức': normalizeDateInput(a.ngayChuyenChinhThuc),
+    'Số QĐ / Thẻ Đảng': a.soTheDangQuyetDinh || '',
+    'ĐV giúp đỡ 1': a.nguoiHuongDan1 || '',
+    'ĐV giúp đỡ 2': a.nguoiHuongDan2 || '',
+  });
+
+  const quotaMap = new Map((quotaData?.rows || []).map((r) => [r.chiBoDangBo, r]));
+  const mapUnit = (u, idx) => {
+    const q = quotaMap.get(u.ten);
+    const target = q?.targetCount ?? u.quotaTarget ?? 0;
+    const actual = q?.actualCount ?? u.quotaActual ?? 0;
+    const pct = target > 0 ? Math.round((actual / target) * 100) : 0;
+    return {
+      STT: idx + 1,
+      'Chi bộ / Đảng bộ': u.ten,
+      'Tổng hồ sơ': u.total,
+      'Đang bồi dưỡng': u.dangXuLy + u.choXuLy,
+      'Hoàn thành': u.daHoanThanh,
+      'Chỉ tiêu năm': target,
+      'Thực đạt năm': actual,
+      'Đạt chỉ tiêu (%)': target > 0 ? `${pct}%` : 'Chưa giao',
+    };
+  };
+
+  const wb = XLSX.utils.book_new();
+  const ws1 = XLSX.utils.json_to_sheet(prospectList.map(mapProspect));
+  const ws2 = XLSX.utils.json_to_sheet(probationList.map(mapProbation));
+  const ws3 = XLSX.utils.json_to_sheet(officialList.map(mapOfficial));
+  const ws4 = XLSX.utils.json_to_sheet((unitRows || []).map(mapUnit));
+
+  XLSX.utils.book_append_sheet(wb, ws1, '1.Quần chúng ưu tú');
+  XLSX.utils.book_append_sheet(wb, ws2, '2.Đảng viên dự bị');
+  XLSX.utils.book_append_sheet(wb, ws3, '3.Chính thức');
+  XLSX.utils.book_append_sheet(wb, ws4, '4.Chỉ tiêu Chi bộ');
+
+  XLSX.writeFile(wb, `SoTheoDoiPhatTrienDang_4Sheet_${today}.xlsx`);
+}

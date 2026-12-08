@@ -31,6 +31,10 @@ export default function PublicRegisterPage({ params }) {
 
   const [isScanningOcr, setIsScanningOcr] = useState(false);
   const [ocrNote, setOcrNote] = useState('');
+  const [ocrFile, setOcrFile] = useState(null);
+  const [attachFile, setAttachFile] = useState(null);
+  const [attachDocType, setAttachDocType] = useState('don_xin_vao_dang');
+  const [uploadedCountResult, setUploadedCountResult] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [submittedRecord, setSubmittedRecord] = useState(null);
@@ -63,6 +67,7 @@ export default function PublicRegisterPage({ params }) {
     setIsScanningOcr(true);
     setSubmitError('');
     setOcrNote('');
+    setOcrFile(file);
     try {
       const res = await ocrPublicRegisterDocumentAPI(chiBoId, file);
       const ex = res.extracted || {};
@@ -107,7 +112,19 @@ export default function PublicRegisterPage({ params }) {
     setSubmitError('');
     setIsSubmitting(true);
     try {
-      const res = await submitPublicRegisterAPI(chiBoId, formData);
+      let payload = formData;
+      if (ocrFile || attachFile) {
+        const fd = new FormData();
+        Object.entries(formData).forEach(([k, v]) => fd.append(k, String(v ?? '')));
+        if (ocrFile) fd.append('ocrFile', ocrFile);
+        if (attachFile) {
+          fd.append('attachFile', attachFile);
+          fd.append('attachDocType', attachDocType);
+        }
+        payload = fd;
+      }
+      const res = await submitPublicRegisterAPI(chiBoId, payload);
+      setUploadedCountResult(Number(res?.uploadedDocCount || 0));
       setSubmittedRecord(res.applicant);
     } catch (err) {
       setSubmitError(err.message || 'Gửi thông tin thất bại');
@@ -119,6 +136,9 @@ export default function PublicRegisterPage({ params }) {
   const handleResetNew = () => {
     setSubmittedRecord(null);
     setOcrNote('');
+    setOcrFile(null);
+    setAttachFile(null);
+    setUploadedCountResult(0);
     setSubmitError('');
     setFormData({
       hoTen: '',
@@ -180,6 +200,11 @@ export default function PublicRegisterPage({ params }) {
               <h2 style={{ margin: '0 0 8px', fontSize: '18px' }}>Đã gửi phiếu tự khai thành công!</h2>
               <p style={{ color: 'var(--color-text-muted)', fontSize: '14px', marginBottom: '16px' }}>
                 Hồ sơ của <strong>{submittedRecord.hoTen}</strong> đã được chuyển đến <strong>{submittedRecord.chiBoDangBo}</strong> ở trạng thái <strong>Chờ duyệt</strong>. Ban Xây dựng Đảng sẽ kiểm tra và kích hoạt quy trình tiếp theo.
+                {uploadedCountResult > 0 && (
+                  <span style={{ display: 'block', marginTop: '6px', color: 'var(--color-primary)' }}>
+                    📎 Đã lưu kèm <strong>{uploadedCountResult}</strong> tệp minh chứng lên Hồ sơ số Google Drive.
+                  </span>
+                )}
               </p>
               <button type="button" className="btn btn-primary" onClick={handleResetNew}>
                 + Gửi thêm hồ sơ khác
@@ -320,6 +345,50 @@ export default function PublicRegisterPage({ params }) {
                     </span>
                   )}
                 </div>
+              </div>
+
+              <div
+                style={{
+                  marginTop: '12px',
+                  padding: '12px 14px',
+                  borderRadius: '10px',
+                  background: 'var(--color-bg-secondary)',
+                  border: '1px solid var(--color-border)',
+                }}
+              >
+                <div style={{ fontWeight: 600, fontSize: '13px', marginBottom: '8px' }}>
+                  📎 Đính kèm giấy tờ vào Hồ sơ số (tùy chọn, PDF/Ảnh ≤ 8MB)
+                </div>
+                <div className="chibo-form-grid">
+                  <div className="form-group">
+                    <label>Loại giấy tờ</label>
+                    <select
+                      className="form-input"
+                      value={attachDocType}
+                      onChange={(e) => setAttachDocType(e.target.value)}
+                    >
+                      <option value="don_xin_vao_dang">Đơn xin vào Đảng</option>
+                      <option value="ly_lich">Lý lịch người xin vào Đảng</option>
+                      <option value="nhan_thuc_dang">Giấy chứng nhận Nhận thức Đảng</option>
+                      <option value="khac">Giấy tờ liên quan khác (CCCD...)</option>
+                    </select>
+                  </div>
+                  <div className="form-group">
+                    <label>Chọn tệp scan từ máy / điện thoại</label>
+                    <input
+                      type="file"
+                      accept="application/pdf,image/*"
+                      className="form-input"
+                      onChange={(e) => setAttachFile(e.target.files?.[0] || null)}
+                    />
+                  </div>
+                </div>
+                {(ocrFile || attachFile) && (
+                  <div style={{ fontSize: '11px', color: 'var(--color-primary)', marginTop: '4px' }}>
+                    {ocrFile ? `✓ Kèm ảnh quét OCR: ${ocrFile.name}  ` : ''}
+                    {attachFile ? `✓ Kèm tệp: ${attachFile.name}` : ''}
+                  </div>
+                )}
               </div>
 
               <div style={{ marginTop: '18px', display: 'flex', justifyContent: 'flex-end' }}>

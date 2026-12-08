@@ -574,6 +574,38 @@ export const APPLICANT_DOCX_TEMPLATES = [
     defaultSignerRole: 'TRƯỞNG BAN XÂY DỰNG ĐẢNG',
   },
   {
+    value: 'phan_cong_giup_do',
+    label: '🤝 Quyết định phân công Đảng viên giúp đỡ người vào Đảng',
+    docType: 'QUYẾT ĐỊNH',
+    defaultDocNumber: 'Số     -QĐ/CB',
+    defaultSignerHeader: 'T/M CHI BỘ',
+    defaultSignerRole: 'BÍ THƯ CHI BỘ',
+  },
+  {
+    value: 'nghi_quyet_ket_nap',
+    label: '📜 Nghị quyết Chi bộ đề nghị kết nạp Đảng viên mới',
+    docType: 'NGHỊ QUYẾT',
+    defaultDocNumber: 'Số     -NQ/CB',
+    defaultSignerHeader: 'T/M CHI BỘ',
+    defaultSignerRole: 'BÍ THƯ CHI BỘ',
+  },
+  {
+    value: 'nghi_quyet_chinh_thuc',
+    label: '⭐ Nghị quyết Chi bộ đề nghị công nhận Đảng viên chính thức',
+    docType: 'NGHỊ QUYẾT',
+    defaultDocNumber: 'Số     -NQ/CB',
+    defaultSignerHeader: 'T/M CHI BỘ',
+    defaultSignerRole: 'BÍ THƯ CHI BỘ',
+  },
+  {
+    value: 'giay_gioi_thieu_shd',
+    label: '🔄 Giấy giới thiệu / Trao đổi chuyển sinh hoạt Đảng',
+    docType: 'GIẤY GIỚI THIỆU',
+    defaultDocNumber: 'Số     -GGT/ĐU',
+    defaultSignerHeader: 'T/M BAN THƯỜNG VỤ',
+    defaultSignerRole: 'PHÓ BÍ THƯ THƯỜNG TRỰC',
+  },
+  {
     value: 'don_doc_chi_bo',
     label: '⏰ Công văn đôn đốc Chi bộ hoàn thiện hồ sơ',
     docType: 'CÔNG VĂN',
@@ -695,6 +727,140 @@ export function buildApplicantDocxDefaultContent(templateType, applicant = {}, c
         isProbationReady
           ? `- Kính đề nghị Ban Thường vụ Đảng ủy phường xem xét, ra quyết định công nhận Đảng viên chính thức đối với đồng chí ${hoTen} theo đúng thời hạn quy định.`
           : `- Kính đề nghị Ban Thường vụ Đảng ủy phường xem xét, thẩm định và ra Quyết định kết nạp quần chúng ưu tú ${hoTen} vào Đảng Cộng sản Việt Nam.`,
+      ].join('\n'),
+    };
+  }
+
+  if (templateType === 'phan_cong_giup_do') {
+    const m1 = applicant.nguoiHuongDan1 || '................................';
+    const m2 = applicant.nguoiHuongDan2 || '................................';
+    return {
+      docMeta: {
+        parentOrg: 'ĐẢNG ỦY PHƯỜNG CHÁNH HƯNG',
+        issuingOrg: chiBoName.toUpperCase(),
+        docNumber: tpl.defaultDocNumber,
+        placeAndDate,
+        docType: tpl.docType,
+        trichYeu: `về việc phân công Đảng viên chính thức giúp đỡ người xin vào Đảng đối với quần chúng ${hoTen}`,
+        noiNhan: [
+          'Ban Xây dựng Đảng Đảng ủy phường (để báo cáo),',
+          `Các đồng chí ${m1}, ${m2} (để thực hiện),`,
+          `Quần chúng ${hoTen},`,
+          'Lưu Chi bộ.',
+        ],
+        signerHeader: tpl.defaultSignerHeader,
+        signerRole: tpl.defaultSignerRole,
+        signerName: biThu,
+      },
+      bodyText: [
+        `Căn cứ Điều lệ Đảng Cộng sản Việt Nam và Quy định thi hành Điều lệ Đảng; căn cứ Nghị quyết cuộc họp Chi bộ ${chiBoName} về việc bồi dưỡng, tạo nguồn kết nạp Đảng viên mới:`,
+        `CHI BỘ ${chiBoName.toUpperCase()} QUYẾT ĐỊNH:`,
+        `1. Phân công Đảng viên chính thức theo dõi, giúp đỡ quần chúng ưu tú:`,
+        `- Họ và tên quần chúng được giúp đỡ: ${hoTen} (Sinh ngày: ${ngaySinh}; CCCD: ${cccd}).`,
+        `- Giấy chứng nhận bồi dưỡng Nhận thức về Đảng ngày: ${hocNtd} (Giá trị đến ${hetHanNtd}).`,
+        `- Phân công đồng chí 1: ${m1} — Đảng viên chính thức.`,
+        `- Phân công đồng chí 2: ${m2} — Đảng viên chính thức.`,
+        `2. Trách nhiệm của Đảng viên được phân công:`,
+        `- Thường xuyên giáo dục, giúp đỡ quần chúng ${hoTen} về lập trường tư tưởng, rèn luyện phẩm chất đạo đức, lối sống và hoàn thành tốt nhiệm vụ được giao.`,
+        `- Báo cáo định kỳ tại các kỳ sinh hoạt Chi bộ và viết Giấy giới thiệu người vào Đảng đúng quy định khi quần chúng đủ điều kiện kết nạp.`,
+      ].join('\n'),
+    };
+  }
+
+  if (templateType === 'nghi_quyet_ket_nap') {
+    return {
+      docMeta: {
+        parentOrg: 'ĐẢNG ỦY PHƯỜNG CHÁNH HƯNG',
+        issuingOrg: chiBoName.toUpperCase(),
+        docNumber: tpl.defaultDocNumber,
+        placeAndDate,
+        docType: tpl.docType,
+        trichYeu: `đề nghị kết nạp quần chúng ${hoTen} vào Đảng Cộng sản Việt Nam`,
+        noiNhan: [
+          'Ban Thường vụ Đảng ủy phường Chánh Hưng (để xem xét, quyết định),',
+          'Ban Xây dựng Đảng phường (để thẩm định),',
+          'Lưu Chi bộ.',
+        ],
+        signerHeader: tpl.defaultSignerHeader,
+        signerRole: tpl.defaultSignerRole,
+        signerName: biThu,
+      },
+      bodyText: [
+        `Hôm nay, tại buổi sinh hoạt Chi bộ ${chiBoName}, với tổng số ........ Đảng viên chính thức được triệu tập, có mặt ........ đồng chí (vắng mặt ........ đồng chí có lý do).`,
+        `Sau khi nghe đồng chí Bí thư Chi bộ trình bày hồ sơ, báo cáo kết quả thẩm tra lý lịch và lời giới thiệu của 02 Đảng viên chính thức (${mentors}), Chi bộ tiến hành thảo luận và biểu quyết về việc đề nghị kết nạp vào Đảng đối với:`,
+        `1. Thông tin người xin vào Đảng:`,
+        `- Họ và tên: ${hoTen} — Sinh ngày: ${ngaySinh} — Số CCCD: ${cccd}.`,
+        `- Học lớp Nhận thức về Đảng ngày: ${hocNtd} (Hạn đến ${hetHanNtd}).`,
+        `2. Kết quả biểu quyết của Chi bộ:`,
+        `- Số Đảng viên chính thức tán thành: ......../........ đồng chí (đạt tỷ lệ ........%).`,
+        `- Số Đảng viên chính thức không tán thành: ........ đồng chí (lý do nếu có: ....................).`,
+        `3. Quyết nghị:`,
+        `- Chi bộ ${chiBoName} thống nhất đề nghị Đảng ủy phường Chánh Hưng và Ban Thường vụ Đảng ủy xem xét, ra Quyết định kết nạp quần chúng ${hoTen} vào Đảng Cộng sản Việt Nam theo quy định của Điều lệ Đảng./.`,
+      ].join('\n'),
+    };
+  }
+
+  if (templateType === 'nghi_quyet_chinh_thuc') {
+    return {
+      docMeta: {
+        parentOrg: 'ĐẢNG ỦY PHƯỜNG CHÁNH HƯNG',
+        issuingOrg: chiBoName.toUpperCase(),
+        docNumber: tpl.defaultDocNumber,
+        placeAndDate,
+        docType: tpl.docType,
+        trichYeu: `đề nghị công nhận Đảng viên chính thức cho đồng chí ${hoTen}`,
+        noiNhan: [
+          'Ban Thường vụ Đảng ủy phường Chánh Hưng (để xem xét, quyết định),',
+          'Ban Xây dựng Đảng phường (để thẩm định),',
+          'Lưu Chi bộ.',
+        ],
+        signerHeader: tpl.defaultSignerHeader,
+        signerRole: tpl.defaultSignerRole,
+        signerName: biThu,
+      },
+      bodyText: [
+        `Hôm nay, tại cuộc họp Chi bộ ${chiBoName}, với sự có mặt của ......../........ Đảng viên chính thức; sau khi nghe đồng chí ${hoTen} đọc Bản tự kiểm điểm Đảng viên dự bị (12 tháng), nghe nhận xét của các Đảng viên chính thức được phân công giúp đỡ (${mentors}) và ý kiến nhận xét của tổ chức đoàn thể, nơi cư trú:`,
+        `1. Thông tin Đảng viên dự bị đề nghị chuyển chính thức:`,
+        `- Họ và tên: ${hoTen} — Sinh ngày: ${ngaySinh} — Số CCCD: ${cccd}.`,
+        `- Ngày kết nạp vào Đảng (Dự bị): ${applicant.ngayKetNapDuBi || '............'}; Dự kiến đủ 12 tháng: ${applicant.ngayChuyenChinhThucDuKien || '............'}${applicant.soTheDangQuyetDinh ? `; Số QĐ kết nạp: ${applicant.soTheDangQuyetDinh}` : ''}.`,
+        `2. Nhận xét qua 12 tháng thử thách:`,
+        `- Đồng chí ${hoTen} giữ vững bản lĩnh chính trị, chấp hành nghiêm Điều lệ Đảng, chủ trương đường lối của Đảng, chính sách pháp luật của Nhà nước và hoàn thành tốt nhiệm vụ được phân công.`,
+        `3. Kết quả biểu quyết & Kiến nghị:`,
+        `- Tổng số Đảng viên chính thức tán thành công nhận Đảng viên chính thức: ......../........ đồng chí (đạt ........%).`,
+        `- Chi bộ kính đề nghị Ban Thường vụ Đảng ủy phường Chánh Hưng xem xét, ra Quyết định công nhận Đảng viên chính thức cho đồng chí ${hoTen} đúng thời hạn quy định./.`,
+      ].join('\n'),
+    };
+  }
+
+  if (templateType === 'giay_gioi_thieu_shd') {
+    return {
+      docMeta: {
+        parentOrg: 'ĐẢNG ỦY PHƯỜNG CHÁNH HƯNG',
+        issuingOrg: 'BAN THƯỜNG VỤ ĐẢNG ỦY',
+        docNumber: tpl.defaultDocNumber,
+        placeAndDate,
+        docType: tpl.docType,
+        trichYeu: `về việc chuyển sinh hoạt / điều chuyển hồ sơ phát triển Đảng đối với ${hoTen}`,
+        noiNhan: [
+          'Chi bộ / Đảng bộ tiếp nhận (để phối hợp tiếp nhận),',
+          `Cấp ủy ${chiBoName} (để biết),`,
+          'Lưu Văn phòng Đảng ủy.',
+        ],
+        signerHeader: tpl.defaultSignerHeader,
+        signerRole: tpl.defaultSignerRole,
+        signerName: '',
+      },
+      bodyText: [
+        `Kính gửi: Cấp ủy / Ban Tổ chức Đảng ủy tiếp nhận ........................................................`,
+        '',
+        `Ban Thường vụ Đảng ủy phường Chánh Hưng trân trọng giới thiệu và chuyển hồ sơ phát triển Đảng / sinh hoạt Đảng đối với nhân sự sau đây:`,
+        `1. Thông tin nhân sự:`,
+        `- Họ và tên: ${hoTen} — Sinh ngày: ${ngaySinh} — Số CCCD: ${cccd}.`,
+        `- Đơn vị sinh hoạt/quản lý trước khi chuyển: ${chiBoName}.`,
+        `- Tình trạng hồ sơ hiện tại: ${stepLabel}${applicant.ngayKetNapDuBi ? ` (Đã kết nạp dự bị ngày ${applicant.ngayKetNapDuBi})` : ''}.`,
+        `- Giấy chứng nhận Nhận thức Đảng: Ngày ${hocNtd} (Giá trị đến ${hetHanNtd}).`,
+        `2. Đề nghị tiếp nhận & theo dõi nối tiếp:`,
+        `- Đề nghị quý Cấp ủy tiếp nhận và tiếp tục theo dõi, giúp đỡ nhân sự hoàn thành các bước quy trình còn lại theo đúng Quy định thi hành Điều lệ Đảng./.`,
       ].join('\n'),
     };
   }

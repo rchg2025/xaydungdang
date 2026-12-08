@@ -11,6 +11,7 @@ import {
   parseFlexibleDate,
 } from './dateUtils';
 import { getApplicantStatus, getCompletionInfo } from './applicantFilters';
+import { evaluateApplicantDocCompleteness } from './docChecklist';
 
 function getTodayVNDate(now = new Date()) {
   const parts = getVNDateParts(now);
@@ -239,4 +240,49 @@ export function getApplicantEffectiveYear(applicant) {
     if (parsed) return parsed.year;
   }
   return null;
+}
+
+/**
+ * Build a concise 1-click Zalo reminder payload for a Chi bộ / Applicant.
+ */
+export function buildQuickZaloReminderPayload(applicant, processTemplates = []) {
+  const ordered = [...(applicant?.quyTrinh || [])].sort((a, b) => (a.soThuTu || 0) - (b.soThuTu || 0));
+  const totalSteps = ordered.length || 10;
+  const activeStep = ordered.find((s) => s.trangThai !== STATUSES.DA_NHAN_PHAN_HOI);
+  const templateSlaMap = new Map(
+    (processTemplates || []).map((t) => [t.soThuTu, Number(t.slaDays || 0)])
+  );
+  const sla = getStepSlaInfo(applicant, templateSlaMap);
+  const docComp = evaluateApplicantDocCompleteness(applicant, processTemplates);
+  const missingLabels = docComp.missingDocs.slice(0, 4).map((d) => `${d.label} (B${d.soThuTu})`);
+
+  const lines = [
+    `Hồ sơ: ${applicant?.hoTen || ''}`,
+    `Đơn vị: ${applicant?.chiBoDangBo || ''}`,
+  ];
+  if (activeStep) {
+    lines.push(
+      `Bước hiện tại: Bước ${activeStep.soThuTu}/${totalSteps} — ${activeStep.tenQuyTrinh} (${STATUS_LABELS[activeStep.trangThai] || activeStep.trangThai})`
+    );
+  } else {
+    lines.push('Tiến độ: Đã hoàn thành toàn bộ các bước quy trình.');
+  }
+  if (sla && sla.slaDays > 0) {
+    if (sla.status === 'overdue') {
+      lines.push(`⚠️ Cảnh báo SLA: Đã quá hạn ${sla.overdueDays} ngày (định mức ${sla.slaDays} ngày).`);
+    } else if (sla.status === 'warning') {
+      lines.push(`⏰ Sắp chạm định mức SLA (${sla.daysElapsed}/${sla.slaDays} ngày).`);
+    }
+  }
+  if (missingLabels.length > 0) {
+    const extra = docComp.missingCount > missingLabels.length ? ` (+${docComp.missingCount - missingLabels.length} mục khác)` : '';
+    lines.push(`📑 Giấy tờ số cần bổ sung: ${missingLabels.join(', ')}${extra}.`);
+  }
+  lines.push('Đề nghị Chi bộ / Quần chúng rà soát và cập nhật kịp thời.');
+
+  return {
+    applicantId: applicant.id,
+    subject: `Nhắc tiến độ hồ sơ — ${applicant?.hoTen || ''}`,
+    message: lines.join('\n'),
+  };
 }

@@ -1,7 +1,13 @@
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
-import { fetchGeminiAiStatus, fetchAnnualQuotasAPI, getCurrentStep, ROLES } from '../lib/apiClient';
+import {
+  fetchGeminiAiStatus,
+  fetchAnnualQuotasAPI,
+  fetchNotificationsAPI,
+  getCurrentStep,
+  ROLES,
+} from '../lib/apiClient';
 import { formatDateDDMMYYYY, getVNYear } from '../lib/dateUtils';
 import {
   DEFAULT_SMART_FILTERS,
@@ -32,6 +38,7 @@ export default function DashboardTab({
   const [filters, setFilters] = useState({ ...DEFAULT_SMART_FILTERS });
   const [aiStatus, setAiStatus] = useState({ enabled: false, configured: false, insightsEnabled: false });
   const [quotaData, setQuotaData] = useState(null);
+  const [urgentDigest, setUrgentDigest] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -43,6 +50,11 @@ export default function DashboardTab({
     fetchAnnualQuotasAPI(getVNYear())
       .then((q) => {
         if (!cancelled && q) setQuotaData(q);
+      })
+      .catch(() => {});
+    fetchNotificationsAPI()
+      .then((d) => {
+        if (!cancelled && d) setUrgentDigest(d);
       })
       .catch(() => {});
     return () => {
@@ -147,6 +159,112 @@ export default function DashboardTab({
           </button>
         </div>
       </div>
+
+      {/* Top 5 Urgent Action Items Card (3A) */}
+      {urgentDigest && (
+        <div
+          className="card"
+          style={{
+            marginTop: '1rem',
+            padding: '0.875rem 1rem',
+            borderLeft: urgentDigest.totalAlerts > 0 ? '4px solid var(--color-danger)' : '4px solid var(--color-success)',
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '8px',
+              marginBottom: urgentDigest.items?.length > 0 ? '0.65rem' : 0,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <span style={{ fontWeight: 700, fontSize: 'var(--text-sm)' }}>
+                ⏰ Việc cần chú ý tuần này (Top 5)
+              </span>
+              {urgentDigest.totalAlerts > 0 ? (
+                <span className="status-badge status-huy_ho_so">
+                  {urgentDigest.totalAlerts} cảnh báo đang mở
+                </span>
+              ) : (
+                <span className="status-badge status-da_nhan_phan_hoi">
+                  ✅ Không có hồ sơ trễ hạn
+                </span>
+              )}
+            </div>
+            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', fontSize: '11px', color: 'var(--color-text-muted)' }}>
+              {(urgentDigest.counts?.slaOverdue || 0) > 0 && <span>⏱️ Quá SLA: <strong>{urgentDigest.counts.slaOverdue}</strong></span>}
+              {(urgentDigest.counts?.probationAlert || 0) > 0 && <span>🎖️ Dự bị 12th: <strong>{urgentDigest.counts.probationAlert}</strong></span>}
+              {(urgentDigest.counts?.expiryAlert || 0) > 0 && <span>📚 Hạn NTĐ: <strong>{urgentDigest.counts.expiryAlert}</strong></span>}
+              {(urgentDigest.counts?.pendingApproval || 0) > 0 && <span>⏳ Chờ duyệt: <strong>{urgentDigest.counts.pendingApproval}</strong></span>}
+            </div>
+          </div>
+
+          {urgentDigest.items?.length > 0 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              {urgentDigest.items.slice(0, 5).map((item) => {
+                const sevBadge =
+                  item.severity === 'critical'
+                    ? 'status-huy_ho_so'
+                    : item.severity === 'high'
+                    ? 'status-da_gui'
+                    : 'status-dang_xu_ly';
+                return (
+                  <div
+                    key={item.id}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      gap: '8px',
+                      padding: '8px 10px',
+                      borderRadius: '8px',
+                      background: 'var(--color-bg-secondary)',
+                      border: '1px solid var(--color-border)',
+                    }}
+                  >
+                    <div style={{ minWidth: '200px', flex: 1 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                        <span className={`status-badge ${sevBadge}`} style={{ fontSize: '10px', padding: '1px 6px' }}>
+                          {item.category === 'sla'
+                            ? '⏱️ SLA'
+                            : item.category === 'probation'
+                            ? '🎖️ Dự bị'
+                            : item.category === 'expiry'
+                            ? '📚 Hạn NTĐ'
+                            : '⏳ Duyệt'}
+                        </span>
+                        <strong style={{ fontSize: 'var(--text-xs)' }}>{item.title}</strong>
+                      </div>
+                      <div style={{ fontSize: '11px', color: 'var(--color-text-muted)', marginTop: '2px' }}>
+                        {item.detail}
+                      </div>
+                    </div>
+                    {onOpenApplicant && item.applicantId && (
+                      <button
+                        type="button"
+                        className="btn btn-xs btn-secondary"
+                        onClick={() =>
+                          onOpenApplicant(
+                            item.applicantId,
+                            isThanhVien ? 'applicants' : (item.targetTab || 'processes'),
+                            item.hoTen
+                          )
+                        }
+                      >
+                        Mở hồ sơ ↗
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Gemini AI Bottleneck & Risk Radar */}
       {aiStatus.enabled && aiStatus.configured && aiStatus.insightsEnabled && (

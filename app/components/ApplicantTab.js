@@ -8,6 +8,7 @@ import {
   deleteApplicantAPI,
   bulkDeleteApplicantsAPI,
   bulkUpdateStepAPI,
+  bulkApproveApplicantsAPI,
   fetchProcessTemplates,
   updateProcessStepAPI,
   getCurrentStep,
@@ -17,6 +18,7 @@ import {
   fetchStepRequestsAPI,
   createStepRequestAPI,
   getApplicantDocumentFileUrl,
+  sendZaloNoticeAPI,
 } from '../lib/apiClient';
 import { STATUS_LABELS, STATUSES } from '../lib/constants';
 import { DEFAULT_SMART_FILTERS, filterApplicants, countActiveSmartFilters, getApplicantStatus } from '../lib/applicantFilters';
@@ -31,6 +33,7 @@ import {
 } from '../lib/dateUtils';
 import { exportApplicantsToXlsx, exportImportTemplate, parseXlsxFile } from '../lib/excelUtils';
 import { sendChiBoStatusNotification } from '../lib/emailService';
+import { buildQuickZaloReminderPayload } from '../lib/notificationService';
 import SmartFilterBar from './SmartFilterBar';
 import SmartCombobox from './SmartCombobox';
 import ProcessTimeline from './ProcessTimeline';
@@ -42,6 +45,7 @@ const ApplicantDocumentsModal = dynamic(() => import('./ApplicantDocumentsModal'
 const PartyFormsDocxModal = dynamic(() => import('./PartyFormsDocxModal'), { ssr: false });
 const ProbationReviewModal = dynamic(() => import('./ProbationReviewModal'), { ssr: false });
 const UnitTransferModal = dynamic(() => import('./UnitTransferModal'), { ssr: false });
+const DataHygieneModal = dynamic(() => import('./DataHygieneModal'), { ssr: false });
 
 // =============================================
 // Applicant Tab
@@ -86,9 +90,14 @@ export default function ApplicantTab({
   const [formDocxApplicant, setFormDocxApplicant] = useState(null);
   const [probationApplicant, setProbationApplicant] = useState(null);
   const [transferApplicant, setTransferApplicant] = useState(null);
+  const [showHygieneModal, setShowHygieneModal] = useState(false);
+  const [zaloSendingId, setZaloSendingId] = useState('');
 
   // Chi bộ step change proposal state (for role thanh_vien)
   const [stepRequests, setStepRequests] = useState([]);
+  const [unitStepRequests, setUnitStepRequests] = useState([]);
+  const [showUnitRequestsPanel, setShowUnitRequestsPanel] = useState(false);
+  const [pendingApprovalOnly, setPendingApprovalOnly] = useState(false);
   const [loadingStepRequests, setLoadingStepRequests] = useState(false);
   const [stepReqStep, setStepReqStep] = useState('');
   const [stepReqTargetStatus, setStepReqTargetStatus] = useState(STATUSES.DA_NHAN_PHAN_HOI);
@@ -186,10 +195,17 @@ export default function ApplicantTab({
         if (!cancelled && st) setAiStatus(st);
       })
       .catch(() => {});
+    if (isThanhVien) {
+      fetchStepRequestsAPI()
+        .then((rows) => {
+          if (!cancelled) setUnitStepRequests(Array.isArray(rows) ? rows : []);
+        })
+        .catch(() => {});
+    }
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [isThanhVien, applicants]);
 
   useEffect(() => {
     if (!showProcessModal || !selectedApplicant?.id) return;
@@ -254,7 +270,16 @@ export default function ApplicantTab({
     () => [...scopedApplicants].sort((a, b) => new Date(b.ngayTao) - new Date(a.ngayTao)),
     [scopedApplicants]
   );
-  const filtered = useMemo(() => filterApplicants(sorted, filters), [sorted, filters]);
+  const pendingQrCount = useMemo(
+    () => sorted.filter((a) => a.trangThaiDuyet === 'cho_duyet').length,
+    [sorted]
+  );
+
+  const filtered = useMemo(() => {
+    const base = filterApplicants(sorted, filters);
+    if (!pendingApprovalOnly) return base;
+    return base.filter((a) => a.trangThaiDuyet === 'cho_duyet');
+  }, [sorted, filters, pendingApprovalOnly]);
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const safePage = Math.min(page, totalPages);
   const pageItems = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
@@ -368,6 +393,22 @@ export default function ApplicantTab({
     }
   };
 
+  const handleBulkApprove = async () => {
+    if (!canEditProcess || validSelectedIds.length === 0) return;
+    setBulkLoading(true);
+    try {
+      const res = await bulkApproveApplicantsAPI(validSelectedIds);
+      setSelectedIds([]);
+      onReload();
+      const skippedMsg = res.skippedCount > 0 ? ` (bỏ qua ${res.skippedCount} hồ sơ đã duyệt)` : '';
+      onAlert({ type: 'success', message: `Đã duyệt đồng loạt ${res.approvedCount} hồ sơ${skippedMsg}!` });
+    } catch (err) {
+      onAlert({ type: 'error', message: err.message });
+    } finally {
+      setBulkLoading(false);
+    }
+  };
+
   const handleBulkDelete = async () => {
     if (!canBulkDelete || validSelectedIds.length === 0) return;
     setBulkLoading(true);
@@ -381,6 +422,19 @@ export default function ApplicantTab({
       onAlert({ type: 'error', message: err.message });
     } finally {
       setBulkLoading(false);
+    }
+  };
+
+  const handleQuickZaloNotice = async (applicant) => {
+    setZaloSendingId(applicant.id);
+    try {
+      const payload = buildQuickZaloReminderPayload(applicant, processTemplates);
+      const res = await sendZaloNoticeAPI(payload);
+      onAlert({ type: 'success', message: res.message || `Đã gửi nhắc Zalo cho ${applicant.hoTen}!` });
+    } catch (err) {
+      onAlert({ type: 'error', message: err.message || 'Gửi nhắc Zalo thất bại' });
+    } finally {
+      setZaloSendingId('');
     }
   };
 
@@ -645,6 +699,15 @@ export default function ApplicantTab({
               </>
             )}
             <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setShowHygieneModal(true)}
+              id="btn-data-hygiene"
+              title="Quét trùng lặp CCCD/SĐT, thiếu 2 Đảng viên giúp đỡ và Giấy CN Nhận thức Đảng hết hạn"
+            >
+              🧹 Rà soát Dữ liệu
+            </button>
+            <button
               className="btn btn-secondary"
               onClick={() => setHistoryTarget({ title: '🕒 Lịch sử thay đổi — Quần chúng', subtitle: 'Toàn bộ lịch sử thêm, sửa, duyệt và cập nhật tiến độ hồ sơ', entityId: '' })}
               id="btn-applicant-history"
@@ -666,6 +729,106 @@ export default function ApplicantTab({
           </>
         }
       />
+
+      {/* Pending QR Quick Pill + Unit Step Proposal Tracker (for thanh_vien) */}
+      {(pendingQrCount > 0 || (isThanhVien && unitStepRequests.length > 0)) && (
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: '8px',
+            alignItems: 'center',
+            marginBottom: '10px',
+          }}
+        >
+          {pendingQrCount > 0 && (
+            <button
+              type="button"
+              className={`btn btn-sm ${pendingApprovalOnly ? 'btn-primary' : 'btn-secondary'}`}
+              onClick={() => { setPendingApprovalOnly((v) => !v); setPage(1); }}
+              title="Lọc nhanh các hồ sơ tự khai QR đang chờ duyệt"
+            >
+              ⏳ Hồ sơ QR chờ duyệt ({pendingQrCount}){pendingApprovalOnly ? ' · Đang lọc ✕' : ''}
+            </button>
+          )}
+          {isThanhVien && unitStepRequests.length > 0 && (
+            <button
+              type="button"
+              className={`btn btn-sm ${showUnitRequestsPanel ? 'btn-primary' : 'btn-secondary'}`}
+              onClick={() => setShowUnitRequestsPanel((v) => !v)}
+            >
+              📥 Đề xuất chuyển bước Chi bộ ({unitStepRequests.filter((r) => r.status === 'pending').length} chờ / {unitStepRequests.length} tổng)
+            </button>
+          )}
+        </div>
+      )}
+
+      {isThanhVien && showUnitRequestsPanel && unitStepRequests.length > 0 && (
+        <div
+          className="card"
+          style={{
+            marginBottom: '12px',
+            padding: '12px',
+            borderLeft: '4px solid var(--color-primary)',
+          }}
+        >
+          <div style={{ fontWeight: 700, fontSize: 'var(--text-sm)', marginBottom: '8px' }}>
+            📋 Theo dõi kết quả đề xuất chuyển bước của Chi bộ
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '240px', overflowY: 'auto' }}>
+            {unitStepRequests.slice(0, 30).map((req) => (
+              <div
+                key={req.id}
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: '8px',
+                  padding: '8px 10px',
+                  borderRadius: '8px',
+                  background: 'var(--color-bg-secondary)',
+                  border: '1px solid var(--color-border)',
+                  fontSize: 'var(--text-xs)',
+                }}
+              >
+                <div>
+                  <strong>{req.applicant?.hoTen}</strong> — Bước {req.soThuTu} ({req.tenQuyTrinh}) →{' '}
+                  <strong>{STATUS_LABELS[req.targetStatus] || req.targetStatus}</strong>
+                  {req.reviewNote && (
+                    <div style={{ color: 'var(--color-primary)', marginTop: '2px' }}>
+                      Phản hồi ({req.reviewedBy}): {req.reviewNote}
+                    </div>
+                  )}
+                </div>
+                <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                  {req.documentId && (
+                    <a
+                      href={getApplicantDocumentFileUrl(req.documentId)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn btn-xs btn-secondary"
+                    >
+                      📎 Minh chứng
+                    </a>
+                  )}
+                  <span
+                    className={`status-badge ${
+                      req.status === 'approved'
+                        ? 'status-da_nhan_phan_hoi'
+                        : req.status === 'rejected'
+                        ? 'status-huy_ho_so'
+                        : 'status-da_gui'
+                    }`}
+                  >
+                    {req.status === 'approved' ? '✅ Đã duyệt' : req.status === 'rejected' ? '❌ Từ chối' : '⏳ Chờ duyệt'}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Bulk Action Bar */}
       {canSelectRows && validSelectedIds.length > 0 && (
@@ -695,6 +858,17 @@ export default function ApplicantTab({
             </button>
           </div>
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            {canEditProcess && selectedApplicants.some((a) => a.trangThaiDuyet !== 'da_duyet') && (
+              <button
+                type="button"
+                className="btn btn-sm btn-success"
+                onClick={handleBulkApprove}
+                disabled={bulkLoading}
+                id="btn-bulk-approve"
+              >
+                {bulkLoading ? '⏳' : '✅'} Duyệt đồng loạt ({selectedApplicants.filter((a) => a.trangThaiDuyet !== 'da_duyet').length})
+              </button>
+            )}
             {canEditProcess && (
               <button
                 type="button"
@@ -915,6 +1089,17 @@ export default function ApplicantTab({
                               title="Sổ nhận xét Đảng viên Dự bị (3–6–9–12 tháng)"
                             >
                               🎖️
+                            </button>
+                          )}
+                          {canEditProcess && a.trangThaiDuyet === 'da_duyet' && !isCancelled && (
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-secondary"
+                              onClick={() => handleQuickZaloNotice(a)}
+                              disabled={zaloSendingId === a.id}
+                              title="Gửi nhắc tiến độ 1 chạm qua Zalo Bot tới Chi bộ / Quần chúng"
+                            >
+                              {zaloSendingId === a.id ? '⏳' : '💬'}
                             </button>
                           )}
                           {canEditProcess && (
@@ -1658,6 +1843,15 @@ export default function ApplicantTab({
         onClose={() => setTransferApplicant(null)}
         onAlert={onAlert}
         onTransferred={() => onReload()}
+      />
+
+      {/* ====== DATA HYGIENE SCANNER MODAL ====== */}
+      <DataHygieneModal
+        open={showHygieneModal}
+        onClose={() => setShowHygieneModal(false)}
+        applicants={applicants}
+        onEditApplicant={(app) => openEdit(app)}
+        onOpenProcess={(app) => openProcess(app)}
       />
     </>
   );

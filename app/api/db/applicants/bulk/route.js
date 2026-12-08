@@ -154,6 +154,58 @@ export async function POST(request) {
       return Response.json({ success: true, purgedCount: targets.length });
     }
 
+    if (action === 'approve') {
+      if (!['admin', 'bien_tap_vien'].includes(actor.actorRole)) {
+        return Response.json(
+          { error: 'Chỉ Quản trị viên hoặc Biên tập viên mới có quyền duyệt đồng loạt hồ sơ!' },
+          { status: 403 }
+        );
+      }
+
+      const targets = await prisma.applicant.findMany({
+        where: { id: { in: uniqueIds }, deletedAt: null },
+      });
+      const pendingTargets = targets.filter((t) => t.trangThaiDuyet !== 'da_duyet');
+      if (pendingTargets.length === 0) {
+        return Response.json({ error: 'Không có hồ sơ nào ở trạng thái Chờ duyệt cần duyệt!' }, { status: 400 });
+      }
+
+      const targetIds = pendingTargets.map((t) => t.id);
+      await prisma.applicant.updateMany({
+        where: { id: { in: targetIds } },
+        data: { trangThaiDuyet: 'da_duyet', lyDoTuChoi: '' },
+      });
+
+      await prisma.auditLog.createMany({
+        data: pendingTargets.map((t) => ({
+          module: 'applicant',
+          action: 'approve',
+          entityId: t.id,
+          entityName: t.hoTen,
+          chiBoDangBo: t.chiBoDangBo || '',
+          actorId: actor.actorId || '',
+          actorName: actor.actorName || 'Hệ thống',
+          actorRole: actor.actorRole || '',
+          summary: `Duyệt đồng loạt hồ sơ "${t.hoTen}" (${t.chiBoDangBo})`,
+        })),
+      });
+
+      for (const app of pendingTargets) {
+        notifyZaloStatusEvent({
+          type: 'applicant_approval',
+          applicant: { ...app, trangThaiDuyet: 'da_duyet' },
+          step: { approved: true },
+          actorName: actor.actorName || '',
+        }).catch(() => {});
+      }
+
+      return Response.json({
+        success: true,
+        approvedCount: pendingTargets.length,
+        skippedCount: targets.length - pendingTargets.length,
+      });
+    }
+
     if (action === 'update_step') {
       if (actor.actorRole !== 'admin' && actor.actorRole !== 'bien_tap_vien') {
         return Response.json(

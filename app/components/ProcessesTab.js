@@ -9,12 +9,13 @@ import {
   fetchStepRequestsAPI,
   reviewStepRequestAPI,
   getApplicantDocumentFileUrl,
+  sendZaloNoticeAPI,
 } from '../lib/apiClient';
 import { sendChiBoStatusNotification } from '../lib/emailService';
 import { STATUS_LABELS, STATUSES } from '../lib/constants';
 import { DEFAULT_SMART_FILTERS, filterApplicants, getApplicantStatus } from '../lib/applicantFilters';
 import { getProbationMeta } from '../lib/dateUtils';
-import { getStepSlaInfo } from '../lib/notificationService';
+import { getStepSlaInfo, buildQuickZaloReminderPayload } from '../lib/notificationService';
 import { evaluateApplicantDocCompleteness, evaluateStepDocChecklist, parseRequiredDocTypes } from '../lib/docChecklist';
 import SmartFilterBar from './SmartFilterBar';
 import SmartCombobox from './SmartCombobox';
@@ -63,6 +64,7 @@ export default function ProcessesTab({
   const [pendingRequests, setPendingRequests] = useState([]);
   const [reviewBusyId, setReviewBusyId] = useState('');
   const [reviewNotes, setReviewNotes] = useState({});
+  const [zaloSendingId, setZaloSendingId] = useState('');
   const lastFocusNonceRef = useRef(0);
 
   useEffect(() => {
@@ -126,6 +128,19 @@ export default function ProcessesTab({
       onAlert({ type: 'error', message: err.message || 'Xử lý đề nghị thất bại' });
     } finally {
       setReviewBusyId('');
+    }
+  };
+
+  const handleQuickZaloNotice = async (applicant) => {
+    setZaloSendingId(applicant.id);
+    try {
+      const payload = buildQuickZaloReminderPayload(applicant, processTemplates);
+      const res = await sendZaloNoticeAPI(payload);
+      onAlert({ type: 'success', message: res.message || `Đã gửi nhắc Zalo cho ${applicant.hoTen}!` });
+    } catch (err) {
+      onAlert({ type: 'error', message: err.message || 'Gửi nhắc Zalo thất bại' });
+    } finally {
+      setZaloSendingId('');
     }
   };
 
@@ -441,6 +456,17 @@ export default function ProcessesTab({
                   >
                     📁 Hồ sơ số{(a._count?.documents || 0) > 0 ? ` (${a._count.documents})` : ''}
                   </button>
+                  {canReviewRequests && !isCancelled && progress < 100 && (
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-secondary"
+                      onClick={() => handleQuickZaloNotice(a)}
+                      disabled={zaloSendingId === a.id}
+                      title="Gửi tin nhắn nhắc tiến độ & giấy tờ thiếu 1 chạm qua Zalo Bot tới Chi bộ / Quần chúng"
+                    >
+                      {zaloSendingId === a.id ? '⏳ Đang gửi...' : '💬 Nhắc Zalo'}
+                    </button>
+                  )}
                   {aiStatus.enabled && aiStatus.configured && aiStatus.draftingEnabled && (
                     <button
                       type="button"

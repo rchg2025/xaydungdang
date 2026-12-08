@@ -26,6 +26,7 @@ import {
 import {
   exportApplicantsToXlsx,
   exportUnitSummaryToXlsx,
+  exportPartyLedgerWorkbookToXlsx,
 } from '../lib/excelUtils';
 import { generatePartyReportDocxBlob } from '../lib/docxReportExport';
 import Pagination, { DEFAULT_PAGE_SIZE } from './Pagination';
@@ -324,6 +325,15 @@ export default function ReportTab({
     }
   };
 
+  const handleExportLedger = async () => {
+    setExporting(true);
+    try {
+      await exportPartyLedgerWorkbookToXlsx(scopedApplicants, unitRows, quotaData);
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const totalPages = Math.max(1, Math.ceil(sortedData.length / pageSize));
   const safePage = Math.min(page, totalPages);
   const pagedData = sortedData.slice((safePage - 1) * pageSize, safePage * pageSize);
@@ -391,6 +401,15 @@ export default function ReportTab({
                 >
                   <ChartBarIcon size={14} />
                   <span>Xuất tổng hợp Chi bộ ({unitRows.length})</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={handleExportLedger}
+                  disabled={exporting || scopedApplicants.length === 0}
+                  title="Xuất 1 file Excel gồm 4 Sheet: Quần chúng ưu tú, Dự bị 12th, Chính thức và Chỉ tiêu Chi bộ"
+                >
+                  📒 Sổ theo dõi (4 Sheet)
                 </button>
                 <button
                   type="button"

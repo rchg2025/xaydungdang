@@ -47,6 +47,7 @@ const NotificationLogsTab = dynamic(() => import('../components/NotificationLogs
 const BatchReviewTab = dynamic(() => import('../components/BatchReviewTab'), { loading: TabFallback });
 const QuotasTab = dynamic(() => import('../components/QuotasTab'), { loading: TabFallback });
 const ReportTab = dynamic(() => import('../components/ReportTab'), { loading: TabFallback });
+const SystemHealthTab = dynamic(() => import('../components/SystemHealthTab'), { loading: TabFallback });
 const AiChatWidget = dynamic(() => import('../components/AiChatWidget'), { ssr: false });
 import ThemeToggle from '../components/ThemeToggle';
 import NotificationBell from '../components/NotificationBell';
@@ -795,7 +796,13 @@ export default function AdminPage() {
   };
 
   // ====== ADMIN DASHBOARD ======
-  const isConfigActive = activeTab === 'email' || activeTab === 'drive' || activeTab === 'backup' || activeTab === 'google' || activeTab === 'gemini';
+  const isConfigActive =
+    activeTab === 'email' ||
+    activeTab === 'drive' ||
+    activeTab === 'backup' ||
+    activeTab === 'google' ||
+    activeTab === 'gemini' ||
+    activeTab === 'health';
 
   const primaryMenuItems = [
     { id: 'dashboard', icon: <ChartBarIcon size={16} />, label: 'Tổng quan', show: true },
@@ -828,6 +835,7 @@ export default function AdminPage() {
         { id: 'backup', icon: <DatabaseIcon size={15} />, label: 'Sao lưu định kỳ' },
         { id: 'google', icon: <KeyIcon size={15} />, label: 'Đăng nhập Google' },
         { id: 'gemini', icon: <SparklesIcon size={15} />, label: 'Trợ lý Gemini AI' },
+        { id: 'health', icon: <ShieldIcon size={15} />, label: 'Sức khỏe & Bảo mật' },
       ]
     : [];
 
@@ -848,6 +856,7 @@ export default function AdminPage() {
     backup: { icon: <DatabaseIcon size={17} />, title: 'Sao lưu định kỳ (Google Drive)', group: 'Cấu hình' },
     google: { icon: <KeyIcon size={17} />, title: 'Đăng nhập bằng Google (OAuth 2.0)', group: 'Cấu hình' },
     gemini: { icon: <SparklesIcon size={17} />, title: 'Cấu hình Trợ lý Gemini AI', group: 'Cấu hình' },
+    health: { icon: <ShieldIcon size={17} />, title: 'Sức khỏe Hệ thống & Bảo mật', group: 'Cấu hình' },
   }[activeTab] || { icon: <ChartBarIcon size={17} />, title: 'Tổng quan', group: 'Nghiệp vụ' };
 
   return (
@@ -1201,6 +1210,9 @@ export default function AdminPage() {
         )}
         {activeTab === 'gemini' && userIsAdmin && (
           <GeminiAiTab onAlert={setAlert} currentUser={currentUser} />
+        )}
+        {activeTab === 'health' && userIsAdmin && (
+          <SystemHealthTab onAlert={setAlert} onNavigateTab={changeTab} />
         )}
 
         {/* ====== PROFILE MODAL ====== */}

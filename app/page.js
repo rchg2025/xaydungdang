@@ -17,6 +17,8 @@ import { formatDateDDMMYYYY, getVNYear } from './lib/dateUtils';
 export default function HomePage() {
   const [query, setQuery] = useState('');
   const [chiBo, setChiBo] = useState('');
+  const [last4Cccd, setLast4Cccd] = useState('');
+  const [searchError, setSearchError] = useState('');
   const [chiBoList, setChiBoList] = useState([]);
   const [results, setResults] = useState([]);
   const [page, setPage] = useState(1);
@@ -74,11 +76,12 @@ export default function HomePage() {
     }
   };
 
-  const runSearch = async (searchQuery, searchChiBo) => {
+  const runSearch = async (searchQuery, searchChiBo, searchLast4 = last4Cccd) => {
     if (!searchQuery.trim() && !searchChiBo.trim()) return;
     setIsSearching(true);
+    setSearchError('');
     try {
-      const found = await searchApplicantsAPI(searchQuery, searchChiBo);
+      const found = await searchApplicantsAPI(searchQuery, searchChiBo, searchLast4);
 
       const sorted = [...found].sort((a, b) => {
         const isCompletedA = a.quyTrinh?.length > 0 && a.quyTrinh.every(s => s.trangThai === 'da_nhan_phan_hoi');
@@ -100,7 +103,9 @@ export default function HomePage() {
       setSearched(true);
       setExpandedId(sorted.length === 1 ? sorted[0].id : null);
     } catch (err) {
-      console.error(err);
+      setSearchError(err?.message || 'Không thể tra cứu hồ sơ.');
+      setResults([]);
+      setSearched(false);
     } finally {
       setIsSearching(false);
     }
@@ -108,13 +113,13 @@ export default function HomePage() {
 
   const handleSearch = async (e) => {
     e.preventDefault();
-    await runSearch(query, chiBo);
+    await runSearch(query, chiBo, last4Cccd);
   };
 
   const handleQuickSearchChiBo = async (chiBoName) => {
     setQuery('');
     setChiBo(chiBoName);
-    await runSearch('', chiBoName);
+    await runSearch('', chiBoName, last4Cccd);
     const el = document.getElementById('search-section');
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
@@ -122,6 +127,8 @@ export default function HomePage() {
   const handleReset = () => {
     setQuery('');
     setChiBo('');
+    setLast4Cccd('');
+    setSearchError('');
     setResults([]);
     setPage(1);
     setSearched(false);
@@ -229,7 +236,30 @@ export default function HomePage() {
                 placeholder="Nhập hoặc chọn chi bộ (có dấu / không dấu)..."
               />
             </div>
+            {(stats?.publicSecurity?.requireLast4 || searchError) && (
+              <div className="search-field">
+                <label htmlFor="search-last4">🔒 4 số cuối CCCD (Xác minh)</label>
+                <div className="search-input-wrap">
+                  <input
+                    id="search-last4"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={4}
+                    placeholder="VD: 1234"
+                    value={last4Cccd}
+                    onChange={(e) => setLast4Cccd(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                  />
+                </div>
+              </div>
+            )}
           </div>
+
+          {searchError && (
+            <div className="alert alert-warning" style={{ marginTop: '10px', marginBottom: 0 }}>
+              <span>🔒</span>
+              <span>{searchError}</span>
+            </div>
+          )}
 
           {/* Action buttons */}
           <div className="search-actions">
@@ -327,7 +357,17 @@ export default function HomePage() {
                       <div className="applicant-info">
                         <div className="applicant-info-item">
                           <span className="applicant-info-label">Số Căn cước</span>
-                          <span className="applicant-info-value">{applicant.cccd || 'Chưa cập nhật'}</span>
+                          <span className="applicant-info-value">
+                            {applicant.cccd || 'Chưa cập nhật'}
+                            {applicant.cccd && String(applicant.cccd).includes('•') && (
+                              <span
+                                title="Hệ thống che một phần số CCCD trên trang công khai để bảo vệ dữ liệu cá nhân"
+                                style={{ marginLeft: '6px', fontSize: '11px', color: 'var(--color-text-muted)' }}
+                              >
+                                🔒
+                              </span>
+                            )}
+                          </span>
                         </div>
                         <div className="applicant-info-item">
                           <span className="applicant-info-label">Ngày sinh</span>
