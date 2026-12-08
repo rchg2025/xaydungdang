@@ -254,7 +254,14 @@ export function buildQuickZaloReminderPayload(applicant, processTemplates = []) 
   );
   const sla = getStepSlaInfo(applicant, templateSlaMap);
   const docComp = evaluateApplicantDocCompleteness(applicant, processTemplates);
-  const missingLabels = docComp.missingDocs.slice(0, 4).map((d) => `${d.label} (B${d.soThuTu})`);
+  const allMissingDocs = Array.isArray(docComp?.missingDocs) ? docComp.missingDocs : [];
+  const prioritizedMissing = activeStep
+    ? [
+        ...allMissingDocs.filter((d) => d.soThuTu === activeStep.soThuTu),
+        ...allMissingDocs.filter((d) => d.soThuTu !== activeStep.soThuTu),
+      ]
+    : allMissingDocs;
+  const missingLabels = prioritizedMissing.slice(0, 4).map((d) => `${d.label} (B${d.soThuTu})`);
 
   const lines = [
     `Hồ sơ: ${applicant?.hoTen || ''}`,

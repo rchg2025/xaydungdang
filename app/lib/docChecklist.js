@@ -76,6 +76,7 @@ export function evaluateApplicantDocCompleteness(applicant, processTemplates = [
   );
 
   const byStep = new Map();
+  const missingDocs = [];
   let totalRequired = 0;
   let totalCompleted = 0;
 
@@ -84,12 +85,21 @@ export function evaluateApplicantDocCompleteness(applicant, processTemplates = [
     byStep.set(stepNum, res);
     totalRequired += res.total;
     totalCompleted += res.completed;
+    res.missingTypes.forEach((type, idx) => {
+      missingDocs.push({
+        soThuTu: stepNum,
+        type,
+        label: res.missingLabels[idx] || DOCUMENT_TYPE_LABELS[type] || type,
+      });
+    });
   }
+  missingDocs.sort((a, b) => a.soThuTu - b.soThuTu);
 
   return {
     totalRequired,
     totalCompleted,
     missingCount: Math.max(0, totalRequired - totalCompleted),
     byStep,
+    missingDocs,
   };
 }
