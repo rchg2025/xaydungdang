@@ -244,3 +244,24 @@ model StepChangeRequest {
   @@index([applicantId])
   @@index([status, chiBoDangBo])
 }
+
+model NotificationLog {
+  id            String   @id @default(cuid())
+  channel       String   // email | zalo | telegram
+  recipient     String
+  recipientName String?  @default("")
+  eventType     String   @default("general")
+  subject       String?  @default("")
+  message       String
+  applicantId   String?  @default("")
+  chiBoDangBo   String?  @default("")
+  status        String   @default("success") // success | failed
+  errorMessage  String?  @default("")
+  actorName     String?  @default("")
+  createdAt     DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([channel, createdAt])
+  @@index([status, createdAt])
+  @@index([applicantId])
+}

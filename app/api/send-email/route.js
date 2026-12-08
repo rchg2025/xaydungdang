@@ -7,11 +7,14 @@ import nodemailer from 'nodemailer';
 import prisma from '../../lib/prisma';
 import { getVNYear } from '../../lib/dateUtils';
 import { renderUnifiedSystemEmailHtml } from '../../lib/emailHtmlTemplate';
+import { resolveActor } from '../../lib/auditLog';
+import { recordNotificationLog } from '../../lib/notificationLogger';
 
 export async function POST(request) {
   try {
     const body = await request.json();
-    const { to, toName, subject, message } = body;
+    const { to, toName, subject, message, applicantId, chiBoDangBo, eventType } = body;
+    const actor = await resolveActor(request);
 
     // Validate
     if (!to || !subject || !message) {
@@ -60,7 +63,37 @@ export async function POST(request) {
       }),
     };
 
-    await transporter.sendMail(mailOptions);
+    try {
+      await transporter.sendMail(mailOptions);
+    } catch (sendErr) {
+      await recordNotificationLog({
+        channel: 'email',
+        recipient: to,
+        recipientName: toName || to,
+        eventType: eventType || 'manual_email',
+        subject,
+        message,
+        applicantId: applicantId || null,
+        chiBoDangBo: chiBoDangBo || '',
+        status: 'failed',
+        errorMessage: sendErr.message || 'Lỗi gửi email',
+        actorName: actor?.actorName || 'Hệ thống',
+      });
+      throw sendErr;
+    }
+
+    await recordNotificationLog({
+      channel: 'email',
+      recipient: to,
+      recipientName: toName || to,
+      eventType: eventType || 'manual_email',
+      subject,
+      message,
+      applicantId: applicantId || null,
+      chiBoDangBo: chiBoDangBo || '',
+      status: 'success',
+      actorName: actor?.actorName || 'Hệ thống',
+    });
 
     return Response.json({ success: true, message: `Email đã gửi đến ${to}` });
   } catch (err) {

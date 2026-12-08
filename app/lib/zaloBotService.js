@@ -5,8 +5,16 @@
 
 import crypto from 'crypto';
 import prisma from './prisma';
-import { STATUS_LABELS } from './constants';
-import { getVNDateString, getVNDateTimeString } from './dateUtils';
+import { STATUS_LABELS, STATUSES } from './constants';
+import {
+  getEffectiveExpiryDate,
+  getProbationMeta,
+  getVNDateString,
+  getVNDateTimeString,
+} from './dateUtils';
+import { computeApplicantDashboardStats, getApplicantStatus } from './applicantFilters';
+import { buildNotificationDigest } from './notificationService';
+import { recordNotificationLog } from './notificationLogger';
 
 const ZALO_BOT_API_BASE = 'https://bot-api.zaloplatforms.com';
 const PUBLIC_PORTAL_URL = 'https://xaydungdang.phuongchanhhung.vn';
@@ -433,6 +441,21 @@ export function formatZaloStatusMessage({
     return lines.join('\n');
   }
 
+  if (type === 'applicant_approval') {
+    const approved = Boolean(step?.approved);
+    const lines = [
+      approved ? '✅ HỒ SƠ ĐÃ ĐƯỢC DUYỆT TIẾP NHẬN' : '❌ HỒ SƠ KHÔNG ĐƯỢC DUYỆT',
+      `• Họ tên: ${name}`,
+      `• Đơn vị: ${unit}`,
+      `• Kết quả: ${approved ? 'Đã duyệt — Kích hoạt quy trình theo dõi' : 'Từ chối tiếp nhận'}`,
+      actorName ? `• Cán bộ xử lý: ${actorName}` : '',
+      !approved && note ? `• Lý do: ${note}` : '',
+      `• Thời gian: ${when}`,
+      `🔗 ${PUBLIC_PORTAL_URL}/admin#applicants`,
+    ].filter(Boolean);
+    return lines.join('\n');
+  }
+
   return note || `Thông báo từ Hệ thống Xây dựng Đảng (${getVNDateString()})`;
 }
 
@@ -447,6 +470,7 @@ export async function notifyZaloStatusEvent(event) {
     const unitName = event.type === 'bulk_step_update' ? '' : event.applicant?.chiBoDangBo || '';
     const includeApplicant =
       event.type === 'step_update' ||
+      event.type === 'applicant_approval' ||
       (event.type === 'step_request_reviewed' && event.step?.decision === 'approve');
     let applicantChatId = includeApplicant ? String(event.applicant?.zaloChatId || '').trim() : '';
 
@@ -469,14 +493,40 @@ export async function notifyZaloStatusEvent(event) {
       return { sent: 0, skipped: true };
     }
 
+    const firstLine = message.split('\n')[0] || 'Thông báo Zalo Bot';
     let sent = 0;
     const errors = [];
     for (const chatId of uniqueTargets) {
       try {
         await sendZaloBotMessage(cfg.botToken, chatId, message);
         sent += 1;
+        await recordNotificationLog({
+          channel: 'zalo',
+          recipient: chatId,
+          recipientName: event.applicant?.hoTen || unitName || 'Zalo Bot',
+          eventType: event.type || 'status_event',
+          subject: firstLine,
+          message,
+          applicantId: event.applicant?.id || '',
+          chiBoDangBo: unitName,
+          status: 'success',
+          actorName: event.actorName || '',
+        });
       } catch (err) {
         errors.push(`${chatId}: ${err.message}`);
+        await recordNotificationLog({
+          channel: 'zalo',
+          recipient: chatId,
+          recipientName: event.applicant?.hoTen || unitName || 'Zalo Bot',
+          eventType: event.type || 'status_event',
+          subject: firstLine,
+          message,
+          applicantId: event.applicant?.id || '',
+          chiBoDangBo: unitName,
+          status: 'failed',
+          errorMessage: err.message,
+          actorName: event.actorName || '',
+        });
       }
     }
     return { sent, errors };
@@ -517,4 +567,273 @@ export function formatZaloDigestMessage(scopeLabel, unitName, items, todayStr) {
 
   lines.push('', `🔗 Xem hệ thống: ${PUBLIC_PORTAL_URL}/admin`);
   return lines.join('\n');
+}
+
+function formatApplicantSummaryLine(a, idx = null) {
+  const ordered = [...(a.quyTrinh || [])].sort((x, y) => (x.soThuTu || 0) - (y.soThuTu || 0));
+  const doneCount = ordered.filter((s) => s.trangThai === STATUSES.DA_NHAN_PHAN_HOI).length;
+  const current =
+    ordered.find((s) => s.trangThai === STATUSES.HUY_HO_SO) ||
+    ordered.find((s) => s.trangThai !== STATUSES.DA_NHAN_PHAN_HOI) ||
+    ordered[ordered.length - 1];
+  const approvalLabel =
+    a.trangThaiDuyet === 'cho_duyet'
+      ? '⏳ Chờ duyệt'
+      : a.trangThaiDuyet === 'tu_choi'
+      ? '❌ Từ chối'
+      : '✅ Đã duyệt';
+  const stepText = current
+    ? `Bước ${current.soThuTu}/${ordered.length} (${current.tenQuyTrinh} · ${STATUS_LABELS[current.trangThai] || current.trangThai})`
+    : `${doneCount}/${ordered.length}`;
+  const effExp = getEffectiveExpiryDate(a);
+  const pm = getProbationMeta(a);
+
+  const prefix = idx !== null ? `${idx + 1}. ` : '';
+  const parts = [
+    `${prefix}${a.hoTen} — ${a.chiBoDangBo}`,
+    `   • Trạng thái: ${approvalLabel}`,
+    `   • Tiến độ: ${stepText}`,
+  ];
+  if (effExp) parts.push(`   • Hạn Nhận thức Đảng: ${effExp}`);
+  if (pm?.dueDate) parts.push(`   • Dự bị → Chính thức: ${pm.dueDate}`);
+  return parts.join('\n');
+}
+
+export async function resolveZaloChatScope(chatId) {
+  const cleanChatId = String(chatId || '').trim();
+  if (!cleanChatId) return { roleScope: 'unlinked' };
+
+  const cfg = await getZaloConfigMap();
+  const [users, chiBos, ownApplicants] = await Promise.all([
+    prisma.user.findMany({
+      where: { active: true, zaloChatId: cleanChatId },
+      select: { id: true, hoTen: true, role: true, chiBoDangBo: true },
+    }),
+    prisma.chiBo.findMany({
+      where: { zaloChatId: cleanChatId },
+      select: { id: true, ten: true },
+    }),
+    prisma.applicant.findMany({
+      where: { deletedAt: null, zaloChatId: cleanChatId },
+      include: { quyTrinh: { orderBy: { soThuTu: 'asc' } } },
+    }),
+  ]);
+
+  const isAdmin =
+    (cfg.adminChatId && cfg.adminChatId === cleanChatId) ||
+    users.some((u) => u.role === 'admin' || u.role === 'bien_tap_vien');
+
+  if (isAdmin) {
+    return {
+      roleScope: 'admin',
+      label: users[0]?.hoTen || 'Quản trị / Ban Xây dựng Đảng',
+      allowedChiBos: null,
+      ownApplicants,
+    };
+  }
+
+  const unitNames = new Set();
+  for (const u of users) {
+    if (u.role === 'thanh_vien' && u.chiBoDangBo) unitNames.add(u.chiBoDangBo);
+  }
+  for (const c of chiBos) {
+    if (c.ten) unitNames.add(c.ten);
+  }
+
+  if (unitNames.size > 0) {
+    return {
+      roleScope: 'unit',
+      label: Array.from(unitNames).join(', '),
+      allowedChiBos: Array.from(unitNames),
+      ownApplicants,
+    };
+  }
+
+  if (ownApplicants.length > 0) {
+    return {
+      roleScope: 'applicant',
+      label: ownApplicants.map((a) => a.hoTen).join(', '),
+      allowedChiBos: [],
+      ownApplicants,
+    };
+  }
+
+  return { roleScope: 'unlinked' };
+}
+
+export async function handleZaloBotCommand({ chatId, text, displayName = '', botToken }) {
+  const cleanText = String(text || '').trim();
+  if (!cleanText || !chatId || !botToken) return false;
+
+  const lower = cleanText.toLowerCase();
+  const isLookup =
+    lower === '/tracuu' ||
+    lower.startsWith('/tracuu ') ||
+    lower === '/trangthai' ||
+    lower.startsWith('/trangthai ') ||
+    lower === '/hoso' ||
+    lower.startsWith('/hoso ');
+  const isOverdue = lower === '/quahan' || lower === '/canhbao';
+  const isStats = lower === '/thongke';
+
+  if (!isLookup && !isOverdue && !isStats) {
+    return false;
+  }
+
+  const scope = await resolveZaloChatScope(chatId);
+  if (scope.roleScope === 'unlinked') {
+    await sendZaloBotMessage(
+      botToken,
+      chatId,
+      [
+        `⚠️ Tài khoản Zalo của bạn chưa được liên kết với Thành viên, Chi bộ hoặc Quần chúng nào.`,
+        `👉 Hãy nhắn chính Số điện thoại của bạn (VD: 0901234567) vào đây để liên kết trước khi tra cứu.`,
+        `💬 Hoặc Chat ID của bạn: ${chatId}`,
+      ].join('\n')
+    ).catch(() => {});
+    return true;
+  }
+
+  if (isLookup) {
+    if (scope.roleScope === 'applicant') {
+      const blocks = scope.ownApplicants.map((a, idx) => formatApplicantSummaryLine(a, scope.ownApplicants.length > 1 ? idx : null));
+      await sendZaloBotMessage(
+        botToken,
+        chatId,
+        [
+          '🔍 THÔNG TIN TIẾN ĐỘ HỒ SƠ CỦA BẠN',
+          '',
+          blocks.join('\n\n'),
+          '',
+          `🔗 Tra cứu chi tiết tại: ${PUBLIC_PORTAL_URL}`,
+        ].join('\n')
+      ).catch(() => {});
+      return true;
+    }
+
+    const keyword = cleanText.replace(/^\/(tracuu|trangthai|hoso)\s*/i, '').trim().toLowerCase();
+    const whereClause =
+      scope.roleScope === 'unit'
+        ? { deletedAt: null, chiBoDangBo: { in: scope.allowedChiBos } }
+        : { deletedAt: null };
+
+    const allScoped = await prisma.applicant.findMany({
+      where: whereClause,
+      include: { quyTrinh: { orderBy: { soThuTu: 'asc' } } },
+      orderBy: { updatedAt: 'desc' },
+    });
+
+    const matches = keyword
+      ? allScoped.filter(
+          (a) =>
+            (a.hoTen || '').toLowerCase().includes(keyword) ||
+            (a.cccd || '').toLowerCase().includes(keyword) ||
+            (a.chiBoDangBo || '').toLowerCase().includes(keyword)
+        )
+      : allScoped.filter((a) => getApplicantStatus(a) !== 'hoan_thanh');
+
+    if (matches.length === 0) {
+      await sendZaloBotMessage(
+        botToken,
+        chatId,
+        keyword
+          ? `🔎 Không tìm thấy hồ sơ nào khớp "${keyword}" trong phạm vi quản lý (${scope.roleScope === 'unit' ? scope.label : 'Toàn Đảng bộ'}).`
+          : `✅ Hiện không có hồ sơ đang xử lý nào trong phạm vi ${scope.label}.`
+      ).catch(() => {});
+      return true;
+    }
+
+    const header = keyword
+      ? `🔍 KẾT QUẢ TRA CỨU "${keyword}" (${matches.length} hồ sơ)`
+      : `📋 HỒ SƠ ĐANG XỬ LÝ — ${scope.roleScope === 'unit' ? scope.label : 'TOÀN ĐẢNG BỘ'} (${matches.length})`;
+    const bodyBlocks = matches.slice(0, 5).map((a, idx) => formatApplicantSummaryLine(a, idx));
+    const tail = matches.length > 5
+      ? `\n... còn ${matches.length - 5} hồ sơ khác. Gõ "/tracuu <Họ tên>" để lọc chính xác hơn.`
+      : '';
+
+    await sendZaloBotMessage(
+      botToken,
+      chatId,
+      `${header}\n\n${bodyBlocks.join('\n\n')}${tail}\n\n🔗 ${PUBLIC_PORTAL_URL}/admin`
+    ).catch(() => {});
+    return true;
+  }
+
+  if (isOverdue) {
+    const [scopedApplicants, templates] = await Promise.all([
+      scope.roleScope === 'applicant'
+        ? Promise.resolve(scope.ownApplicants)
+        : prisma.applicant.findMany({
+            where:
+              scope.roleScope === 'unit'
+                ? { deletedAt: null, chiBoDangBo: { in: scope.allowedChiBos } }
+                : { deletedAt: null },
+            include: { quyTrinh: { orderBy: { soThuTu: 'asc' } } },
+          }),
+      prisma.processTemplate.findMany({ orderBy: { soThuTu: 'asc' } }),
+    ]);
+
+    const digest = buildNotificationDigest({
+      applicants: scopedApplicants,
+      templates,
+      includeApprovals: scope.roleScope !== 'applicant',
+    });
+
+    if (digest.totalAlerts === 0) {
+      await sendZaloBotMessage(
+        botToken,
+        chatId,
+        `✅ Tuyệt vời! Không có hồ sơ nào quá hạn SLA, sắp hết hạn Nhận thức Đảng hay dự bị 12 tháng trong phạm vi ${scope.label}.`
+      ).catch(() => {});
+      return true;
+    }
+
+    const msg = formatZaloDigestMessage(
+      scope.roleScope === 'admin' ? 'Toàn Đảng bộ' : scope.label,
+      scope.roleScope === 'unit' ? scope.label : '',
+      digest.items,
+      getVNDateString()
+    );
+    await sendZaloBotMessage(botToken, chatId, msg).catch(() => {});
+    return true;
+  }
+
+  if (isStats) {
+    if (scope.roleScope === 'applicant') {
+      await sendZaloBotMessage(
+        botToken,
+        chatId,
+        'ℹ️ Bạn đang liên kết với tư cách Quần chúng. Vui lòng nhắn /tracuu để xem chi tiết tiến độ hồ sơ của bạn.'
+      ).catch(() => {});
+      return true;
+    }
+
+    const [scopedApplicants, templates] = await Promise.all([
+      prisma.applicant.findMany({
+        where:
+          scope.roleScope === 'unit'
+            ? { deletedAt: null, chiBoDangBo: { in: scope.allowedChiBos } }
+            : { deletedAt: null },
+        include: { quyTrinh: { orderBy: { soThuTu: 'asc' } } },
+      }),
+      prisma.processTemplate.findMany({ orderBy: { soThuTu: 'asc' } }),
+    ]);
+
+    const st = computeApplicantDashboardStats(scopedApplicants, templates);
+    const lines = [
+      `📊 THỐNG KÊ TIẾN ĐỘ — ${scope.roleScope === 'admin' ? 'TOÀN ĐẢNG BỘ' : scope.label}`,
+      `• Tổng số hồ sơ: ${st.tongSo}`,
+      `• Đang xử lý: ${st.dangXuLy}`,
+      `• Đã hoàn thành: ${st.daHoanThanh}`,
+      `• Chờ xử lý: ${st.choXuLy}`,
+      `• Đã hủy / từ chối: ${st.daHuy}`,
+      `• Tiến độ trung bình: ${st.avgProgress || 0}%`,
+      `• Đã học Nhận thức Đảng: ${st.hocNhanThuc?.daHoc || 0}/${st.tongSo}`,
+      `🔗 Xem biểu đồ chi tiết: ${PUBLIC_PORTAL_URL}/admin`,
+    ];
+    await sendZaloBotMessage(botToken, chatId, lines.join('\n')).catch(() => {});
+    return true;
+  }
+
+  return false;
 }

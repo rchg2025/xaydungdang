@@ -7,6 +7,7 @@ import {
   getZaloConfigMap,
   sendZaloBotMessage,
 } from '../../../lib/zaloBotService';
+import { recordNotificationLog } from '../../../lib/notificationLogger';
 
 export async function POST(request) {
   try {
@@ -86,8 +87,43 @@ export async function POST(request) {
     }
 
     const formattedText = subject ? `📌 ${subject}\n\n${message}` : message;
+    let sentCount = 0;
+    const sendErrors = [];
     for (const cid of targetIds) {
-      await sendZaloBotMessage(cfg.botToken, cid, formattedText);
+      try {
+        await sendZaloBotMessage(cfg.botToken, cid, formattedText);
+        sentCount += 1;
+        await recordNotificationLog({
+          channel: 'zalo',
+          recipient: cid,
+          recipientName: applicant?.hoTen || 'Chi bộ',
+          eventType: 'direct_notice',
+          subject: subject || 'Thông báo nhắc Chi bộ qua Zalo',
+          message: formattedText,
+          applicantId: applicant?.id || '',
+          chiBoDangBo: applicant?.chiBoDangBo || '',
+          status: 'success',
+          actorName: actor.actorName || '',
+        });
+      } catch (sendErr) {
+        sendErrors.push(sendErr.message);
+        await recordNotificationLog({
+          channel: 'zalo',
+          recipient: cid,
+          recipientName: applicant?.hoTen || 'Chi bộ',
+          eventType: 'direct_notice',
+          subject: subject || 'Thông báo nhắc Chi bộ qua Zalo',
+          message: formattedText,
+          applicantId: applicant?.id || '',
+          chiBoDangBo: applicant?.chiBoDangBo || '',
+          status: 'failed',
+          errorMessage: sendErr.message,
+          actorName: actor.actorName || '',
+        });
+      }
+    }
+    if (sentCount === 0 && sendErrors.length > 0) {
+      throw new Error(sendErrors[0]);
     }
 
     await recordAuditLog({

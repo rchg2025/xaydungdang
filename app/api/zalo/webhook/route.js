@@ -3,6 +3,7 @@ export const dynamic = 'force-dynamic';
 
 import {
   getZaloConfigMap,
+  handleZaloBotCommand,
   linkChatIdByPhone,
   recordRecentZaloChat,
   sendZaloBotMessage,
@@ -81,15 +82,27 @@ export async function POST(request) {
           '🏛️ HỆ THỐNG XÂY DỰNG ĐẢNG — PHƯỜNG CHÁNH HƯNG',
           `👋 Xin chào${displayName ? ` ${displayName}` : ''}!`,
           '',
-          '📌 Cách liên kết nhanh theo Số điện thoại:',
-          '👉 Nhắn trực tiếp Số điện thoại đã khai báo của bạn (VD: 0901234567) vào đây để Bot tự động liên kết với Thành viên, Chi bộ hoặc Quần chúng có hồ sơ liên quan.',
+          '📌 Cách liên kết theo Số điện thoại:',
+          '👉 Nhắn SĐT của bạn (VD: 0901234567) để Bot tự gắn với tài khoản Thành viên, Chi bộ hoặc Quần chúng liên quan.',
           '',
-          `💬 Hoặc dùng mã Chat ID của bạn:`,
-          `${chatId}`,
+          '⚡ Các lệnh tra cứu 2 chiều sau khi liên kết:',
+          '• /tracuu [Tên hoặc CCCD] — Xem tiến độ hồ sơ',
+          '• /quahan — Xem cảnh báo SLA, dự bị, hạn NTĐ',
+          '• /thongke — Xem thống kê tổng hợp đơn vị',
+          '• /id — Xem mã Chat ID',
+          '',
+          `💬 Chat ID của bạn: ${chatId}`,
         ].join('\n');
 
         await sendZaloBotMessage(cfg.botToken, chatId, reply).catch((err) => {
           console.warn('[Zalo Webhook] reply error:', err.message);
+        });
+      } else {
+        await handleZaloBotCommand({
+          chatId,
+          text,
+          displayName,
+          botToken: cfg.botToken,
         });
       }
     }

@@ -3,6 +3,7 @@ import prisma from '../../../../lib/prisma';
 import { normalizeDateInput, calculateExpiryDate, calculateProbationEndDate } from '../../../../lib/dateUtils';
 import { resolveActor, diffFields, recordAuditLog } from '../../../../lib/auditLog';
 import { ensureChiBoExists } from '../../../../lib/chiBoSync';
+import { notifyZaloStatusEvent } from '../../../../lib/zaloBotService';
 
 const APPLICANT_FIELD_LABELS = {
   hoTen: 'Họ và Tên',
@@ -153,29 +154,43 @@ export async function PUT(request, { params }) {
 
     // Check if trangThaiDuyet changed
     if (updateData.trangThaiDuyet && updateData.trangThaiDuyet !== existing.trangThaiDuyet) {
-      if (applicant.nguoiTaoEmail) {
-        const isApproved = updateData.trangThaiDuyet === 'da_duyet';
-        const isRejected = updateData.trangThaiDuyet === 'tu_choi';
-        
-        if (isApproved || isRejected) {
+      const isApproved = updateData.trangThaiDuyet === 'da_duyet';
+      const isRejected = updateData.trangThaiDuyet === 'tu_choi';
+
+      if (isApproved || isRejected) {
+        notifyZaloStatusEvent({
+          type: 'applicant_approval',
+          applicant,
+          step: { approved: isApproved },
+          actorName: actor.actorName || '',
+          note: updateData.lyDoTuChoi || '',
+        }).catch(() => {});
+
+        if (applicant.nguoiTaoEmail) {
           const statusText = isApproved ? 'ĐÃ ĐƯỢC DUYỆT' : 'BỊ TỪ CHỐI';
-          const subject = `[Cập Nhật] Hồ sơ quần chúng: ${applicant.hoTen} ${statusText}`;
-          let message = `Hồ sơ quần chúng bạn tạo đã được cập nhật trạng thái mới.
-
-Thông tin hồ sơ:
-- Họ tên: ${applicant.hoTen}
-- Số Căn cước: ${applicant.cccd || 'Chưa cập nhật'}
-- Chi bộ/Đảng bộ: ${applicant.chiBoDangBo}
-
-Kết quả: ${statusText}`;
-
+          const subject = `[Thông báo Duyệt hồ sơ] ${applicant.hoTen} — ${statusText}`;
+          const messageLines = [
+            `Kính gửi ${applicant.chiBoDangBo},`,
+            '',
+            'Ban Xây dựng Đảng - Đảng bộ Phường Chánh Hưng, TP. Hồ Chí Minh xin thông báo kết quả tiếp nhận hồ sơ quần chúng:',
+            '',
+            `- Họ tên: ${applicant.hoTen}`,
+            `- Số CCCD: ${applicant.cccd || 'Chưa cập nhật'}`,
+            `- Chi bộ/Đảng bộ: ${applicant.chiBoDangBo}`,
+            `- Kết quả duyệt: ${statusText}`,
+          ];
           if (isRejected && updateData.lyDoTuChoi) {
-            message += `\nLý do từ chối: ${updateData.lyDoTuChoi}`;
+            messageLines.push(`- Lý do: ${updateData.lyDoTuChoi}`);
           }
+          messageLines.push(
+            '',
+            `Vui lòng truy cập hệ thống tại ${request.nextUrl.origin}/admin#applicants để kiểm tra chi tiết.`,
+            '',
+            'Trân trọng,',
+            actor.actorName || 'Ban Xây dựng Đảng - Đảng bộ Phường Chánh Hưng'
+          );
 
-          message += `\n\nVui lòng đăng nhập vào hệ thống để kiểm tra: ${request.nextUrl.origin}/admin#applicants`;
-
-          sendEmailAlert(request, applicant.nguoiTaoEmail, subject, message); // Async call
+          sendEmailAlert(request, applicant.nguoiTaoEmail, subject, messageLines.join('\n'));
         }
       }
     }

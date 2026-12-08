@@ -11,6 +11,8 @@ import {
   registerZaloWebhookAPI,
   deleteZaloWebhookAPI,
   dispatchAlertsNowAPI,
+  fetchNotificationLogsAPI,
+  retryNotificationLogAPI,
 } from '../lib/apiClient';
 import { getVNDateTimeString } from '../lib/dateUtils';
 import SmartCombobox from './SmartCombobox';
@@ -45,6 +47,11 @@ export default function AlertConfigTab({ onAlert }) {
   const [zaloLinked, setZaloLinked] = useState({ members: [], chiBos: [], applicants: [] });
   const [sendingNow, setSendingNow] = useState(false);
   const [preview, setPreview] = useState({ totalAlerts: 0, counts: {} });
+  const [logs, setLogs] = useState([]);
+  const [logsLoading, setLogsLoading] = useState(false);
+  const [logChannelFilter, setLogChannelFilter] = useState('all');
+  const [logStatusFilter, setLogStatusFilter] = useState('all');
+  const [retryingLogId, setRetryingLogId] = useState(null);
   const [form, setForm] = useState({
     ALERT_CRON_ENABLED: 'false',
     ALERT_CRON_WEEKDAY: '1',
@@ -92,9 +99,25 @@ export default function AlertConfigTab({ onAlert }) {
     }
   }, [onAlert]);
 
+  const loadLogs = useCallback(async (ch = logChannelFilter, st = logStatusFilter) => {
+    setLogsLoading(true);
+    try {
+      const res = await fetchNotificationLogsAPI({ channel: ch, status: st, limit: 60 });
+      setLogs(Array.isArray(res?.logs) ? res.logs : []);
+    } catch (err) {
+      onAlert?.({ type: 'error', message: err.message });
+    } finally {
+      setLogsLoading(false);
+    }
+  }, [logChannelFilter, logStatusFilter, onAlert]);
+
   useEffect(() => {
     loadConfig();
   }, [loadConfig]);
+
+  useEffect(() => {
+    loadLogs(logChannelFilter, logStatusFilter);
+  }, [loadLogs, logChannelFilter, logStatusFilter]);
 
   const handleSave = async (e) => {
     e.preventDefault();
@@ -103,6 +126,7 @@ export default function AlertConfigTab({ onAlert }) {
       await saveAlertConfigAPI(form);
       onAlert?.({ type: 'success', message: 'Đã lưu cấu hình lịch nhắc hạn Email & Telegram!' });
       await loadConfig();
+      await loadLogs(logChannelFilter, logStatusFilter);
     } catch (err) {
       onAlert?.({ type: 'error', message: err.message });
     } finally {
@@ -216,10 +240,25 @@ export default function AlertConfigTab({ onAlert }) {
         message: `Đã gửi nhắc hạn: ${r.totalAlerts || 0} cảnh báo (${r.emailsSent || 0} email, Telegram: ${r.telegramSent ? 'Đã gửi' : 'Tắt'}, Zalo: ${r.zaloSentCount || 0} tin)`,
       });
       await loadConfig();
+      await loadLogs(logChannelFilter, logStatusFilter);
     } catch (err) {
       onAlert?.({ type: 'error', message: err.message });
     } finally {
       setSendingNow(false);
+    }
+  };
+
+  const handleRetryLog = async (logItem) => {
+    setRetryingLogId(logItem.id);
+    try {
+      const res = await retryNotificationLogAPI(logItem.id);
+      onAlert?.({ type: 'success', message: res?.message || 'Đã gửi lại thông báo thành công!' });
+      await loadLogs(logChannelFilter, logStatusFilter);
+    } catch (err) {
+      onAlert?.({ type: 'error', message: err.message });
+      await loadLogs(logChannelFilter, logStatusFilter);
+    } finally {
+      setRetryingLogId(null);
     }
   };
 
@@ -630,6 +669,170 @@ export default function AlertConfigTab({ onAlert }) {
       <div className="danhmuc-info-note" style={{ marginTop: '1rem', flexDirection: 'column', alignItems: 'flex-start', gap: '6px' }}>
         <div style={{ fontWeight: 600 }}>🖥️ Lệnh Crontab kích hoạt trên máy chủ VPS (chạy mỗi 15 phút):</div>
         <code style={{ fontSize: '11px', wordBreak: 'break-all', userSelect: 'all' }}>{cronSnippet}</code>
+      </div>
+
+      {/* Persistent Notification Delivery Log */}
+      <div
+        style={{
+          marginTop: '1.25rem',
+          padding: '1rem',
+          borderRadius: '10px',
+          background: 'var(--color-bg-secondary)',
+          border: '1px solid var(--color-border)',
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '8px',
+            marginBottom: '0.75rem',
+          }}
+        >
+          <div>
+            <h4 style={{ margin: 0, fontSize: 'var(--text-sm)', fontWeight: 700 }}>
+              📜 Nhật ký gửi tin (Email / Zalo Bot / Telegram)
+            </h4>
+            <div style={{ fontSize: '11px', color: 'var(--color-text-muted)', marginTop: '2px' }}>
+              Theo dõi lịch sử gửi thông báo &amp; nhắc hạn tự động; cho phép gửi lại ngay các tin bị lỗi.
+            </div>
+          </div>
+          <button
+            type="button"
+            className="btn btn-sm btn-secondary"
+            onClick={() => loadLogs(logChannelFilter, logStatusFilter)}
+            disabled={logsLoading}
+          >
+            {logsLoading ? '⏳ Đang tải...' : '🔄 Làm mới nhật ký'}
+          </button>
+        </div>
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '0.75rem' }}>
+          {[
+            { value: 'all', label: 'Tất cả kênh' },
+            { value: 'zalo', label: '💬 Zalo' },
+            { value: 'email', label: '📧 Email' },
+            { value: 'telegram', label: '✈️ Telegram' },
+          ].map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              className={`btn btn-sm ${logChannelFilter === opt.value ? 'btn-primary' : 'btn-secondary'}`}
+              onClick={() => setLogChannelFilter(opt.value)}
+            >
+              {opt.label}
+            </button>
+          ))}
+          <span style={{ width: '1px', background: 'var(--color-border)', margin: '0 4px' }} />
+          {[
+            { value: 'all', label: 'Mọi trạng thái' },
+            { value: 'success', label: '✅ Thành công' },
+            { value: 'failed', label: '❌ Thất bại' },
+          ].map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              className={`btn btn-sm ${logStatusFilter === opt.value ? 'btn-primary' : 'btn-secondary'}`}
+              onClick={() => setLogStatusFilter(opt.value)}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+
+        {logsLoading ? (
+          <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', padding: '0.75rem 0' }}>
+            ⏳ Đang tải nhật ký gửi tin...
+          </div>
+        ) : logs.length === 0 ? (
+          <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', padding: '0.75rem 0' }}>
+            Chưa có bản ghi nhật ký gửi tin nào khớp bộ lọc hiện tại.
+          </div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '420px', overflowY: 'auto' }}>
+            {logs.map((item) => {
+              const isOk = item.status === 'success';
+              const channelLabel =
+                item.channel === 'zalo' ? '💬 Zalo' : item.channel === 'email' ? '📧 Email' : '✈️ Telegram';
+              return (
+                <div
+                  key={item.id}
+                  style={{
+                    padding: '9px 11px',
+                    borderRadius: '8px',
+                    background: 'var(--color-surface)',
+                    border: `1px solid ${isOk ? 'var(--color-border)' : 'rgba(220, 38, 38, 0.35)'}`,
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'flex-start',
+                    justifyContent: 'space-between',
+                    gap: '8px',
+                  }}
+                >
+                  <div style={{ flex: '1 1 260px', minWidth: 0 }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center', marginBottom: '4px' }}>
+                      <span className="status-badge status-da_gui">{channelLabel}</span>
+                      <span className={`status-badge ${isOk ? 'status-da_nhan_phan_hoi' : 'status-tu_choi'}`}>
+                        {isOk ? '✅ Thành công' : '❌ Thất bại'}
+                      </span>
+                      <span style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>
+                        {getVNDateTimeString(item.createdAt)}
+                      </span>
+                      {item.actorName && (
+                        <span style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>
+                          · Bởi: {item.actorName}
+                        </span>
+                      )}
+                    </div>
+                    <div style={{ fontSize: 'var(--text-xs)', fontWeight: 600, wordBreak: 'break-word' }}>
+                      {item.recipientName || item.recipient}{' '}
+                      <code style={{ fontWeight: 400, fontSize: '11px', wordBreak: 'break-all' }}>
+                        ({item.recipient})
+                      </code>
+                      {item.chiBoDangBo ? ` · ${item.chiBoDangBo}` : ''}
+                    </div>
+                    {item.subject && (
+                      <div style={{ fontSize: '11px', fontWeight: 600, marginTop: '2px', wordBreak: 'break-word' }}>
+                        {item.subject}
+                      </div>
+                    )}
+                    <div
+                      style={{
+                        fontSize: '11px',
+                        color: 'var(--color-text-muted)',
+                        marginTop: '3px',
+                        whiteSpace: 'pre-line',
+                        wordBreak: 'break-word',
+                        maxHeight: '56px',
+                        overflow: 'hidden',
+                      }}
+                    >
+                      {item.message}
+                    </div>
+                    {!isOk && item.errorMessage && (
+                      <div style={{ fontSize: '11px', color: 'var(--color-danger, #dc2626)', marginTop: '4px', wordBreak: 'break-word' }}>
+                        ⚠️ Lỗi: {item.errorMessage}
+                      </div>
+                    )}
+                  </div>
+                  {!isOk && (
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-secondary"
+                      disabled={retryingLogId === item.id}
+                      onClick={() => handleRetryLog(item)}
+                      style={{ flexShrink: 0 }}
+                    >
+                      {retryingLogId === item.id ? '⏳ Đang gửi...' : '↻ Gửi lại'}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );

@@ -11,6 +11,7 @@ import { recordAuditLog } from './auditLog';
 import { DEFAULT_EMAIL_TEMPLATES, processTemplateData } from './emailTemplateStore';
 import { escapeHtml, renderUnifiedSystemEmailHtml } from './emailHtmlTemplate';
 import { formatZaloDigestMessage, sendZaloBotMessage } from './zaloBotService';
+import { recordNotificationLog } from './notificationLogger';
 
 export const DEFAULT_ALERT_CONFIG = {
   ALERT_CRON_ENABLED: 'false',
@@ -246,18 +247,41 @@ export async function dispatchAutomatedAlerts({ actor = null, forceTelegramTest 
     return summary;
   }
 
+  const actorName = actor?.actorName || 'Cron Nhắc hạn';
+
   // 1. Send Telegram if enabled
   if (settings.ALERT_TELEGRAM_ENABLED === 'true' && settings.TELEGRAM_CONFIGURED) {
+    const msg = formatTelegramSummary(digest, todayStr);
     try {
-      const msg = formatTelegramSummary(digest, todayStr);
       await sendTelegramAlertMessage(
         settings.ALERT_TELEGRAM_BOT_TOKEN,
         settings.ALERT_TELEGRAM_CHAT_ID,
         msg
       );
       summary.telegramSent = true;
+      await recordNotificationLog({
+        channel: 'telegram',
+        recipient: settings.ALERT_TELEGRAM_CHAT_ID,
+        recipientName: 'Telegram Ban Xây dựng Đảng',
+        eventType: 'cron_digest',
+        subject: `Nhắc hạn Telegram (${todayStr})`,
+        message: msg,
+        status: 'success',
+        actorName,
+      });
     } catch (err) {
       summary.telegramError = err.message;
+      await recordNotificationLog({
+        channel: 'telegram',
+        recipient: settings.ALERT_TELEGRAM_CHAT_ID,
+        recipientName: 'Telegram Ban Xây dựng Đảng',
+        eventType: 'cron_digest',
+        subject: `Nhắc hạn Telegram (${todayStr})`,
+        message: msg,
+        status: 'failed',
+        errorMessage: err.message,
+        actorName,
+      });
     }
   }
 
@@ -305,8 +329,31 @@ export async function dispatchAutomatedAlerts({ actor = null, forceTelegramTest 
           await sendZaloBotMessage(zaloToken, targetChatId, msg);
           sentZaloIds.add(targetChatId);
           summary.zaloSentCount += 1;
+          await recordNotificationLog({
+            channel: 'zalo',
+            recipient: targetChatId,
+            recipientName: chiBoName,
+            eventType: 'cron_digest',
+            subject: `Nhắc hạn Zalo Chi bộ ${chiBoName} (${todayStr})`,
+            message: msg,
+            chiBoDangBo: chiBoName,
+            status: 'success',
+            actorName,
+          });
         } catch (err) {
           summary.zaloErrors.push(`${chiBoName} (${targetChatId}): ${err.message}`);
+          await recordNotificationLog({
+            channel: 'zalo',
+            recipient: targetChatId,
+            recipientName: chiBoName,
+            eventType: 'cron_digest',
+            subject: `Nhắc hạn Zalo Chi bộ ${chiBoName} (${todayStr})`,
+            message: msg,
+            chiBoDangBo: chiBoName,
+            status: 'failed',
+            errorMessage: err.message,
+            actorName,
+          });
         }
       }
     }
@@ -319,8 +366,29 @@ export async function dispatchAutomatedAlerts({ actor = null, forceTelegramTest 
         await sendZaloBotMessage(zaloToken, adminZaloId, overallMsg);
         sentZaloIds.add(adminZaloId);
         summary.zaloSentCount += 1;
+        await recordNotificationLog({
+          channel: 'zalo',
+          recipient: adminZaloId,
+          recipientName: 'Ban Xây dựng Đảng',
+          eventType: 'cron_digest',
+          subject: `Nhắc hạn tổng hợp Zalo (${todayStr})`,
+          message: overallMsg,
+          status: 'success',
+          actorName,
+        });
       } catch (err) {
         summary.zaloErrors.push(`Admin Zalo (${adminZaloId}): ${err.message}`);
+        await recordNotificationLog({
+          channel: 'zalo',
+          recipient: adminZaloId,
+          recipientName: 'Ban Xây dựng Đảng',
+          eventType: 'cron_digest',
+          subject: `Nhắc hạn tổng hợp Zalo (${todayStr})`,
+          message: overallMsg,
+          status: 'failed',
+          errorMessage: err.message,
+          actorName,
+        });
       }
     }
 
@@ -338,13 +406,38 @@ export async function dispatchAutomatedAlerts({ actor = null, forceTelegramTest 
     }
     for (const [appChatId, appItems] of itemsByApplicantZalo.entries()) {
       if (sentZaloIds.has(appChatId)) continue;
+      const msg = formatZaloDigestMessage('Hồ sơ cá nhân', appItems[0]?.hoTen || 'Quần chúng', appItems, todayStr);
       try {
-        const msg = formatZaloDigestMessage('Hồ sơ cá nhân', appItems[0]?.hoTen || 'Quần chúng', appItems, todayStr);
         await sendZaloBotMessage(zaloToken, appChatId, msg);
         sentZaloIds.add(appChatId);
         summary.zaloSentCount += 1;
+        await recordNotificationLog({
+          channel: 'zalo',
+          recipient: appChatId,
+          recipientName: appItems[0]?.hoTen || 'Quần chúng',
+          eventType: 'cron_digest',
+          subject: `Nhắc hạn hồ sơ cá nhân (${todayStr})`,
+          message: msg,
+          applicantId: appItems[0]?.applicantId || null,
+          chiBoDangBo: appItems[0]?.chiBoDangBo || '',
+          status: 'success',
+          actorName,
+        });
       } catch (err) {
         summary.zaloErrors.push(`Quần chúng (${appChatId}): ${err.message}`);
+        await recordNotificationLog({
+          channel: 'zalo',
+          recipient: appChatId,
+          recipientName: appItems[0]?.hoTen || 'Quần chúng',
+          eventType: 'cron_digest',
+          subject: `Nhắc hạn hồ sơ cá nhân (${todayStr})`,
+          message: msg,
+          applicantId: appItems[0]?.applicantId || null,
+          chiBoDangBo: appItems[0]?.chiBoDangBo || '',
+          status: 'failed',
+          errorMessage: err.message,
+          actorName,
+        });
       }
     }
   }
@@ -375,14 +468,14 @@ export async function dispatchAutomatedAlerts({ actor = null, forceTelegramTest 
       for (const [chiBoName, unitItems] of byChiBo.entries()) {
         const to = chiBoEmailMap.get(chiBoName);
         if (!to || unitItems.length === 0) continue;
+        const mailPayload = buildDigestEmailPayload(
+          customAlertTemplate,
+          'Danh sách hồ sơ cần Chi bộ rà soát',
+          chiBoName,
+          unitItems,
+          todayStr
+        );
         try {
-          const mailPayload = buildDigestEmailPayload(
-            customAlertTemplate,
-            'Danh sách hồ sơ cần Chi bộ rà soát',
-            chiBoName,
-            unitItems,
-            todayStr
-          );
           await transporter.sendMail({
             from: `"${displayName}" <${gmailUser}>`,
             to,
@@ -391,8 +484,31 @@ export async function dispatchAutomatedAlerts({ actor = null, forceTelegramTest 
             html: mailPayload.html,
           });
           summary.emailsSent += 1;
+          await recordNotificationLog({
+            channel: 'email',
+            recipient: to,
+            recipientName: chiBoName,
+            eventType: 'cron_digest',
+            subject: mailPayload.subject,
+            message: mailPayload.text,
+            chiBoDangBo: chiBoName,
+            status: 'success',
+            actorName,
+          });
         } catch (err) {
           summary.emailErrors.push(`${chiBoName}: ${err.message}`);
+          await recordNotificationLog({
+            channel: 'email',
+            recipient: to,
+            recipientName: chiBoName,
+            eventType: 'cron_digest',
+            subject: mailPayload.subject,
+            message: mailPayload.text,
+            chiBoDangBo: chiBoName,
+            status: 'failed',
+            errorMessage: err.message,
+            actorName,
+          });
         }
       }
     }
@@ -400,24 +516,46 @@ export async function dispatchAutomatedAlerts({ actor = null, forceTelegramTest 
     // Overall Admin digest
     const adminRecipient = String(settings.ALERT_ADMIN_EMAIL || '').trim();
     if (adminRecipient) {
+      const adminSubject = `[Tổng hợp Đảng bộ ${todayStr}] ${digest.totalAlerts} cảnh báo SLA / Dự bị / Nhận thức Đảng`;
+      const adminPayload = buildDigestEmailPayload(
+        customAlertTemplate,
+        'Tổng hợp toàn Đảng bộ',
+        '',
+        digest.items.slice(0, 50),
+        todayStr
+      );
       try {
-        const adminPayload = buildDigestEmailPayload(
-          customAlertTemplate,
-          'Tổng hợp toàn Đảng bộ',
-          '',
-          digest.items.slice(0, 50),
-          todayStr
-        );
         await transporter.sendMail({
           from: `"${displayName}" <${gmailUser}>`,
           to: adminRecipient,
-          subject: `[Tổng hợp Đảng bộ ${todayStr}] ${digest.totalAlerts} cảnh báo SLA / Dự bị / Nhận thức Đảng`,
+          subject: adminSubject,
           text: adminPayload.text,
           html: adminPayload.html,
         });
         summary.emailsSent += 1;
+        await recordNotificationLog({
+          channel: 'email',
+          recipient: adminRecipient,
+          recipientName: 'Ban Thường vụ / Quản trị viên',
+          eventType: 'cron_digest',
+          subject: adminSubject,
+          message: adminPayload.text,
+          status: 'success',
+          actorName,
+        });
       } catch (err) {
         summary.emailErrors.push(`Admin: ${err.message}`);
+        await recordNotificationLog({
+          channel: 'email',
+          recipient: adminRecipient,
+          recipientName: 'Ban Thường vụ / Quản trị viên',
+          eventType: 'cron_digest',
+          subject: adminSubject,
+          message: adminPayload.text,
+          status: 'failed',
+          errorMessage: err.message,
+          actorName,
+        });
       }
     }
   }

@@ -630,6 +630,22 @@ export async function dispatchAlertsNowAPI() {
   });
 }
 
+export async function fetchNotificationLogsAPI(params = {}) {
+  const sp = new URLSearchParams();
+  if (params.channel && params.channel !== 'all') sp.set('channel', params.channel);
+  if (params.status && params.status !== 'all') sp.set('status', params.status);
+  if (params.limit) sp.set('limit', String(params.limit));
+  const qs = sp.toString() ? `?${sp.toString()}` : '';
+  return apiFetch(`/api/alerts/logs${qs}`, { cache: 'no-store' });
+}
+
+export async function retryNotificationLogAPI(id) {
+  return apiFetch('/api/alerts/logs', {
+    method: 'POST',
+    body: JSON.stringify({ action: 'retry', id }),
+  });
+}
+
 export async function fetchAnnualQuotasAPI(year) {
   const qs = year ? `?year=${encodeURIComponent(year)}` : '';
   return apiFetch(`${API}/quotas${qs}`, { cache: 'no-store' });
