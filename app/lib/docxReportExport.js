@@ -162,7 +162,7 @@ function buildBodyParagraphs(reportText, docxMod) {
   return out;
 }
 
-export async function generatePartyReportDocxBlob({ reportText, docMeta = {}, periodLabel = '' }) {
+export async function generatePartyReportDocxBlob({ reportText, docMeta = {}, periodLabel = '', buildExtraChildren = null }) {
   const docxMod = await import('docx');
   const {
     AlignmentType,
@@ -493,6 +493,7 @@ export async function generatePartyReportDocxBlob({ reportText, docMeta = {}, pe
   });
 
   const bodyParagraphs = buildBodyParagraphs(reportText, docxMod);
+  const extraChildren = typeof buildExtraChildren === 'function' ? buildExtraChildren(docxMod) || [] : [];
 
   const doc = new Document({
     creator: 'Hệ thống Xây dựng Đảng — Phường Chánh Hưng',
@@ -549,6 +550,7 @@ export async function generatePartyReportDocxBlob({ reportText, docMeta = {}, pe
           headerTable,
           ...titleParagraphs,
           ...bodyParagraphs,
+          ...extraChildren,
           new Paragraph({ spacing: { before: 240, after: 0 }, children: [] }),
           signatureTable,
         ],
@@ -737,5 +739,155 @@ export async function generateApplicantPartyDocxBlob({ docMeta = {}, bodyText = 
     reportText: bodyText,
     docMeta,
     periodLabel: '',
+  });
+}
+
+export async function generateBatchReviewDocxBlob({
+  sessionType = 'admission',
+  periodLabel = '',
+  unitName = '',
+  eligibleApplicants = [],
+  signerName = '',
+}) {
+  const isOfficial = sessionType === 'official';
+  const now = new Date();
+  const dd = String(now.getDate()).padStart(2, '0');
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const yyyy = now.getFullYear();
+  const placeAndDate = `Phường Chánh Hưng, ngày ${dd} tháng ${mm} năm ${yyyy}`;
+
+  const docMeta = {
+    parentOrg: 'ĐẢNG ỦY PHƯỜNG CHÁNH HƯNG',
+    issuingOrg: 'BAN XÂY DỰNG ĐẢNG',
+    docNumber: isOfficial ? 'Số     -TTr/BXDĐ' : 'Số     -TTr/BXDĐ',
+    placeAndDate,
+    docType: 'TỜ TRÌNH',
+    trichYeu: isOfficial
+      ? `về việc đề nghị công nhận Đảng viên chính thức (${periodLabel || `Tháng ${mm}/${yyyy}`})`
+      : `về việc đề nghị xét kết nạp Đảng viên mới (${periodLabel || `Tháng ${mm}/${yyyy}`})`,
+    noiNhan: [
+      'Ban Thường vụ Đảng ủy phường (để xem xét, quyết định),',
+      'Các Chi bộ trực thuộc có nhân sự đề nghị,',
+      'Lưu Văn phòng Đảng ủy.',
+    ],
+    signerHeader: 'T/M BAN XÂY DỰNG ĐẢNG',
+    signerRole: 'TRƯỞNG BAN',
+    signerName,
+  };
+
+  const reportLines = [
+    'Kính gửi: Ban Thường vụ Đảng ủy phường Chánh Hưng.',
+    '',
+    `Căn cứ Điều lệ Đảng Cộng sản Việt Nam và Quy định thi hành Điều lệ Đảng; qua thẩm định hồ sơ từ các Chi bộ trực thuộc${unitName ? ` (${unitName})` : ''}, Ban Xây dựng Đảng kính trình Ban Thường vụ Đảng ủy xem xét thông qua tại Phiên họp xét duyệt ${periodLabel || `Tháng ${mm}/${yyyy}`}:`,
+    isOfficial
+      ? `1. Danh sách đề nghị công nhận Đảng viên chính thức (${eligibleApplicants.length} đồng chí):`
+      : `1. Danh sách đề nghị xét kết nạp vào Đảng Cộng sản Việt Nam (${eligibleApplicants.length} quần chúng ưu tú):`,
+    '- Tất cả nhân sự dưới đây đã được Chi bộ thẩm định điều kiện tiêu chuẩn, lý lịch và hoàn thành các bước theo quy trình.',
+  ].join('\n');
+
+  return generatePartyReportDocxBlob({
+    reportText: reportLines,
+    docMeta,
+    periodLabel,
+    buildExtraChildren: (docxMod) => {
+      const {
+        AlignmentType,
+        BorderStyle,
+        LineRuleType,
+        Paragraph,
+        Table,
+        TableCell,
+        TableLayoutType,
+        TableRow,
+        TextRun,
+        WidthType,
+        convertMillimetersToTwip,
+      } = docxMod;
+
+      const BORDER_LINE = { style: BorderStyle.SINGLE, size: 4, color: COLOR_BLACK };
+      const CELL_BORDERS = {
+        top: BORDER_LINE,
+        bottom: BORDER_LINE,
+        left: BORDER_LINE,
+        right: BORDER_LINE,
+      };
+      const colWidths = [12, 38, 22, 35, 28, 30].map((w) => convertMillimetersToTwip(w));
+
+      const makeCell = (text, width, { bold = false, align = AlignmentType.LEFT } = {}) =>
+        new TableCell({
+          width: { size: width, type: WidthType.DXA },
+          borders: CELL_BORDERS,
+          margins: { top: 80, bottom: 80, left: 90, right: 90 },
+          children: [
+            new Paragraph({
+              alignment: align,
+              spacing: { before: 0, after: 0, line: 280, lineRule: LineRuleType.EXACT },
+              children: [
+                new TextRun({
+                  text: String(text || '—'),
+                  font: FONT_NAME,
+                  size: 22, // 11pt table
+                  bold,
+                  color: COLOR_BLACK,
+                }),
+              ],
+            }),
+          ],
+        });
+
+      const headerRow = new TableRow({
+        tableHeader: true,
+        children: [
+          makeCell('STT', colWidths[0], { bold: true, align: AlignmentType.CENTER }),
+          makeCell('Họ và tên', colWidths[1], { bold: true, align: AlignmentType.CENTER }),
+          makeCell('Ngày sinh', colWidths[2], { bold: true, align: AlignmentType.CENTER }),
+          makeCell('Chi bộ / Đảng bộ', colWidths[3], { bold: true, align: AlignmentType.CENTER }),
+          makeCell(isOfficial ? 'Kết nạp / Đủ 12th' : 'Hạn NTĐ / Hướng dẫn', colWidths[4], { bold: true, align: AlignmentType.CENTER }),
+          makeCell('Ghi chú / Điều kiện', colWidths[5], { bold: true, align: AlignmentType.CENTER }),
+        ],
+      });
+
+      const bodyRows = eligibleApplicants.map((item, idx) => {
+        const a = item.applicant || item;
+        const mentors = [a.nguoiHuongDan1, a.nguoiHuongDan2].filter(Boolean).join('; ');
+        const col5Text = isOfficial
+          ? `KN: ${a.ngayKetNapDuBi || '—'}\nĐK: ${a.ngayChuyenChinhThucDuKien || '—'}`
+          : `NTĐ đến: ${item.expiryDate || a.thoiGianHetHanNhanThucDang || '—'}\nHD: ${mentors || '—'}`;
+        const col6Text = item.conditionSummary || 'Đủ điều kiện trình xét duyệt';
+        return new TableRow({
+          cantSplit: true,
+          children: [
+            makeCell(idx + 1, colWidths[0], { align: AlignmentType.CENTER }),
+            makeCell(`${a.hoTen || ''}${a.cccd ? `\nCCCD: ${a.cccd}` : ''}`, colWidths[1], { bold: true }),
+            makeCell(a.ngaySinh || '—', colWidths[2], { align: AlignmentType.CENTER }),
+            makeCell(a.chiBoDangBo || '—', colWidths[3]),
+            makeCell(col5Text, colWidths[4]),
+            makeCell(col6Text, colWidths[5]),
+          ],
+        });
+      });
+
+      return [
+        new Paragraph({ spacing: { before: 120, after: 80 }, children: [] }),
+        new Table({
+          width: { size: convertMillimetersToTwip(165), type: WidthType.DXA },
+          layout: TableLayoutType.FIXED,
+          rows: [headerRow, ...bodyRows],
+        }),
+        new Paragraph({
+          alignment: AlignmentType.JUSTIFIED,
+          indent: { firstLine: convertMillimetersToTwip(10) },
+          spacing: { before: 180, after: 120, line: 400, lineRule: LineRuleType.EXACT },
+          children: [
+            new TextRun({
+              text: '2. Ban Xây dựng Đảng kính trình Ban Thường vụ Đảng ủy phường Chánh Hưng xem xét, biểu quyết thông qua danh sách trên theo thẩm quyền./.',
+              font: FONT_NAME,
+              size: 28,
+              color: COLOR_BLACK,
+            }),
+          ],
+        }),
+      ];
+    },
   });
 }

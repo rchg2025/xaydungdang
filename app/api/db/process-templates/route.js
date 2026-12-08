@@ -2,6 +2,11 @@
 import prisma from '../../../lib/prisma';
 import { seedDatabase } from '../../../lib/seed';
 import { resolveActor, recordAuditLog } from '../../../lib/auditLog';
+import {
+  DEFAULT_REQUIRED_DOCS_BY_STEP,
+  parseRequiredDocTypes,
+  serializeRequiredDocTypes,
+} from '../../../lib/docChecklist';
 
 export async function GET() {
   try {
@@ -22,11 +27,12 @@ export async function POST(request) {
       return Response.json({ error: 'Chỉ Quản trị viên mới có quyền thêm bước quy trình.' }, { status: 403 });
     }
 
-    const { tenQuyTrinh, slaDays = 0 } = await request.json();
+    const { tenQuyTrinh, slaDays = 0, requiredDocTypes = [] } = await request.json();
     if (!tenQuyTrinh?.trim()) {
       return Response.json({ error: 'Tên bước không được để trống!' }, { status: 400 });
     }
     const cleanSla = Math.max(0, Number.parseInt(String(slaDays || '0'), 10) || 0);
+    const cleanReqDocs = serializeRequiredDocTypes(requiredDocTypes);
 
     // Get next soThuTu
     const last = await prisma.processTemplate.findFirst({
@@ -35,7 +41,12 @@ export async function POST(request) {
     const nextNum = last ? last.soThuTu + 1 : 1;
 
     const template = await prisma.processTemplate.create({
-      data: { soThuTu: nextNum, tenQuyTrinh: tenQuyTrinh.trim(), slaDays: cleanSla }
+      data: {
+        soThuTu: nextNum,
+        tenQuyTrinh: tenQuyTrinh.trim(),
+        slaDays: cleanSla,
+        requiredDocTypes: cleanReqDocs,
+      },
     });
 
     // Add step to all existing applicants
@@ -75,13 +86,16 @@ export async function PUT(request) {
       return Response.json({ error: 'Chỉ Quản trị viên mới có quyền cập nhật quy trình.' }, { status: 403 });
     }
 
-    const { soThuTu, tenQuyTrinh, slaDays, action, direction, orderedTemplates } = await request.json();
+    const { soThuTu, tenQuyTrinh, slaDays, requiredDocTypes, action, direction, orderedTemplates } = await request.json();
 
     if (action === 'rename') {
       const prev = await prisma.processTemplate.findUnique({ where: { soThuTu } });
       const updateObj = { tenQuyTrinh };
       if (slaDays !== undefined) {
         updateObj.slaDays = Math.max(0, Number.parseInt(String(slaDays || '0'), 10) || 0);
+      }
+      if (requiredDocTypes !== undefined) {
+        updateObj.requiredDocTypes = serializeRequiredDocTypes(requiredDocTypes);
       }
       await prisma.processTemplate.update({
         where: { soThuTu },
@@ -115,6 +129,42 @@ export async function PUT(request) {
         entityName: prev?.tenQuyTrinh || `Bước #${soThuTu}`,
         actor,
         summary: `Đặt định mức SLA Bước #${soThuTu}: ${cleanSla > 0 ? `${cleanSla} ngày` : 'Không giới hạn'}`,
+      });
+    } else if (action === 'set_required_docs') {
+      const cleanReqDocs = serializeRequiredDocTypes(requiredDocTypes);
+      const prev = await prisma.processTemplate.findUnique({ where: { soThuTu } });
+      await prisma.processTemplate.update({
+        where: { soThuTu },
+        data: { requiredDocTypes: cleanReqDocs },
+      });
+      await recordAuditLog({
+        module: 'process_template',
+        action: 'update',
+        entityId: prev?.id || '',
+        entityName: prev?.tenQuyTrinh || `Bước #${soThuTu}`,
+        actor,
+        summary: `Cập nhật checklist giấy tờ bắt buộc Bước #${soThuTu} (${parseRequiredDocTypes(cleanReqDocs).length} loại)`,
+      });
+    } else if (action === 'seed_default_checklists') {
+      const all = await prisma.processTemplate.findMany({ orderBy: { soThuTu: 'asc' } });
+      let updatedCount = 0;
+      for (const tpl of all) {
+        const cur = parseRequiredDocTypes(tpl.requiredDocTypes);
+        const def = DEFAULT_REQUIRED_DOCS_BY_STEP[tpl.soThuTu];
+        if (cur.length === 0 && Array.isArray(def) && def.length > 0) {
+          await prisma.processTemplate.update({
+            where: { id: tpl.id },
+            data: { requiredDocTypes: serializeRequiredDocTypes(def) },
+          });
+          updatedCount += 1;
+        }
+      }
+      await recordAuditLog({
+        module: 'process_template',
+        action: 'update',
+        entityName: 'Checklist tài liệu mẫu',
+        actor,
+        summary: `Áp dụng checklist giấy tờ bắt buộc mặc định cho ${updatedCount} bước quy trình`,
       });
     } else if (action === 'move') {
       const all = await prisma.processTemplate.findMany({ orderBy: { soThuTu: 'asc' } });

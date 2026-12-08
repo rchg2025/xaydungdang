@@ -8,6 +8,7 @@ import nodemailer from 'nodemailer';
 import prisma from '../../lib/prisma';
 import { getVNTimeString, getVNYear } from '../../lib/dateUtils';
 import { renderUnifiedSystemEmailHtml } from '../../lib/emailHtmlTemplate';
+import { decryptSecret } from '../../lib/secretCrypto';
 
 // In-memory store cho OTP (tồn tại trong Node.js process)
 // Key: email, Value: { otp, expiresAt, attempts }
@@ -53,7 +54,7 @@ export async function POST(request) {
     configs.forEach(c => configMap[c.key] = c.value);
 
     const gmailUser = configMap['GMAIL_USER'] || process.env.GMAIL_USER;
-    const gmailPass = configMap['GMAIL_APP_PASSWORD'] || process.env.GMAIL_APP_PASSWORD;
+    const gmailPass = decryptSecret(configMap['GMAIL_APP_PASSWORD'] || '') || process.env.GMAIL_APP_PASSWORD;
     const gmailDisplayName = configMap['GMAIL_DISPLAY_NAME'] || process.env.GMAIL_DISPLAY_NAME || 'Hệ Thống Xây Dựng Đảng';
 
     if (!gmailUser || !gmailPass || gmailUser === 'your-email@gmail.com') {

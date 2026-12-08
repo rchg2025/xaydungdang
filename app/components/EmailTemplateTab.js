@@ -6,6 +6,7 @@ import {
   saveEmailTemplate,
   resetEmailTemplate,
   saveSystemConfig,
+  getActorHeaders,
 } from '../lib/apiClient';
 import {
   TEMPLATE_TYPES,
@@ -48,7 +49,7 @@ export default function EmailTemplateTab({ onAlert, currentUser }) {
 
   const fetchConfig = async () => {
     try {
-      const res = await fetch('/api/db/config');
+      const res = await fetch('/api/db/config', { headers: getActorHeaders() });
       if (!res.ok) throw new Error('Không thể tải cấu hình');
       const data = await res.json();
       

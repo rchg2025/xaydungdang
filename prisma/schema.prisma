@@ -26,12 +26,13 @@ model User {
 }
 
 model ProcessTemplate {
-  id          String   @id @default(cuid())
-  soThuTu     Int      @unique
-  tenQuyTrinh String
-  slaDays     Int      @default(0) // 0 = không giới hạn SLA; >0 = số ngày xử lý chuẩn
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id               String   @id @default(cuid())
+  soThuTu          Int      @unique
+  tenQuyTrinh      String
+  slaDays          Int      @default(0) // 0 = không giới hạn SLA; >0 = số ngày xử lý chuẩn
+  requiredDocTypes String?  @default("[]") // JSON array of DOCUMENT_TYPE_OPTIONS values
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 }
 
 model EmailTemplate {
@@ -81,6 +82,7 @@ model Applicant {
   quyTrinh                   ProcessStep[]
   documents                  ApplicantDocument[]
   stepChangeRequests         StepChangeRequest[]
+  probationReviews           ProbationReview[]
   deletedAt                  DateTime?
   deletedBy                  String?             @default("")
   createdAt                  DateTime            @default(now())
@@ -264,4 +266,20 @@ model NotificationLog {
   @@index([channel, createdAt])
   @@index([status, createdAt])
   @@index([applicantId])
+}
+
+model ProbationReview {
+  id              String    @id @default(cuid())
+  applicantId     String
+  applicant       Applicant @relation(fields: [applicantId], references: [id], onDelete: Cascade)
+  milestoneMonths Int       @default(3) // 3, 6, 9, 12
+  reviewDate      String
+  reviewerName    String?   @default("")
+  rating          String    @default("dat") // 'dat' | 'can_co_gang' | 'vi_pham'
+  content         String
+  createdBy       String?   @default("")
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([applicantId, milestoneMonths])
 }

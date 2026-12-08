@@ -1,6 +1,7 @@
 import prisma from '../../../../lib/prisma';
 import { resolveActor, recordAuditLog } from '../../../../lib/auditLog';
 import { getGoogleConfigMap, getRequestOrigin } from '../../../../lib/googleAuth';
+import { encryptSecret } from '../../../../lib/secretCrypto';
 
 export async function GET(request) {
   try {
@@ -52,7 +53,7 @@ export async function POST(request) {
     const pairs = [
       ['GOOGLE_LOGIN_ENABLED', enabled],
       ['GOOGLE_CLIENT_ID', clientId],
-      ['GOOGLE_CLIENT_SECRET', clientSecret],
+      ['GOOGLE_CLIENT_SECRET', clientSecret ? encryptSecret(clientSecret) : ''],
       ['GOOGLE_REDIRECT_URI', redirectUri],
     ];
 

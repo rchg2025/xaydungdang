@@ -12,6 +12,7 @@ import { DEFAULT_EMAIL_TEMPLATES, processTemplateData } from './emailTemplateSto
 import { escapeHtml, renderUnifiedSystemEmailHtml } from './emailHtmlTemplate';
 import { formatZaloDigestMessage, sendZaloBotMessage } from './zaloBotService';
 import { recordNotificationLog } from './notificationLogger';
+import { decryptSecret, SENSITIVE_CONFIG_KEYS } from './secretCrypto';
 
 export const DEFAULT_ALERT_CONFIG = {
   ALERT_CRON_ENABLED: 'false',
@@ -43,7 +44,9 @@ export async function getAlertConfigMap() {
     where: { key: { in: ALERT_KEYS } },
   });
   const map = {};
-  for (const r of rows) map[r.key] = r.value;
+  for (const r of rows) {
+    map[r.key] = SENSITIVE_CONFIG_KEYS.has(r.key) ? decryptSecret(r.value) : r.value;
+  }
   return map;
 }
 

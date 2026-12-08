@@ -12,7 +12,10 @@ import {
   deleteProcessTemplate,
   updateProcessTemplatesOrder,
   syncProcessTemplatesWithApplicants,
+  seedDefaultProcessChecklistsAPI,
 } from '../lib/apiClient';
+import { DOCUMENT_TYPE_OPTIONS, DOCUMENT_TYPE_LABELS } from '../lib/constants';
+import { parseRequiredDocTypes } from '../lib/docChecklist';
 import {
   exportChiBoToXlsx,
   exportImportTemplateChiBo,
@@ -40,6 +43,7 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload, currentU
   const [editingStep, setEditingStep] = useState(null);
   const [editStepName, setEditStepName] = useState('');
   const [editStepSla, setEditStepSla] = useState('0');
+  const [editStepDocs, setEditStepDocs] = useState([]);
   const [deletingStep, setDeletingStep] = useState(null);
 
   const [draggedItemIdx, setDraggedItemIdx] = useState(null);
@@ -104,6 +108,7 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload, currentU
     setEditingStep(step);
     setEditStepName(step.tenQuyTrinh);
     setEditStepSla(String(step.slaDays || 0));
+    setEditStepDocs(parseRequiredDocTypes(step.requiredDocTypes));
   };
 
   const handleSaveStep = async (e) => {
@@ -112,11 +117,23 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload, currentU
       const updated = await renameProcessTemplate(
         editingStep.soThuTu,
         editStepName,
-        Number(editStepSla || 0)
+        Number(editStepSla || 0),
+        editStepDocs
       );
       setSteps(updated);
       setEditingStep(null);
-      onAlert({ type: 'success', message: 'Đã cập nhật bước quy trình, định mức SLA và đồng bộ hồ sơ!' });
+      onAlert({ type: 'success', message: 'Đã cập nhật bước quy trình, SLA, checklist giấy tờ và đồng bộ hồ sơ!' });
+      if (onReload) onReload();
+    } catch (err) {
+      onAlert({ type: 'error', message: err.message });
+    }
+  };
+
+  const handleSeedDefaultChecklists = async () => {
+    try {
+      const updated = await seedDefaultProcessChecklistsAPI();
+      setSteps(updated);
+      onAlert({ type: 'success', message: 'Đã áp dụng checklist giấy tờ bắt buộc mẫu cho các bước trống!' });
       if (onReload) onReload();
     } catch (err) {
       onAlert({ type: 'error', message: err.message });
@@ -437,6 +454,14 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload, currentU
                 </button>
               )}
               <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={handleSeedDefaultChecklists}
+                title="Áp dụng checklist giấy tờ bắt buộc theo Điều lệ Đảng cho các bước chưa gán"
+              >
+                📋 Áp dụng checklist mẫu
+              </button>
+              <button
                 className="btn btn-secondary btn-sm"
                 onClick={async () => {
                   const conf = window.confirm('Quá trình này sẽ đồng bộ toàn bộ tên và thứ tự của mẫu vào TẤT CẢ hồ sơ, đồng thời xóa các bước thừa. Bạn có chắc chắn?');
@@ -599,6 +624,43 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload, currentU
                         >
                           Hủy
                         </button>
+                        <div style={{ flex: '1 1 100%', display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '6px', paddingTop: '6px', borderTop: '1px dashed var(--color-border)' }}>
+                          <span style={{ fontSize: '11px', color: 'var(--color-text-muted)', width: '100%' }}>
+                            📑 Giấy tờ bắt buộc cho bước này:
+                          </span>
+                          {DOCUMENT_TYPE_OPTIONS.filter((o) => o.value !== 'khac').map((opt) => {
+                            const checked = editStepDocs.includes(opt.value);
+                            return (
+                              <label
+                                key={opt.value}
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '4px',
+                                  fontSize: '11px',
+                                  padding: '3px 7px',
+                                  borderRadius: '6px',
+                                  border: '1px solid var(--color-border)',
+                                  background: checked ? 'rgba(217, 119, 6, 0.14)' : 'var(--color-surface)',
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={(ev) => {
+                                    setEditStepDocs((prev) =>
+                                      ev.target.checked
+                                        ? [...prev, opt.value]
+                                        : prev.filter((x) => x !== opt.value)
+                                    );
+                                  }}
+                                />
+                                {opt.label}
+                              </label>
+                            );
+                          })}
+                        </div>
                       </form>
                     ) : (
                       <>
@@ -613,6 +675,16 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload, currentU
                               ⏱️ SLA: {step.slaDays} ngày
                             </span>
                           )}
+                          {parseRequiredDocTypes(step.requiredDocTypes).map((dt) => (
+                            <span
+                              key={dt}
+                              className="status-badge status-dang_xu_ly"
+                              style={{ fontSize: '11px', padding: '1px 7px' }}
+                              title="Giấy tờ bắt buộc cho bước này"
+                            >
+                              📑 {DOCUMENT_TYPE_LABELS[dt] || dt}
+                            </span>
+                          ))}
                         </div>
                         <div className="danhmuc-item-actions" style={{ alignItems: 'center' }}>
                           {stepSearch === '' && steps.length > 1 && (

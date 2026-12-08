@@ -9,6 +9,7 @@ import {
   invalidateGeminiConfigCache,
   maskSecretValue,
 } from '../../../lib/geminiAi';
+import { encryptSecret } from '../../../lib/secretCrypto';
 
 const VALID_MODELS = new Set(GEMINI_MODELS.map((m) => m.id));
 
@@ -119,7 +120,7 @@ export async function POST(request) {
     if (clearKey) {
       pairs.push(['GEMINI_API_KEY', '']);
     } else if (incomingKey) {
-      pairs.push(['GEMINI_API_KEY', incomingKey]);
+      pairs.push(['GEMINI_API_KEY', encryptSecret(incomingKey)]);
     }
 
     await prisma.$transaction(

@@ -81,9 +81,13 @@ async function apiFetch(url, options = {}) {
 // =============================================
 // APPLICANTS
 // =============================================
-export async function fetchApplicants(chiBoDangBo) {
-  const url = chiBoDangBo ? `${API}/applicants?chiBoDangBo=${encodeURIComponent(chiBoDangBo)}` : `${API}/applicants`;
-  return apiFetch(url);
+export async function fetchApplicants(chiBoDangBo, options = {}) {
+  const sp = new URLSearchParams();
+  if (chiBoDangBo) sp.set('chiBoDangBo', chiBoDangBo);
+  if (options?.year) sp.set('year', String(options.year));
+  if (options?.archived && options.archived !== 'all') sp.set('archived', options.archived);
+  const qs = sp.toString() ? `?${sp.toString()}` : '';
+  return apiFetch(`${API}/applicants${qs}`);
 }
 
 export async function fetchApplicant(id) {
@@ -261,19 +265,28 @@ export async function fetchProcessTemplates(options = {}) {
   return fetchProcessTemplatesShared(options);
 }
 
-export async function createProcessTemplate(tenQuyTrinh, slaDays = 0) {
+export async function createProcessTemplate(tenQuyTrinh, slaDays = 0, requiredDocTypes = []) {
   const res = await apiFetch(`${API}/process-templates`, {
     method: 'POST',
-    body: JSON.stringify({ tenQuyTrinh, slaDays: Number(slaDays || 0) }),
+    body: JSON.stringify({ tenQuyTrinh, slaDays: Number(slaDays || 0), requiredDocTypes }),
   });
   fetchProcessTemplatesShared.invalidate();
   return res;
 }
 
-export async function renameProcessTemplate(soThuTu, tenQuyTrinh, slaDays) {
+export async function renameProcessTemplate(soThuTu, tenQuyTrinh, slaDays, requiredDocTypes) {
   const res = await apiFetch(`${API}/process-templates`, {
     method: 'PUT',
-    body: JSON.stringify({ soThuTu, tenQuyTrinh, slaDays, action: 'rename' }),
+    body: JSON.stringify({ soThuTu, tenQuyTrinh, slaDays, requiredDocTypes, action: 'rename' }),
+  });
+  fetchProcessTemplatesShared.invalidate();
+  return res;
+}
+
+export async function seedDefaultProcessChecklistsAPI() {
+  const res = await apiFetch(`${API}/process-templates`, {
+    method: 'PUT',
+    body: JSON.stringify({ action: 'seed_default_checklists' }),
   });
   fetchProcessTemplatesShared.invalidate();
   return res;
@@ -554,6 +567,36 @@ export async function deleteApplicantDocumentAPI(applicantId, docId) {
 export function getApplicantDocumentFileUrl(docId, { download = false } = {}) {
   if (!docId) return '';
   return `/api/drive/file/${encodeURIComponent(docId)}${download ? '?download=1' : ''}`;
+}
+
+export function getApplicantDocumentsZipUrl(applicantId) {
+  if (!applicantId) return '';
+  return `${API}/applicants/${encodeURIComponent(applicantId)}/documents/zip`;
+}
+
+export async function fetchProbationReviewsAPI(applicantId) {
+  return apiFetch(`${API}/applicants/${encodeURIComponent(applicantId)}/probation-reviews`, { cache: 'no-store' });
+}
+
+export async function createProbationReviewAPI(applicantId, payload) {
+  return apiFetch(`${API}/applicants/${encodeURIComponent(applicantId)}/probation-reviews`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteProbationReviewAPI(applicantId, reviewId) {
+  return apiFetch(
+    `${API}/applicants/${encodeURIComponent(applicantId)}/probation-reviews?reviewId=${encodeURIComponent(reviewId)}`,
+    { method: 'DELETE' }
+  );
+}
+
+export async function transferApplicantUnitAPI(applicantId, payload) {
+  return apiFetch(`${API}/applicants/${encodeURIComponent(applicantId)}/transfer`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
 }
 
 // =============================================

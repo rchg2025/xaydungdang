@@ -82,6 +82,7 @@ export default function AdminPage() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [configMenuOpen, setConfigMenuOpen] = useState(false);
+  const [archiveScope, setArchiveScope] = useState('all'); // 'all' | 'exclude' | 'only'
 
   // Sync tab with URL hash
   useEffect(() => {
@@ -266,7 +267,7 @@ export default function AdminPage() {
       if (isMember && !currentUser.chiBoDangBo) {
         apps = [];
       } else {
-        apps = await fetchApplicants(isMember ? currentUser.chiBoDangBo : null);
+        apps = await fetchApplicants(isMember ? currentUser.chiBoDangBo : null, { archived: archiveScope });
         if (isMember) {
           apps = apps.filter((a) => a.chiBoDangBo === currentUser.chiBoDangBo);
         }
@@ -286,7 +287,7 @@ export default function AdminPage() {
     } catch (err) {
       console.error('Load data error:', err);
     }
-  }, [currentUser]);
+  }, [currentUser, archiveScope]);
 
   useEffect(() => {
     if (currentUser) loadData();
@@ -993,7 +994,7 @@ export default function AdminPage() {
 
         {/* Main Content */}
         <main className="admin-main">
-          <div className="admin-page-topbar">
+          <div className="admin-page-topbar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
             <div className="admin-page-breadcrumb">
               <span className="admin-breadcrumb-group">{activePageMeta.group}</span>
               <span className="admin-breadcrumb-sep">/</span>
@@ -1002,6 +1003,24 @@ export default function AdminPage() {
                 <span>{activePageMeta.title}</span>
               </span>
             </div>
+            {['dashboard', 'applicants', 'processes', 'report'].includes(activeTab) && (
+              <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', alignItems: 'center' }} title="Lọc phạm vi hồ sơ theo năm / lưu trữ">
+                {[
+                  { value: 'all', label: '📦 Tất cả năm' },
+                  { value: 'exclude', label: '📂 Đang mở / Năm nay' },
+                  { value: 'only', label: '🗄️ Lưu trữ năm trước' },
+                ].map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    className={`btn btn-xs ${archiveScope === opt.value ? 'btn-primary' : 'btn-secondary'}`}
+                    onClick={() => setArchiveScope(opt.value)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Alert */}
@@ -1033,6 +1052,7 @@ export default function AdminPage() {
           <ApplicantTab
             applicants={applicants}
             chiBoList={chiBoList}
+            processTemplates={processTemplates}
             userIsAdmin={userIsAdmin}
             currentUser={currentUser}
             onAlert={setAlert}

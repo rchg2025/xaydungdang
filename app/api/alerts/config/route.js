@@ -20,6 +20,7 @@ import {
   getZaloWebhookInfo,
 } from '../../../lib/zaloBotService';
 import { buildNotificationDigest } from '../../../lib/notificationService';
+import { encryptSecret } from '../../../lib/secretCrypto';
 
 function maskSecret(val) {
   const s = String(val || '').trim();
@@ -275,10 +276,11 @@ export async function POST(request) {
     } else if (typeof body.ALERT_TELEGRAM_BOT_TOKEN === 'string') {
       const tok = body.ALERT_TELEGRAM_BOT_TOKEN.trim();
       if (tok && !tok.includes('••••')) {
+        const encTok = encryptSecret(tok);
         await prisma.systemConfig.upsert({
           where: { key: 'ALERT_TELEGRAM_BOT_TOKEN' },
-          update: { value: tok },
-          create: { key: 'ALERT_TELEGRAM_BOT_TOKEN', value: tok },
+          update: { value: encTok },
+          create: { key: 'ALERT_TELEGRAM_BOT_TOKEN', value: encTok },
         });
       }
     }
@@ -292,7 +294,7 @@ export async function POST(request) {
     } else if (typeof body.ALERT_ZALO_BOT_TOKEN === 'string') {
       const zTokRaw = body.ALERT_ZALO_BOT_TOKEN.trim();
       if (zTokRaw && !zTokRaw.includes('••••')) {
-        const zTok = normalizeZaloBotToken(zTokRaw);
+        const zTok = encryptSecret(normalizeZaloBotToken(zTokRaw));
         await prisma.systemConfig.upsert({
           where: { key: 'ALERT_ZALO_BOT_TOKEN' },
           update: { value: zTok },

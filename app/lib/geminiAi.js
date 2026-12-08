@@ -4,6 +4,7 @@
 
 import { GoogleGenAI } from '@google/genai';
 import prisma from './prisma';
+import { decryptSecret } from './secretCrypto';
 import { STATUSES, STATUS_LABELS } from './constants';
 import {
   getEffectiveExpiryDate,
@@ -124,7 +125,7 @@ export async function getGeminiConfigMap({ bypassCache = false } = {}) {
     for (const row of rows) {
       map[row.key] = row.value;
     }
-    const dbKey = String(map.GEMINI_API_KEY || '').trim();
+    const dbKey = String(decryptSecret(map.GEMINI_API_KEY || '')).trim();
     const envKey = String(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim();
     const effectiveKey = dbKey || envKey;
 

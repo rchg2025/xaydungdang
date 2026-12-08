@@ -33,6 +33,7 @@ import Pagination, { DEFAULT_PAGE_SIZE } from './Pagination';
 import SmartFilterBar from './SmartFilterBar';
 import SmartCombobox from './SmartCombobox';
 import ProcessTimeline from './ProcessTimeline';
+import BatchReviewModal from './BatchReviewModal';
 import { ChartBarIcon, DownloadIcon, EyeIcon, FileReportIcon, SparklesIcon } from './Icons';
 
 const SORT_OPTIONS = [
@@ -79,6 +80,7 @@ export default function ReportTab({
   const [draftResult, setDraftResult] = useState(null);
   const [draftCopied, setDraftCopied] = useState(false);
   const [docxDownloading, setDocxDownloading] = useState(false);
+  const [showBatchReview, setShowBatchReview] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -391,6 +393,15 @@ export default function ReportTab({
                 <span>Dự thảo Báo cáo AI</span>
               </button>
             )}
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => setShowBatchReview(true)}
+              disabled={applicants.length === 0}
+              title="Lọc hồ sơ đủ điều kiện Kết nạp / Chuyển chính thức và xuất Tờ trình tổng hợp 05-HD/VPTW"
+            >
+              🏛️ Phiên họp Xét duyệt
+            </button>
             <button
               type="button"
               className="btn btn-primary btn-sm"
@@ -1060,6 +1071,15 @@ export default function ReportTab({
           </div>
         </div>
       )}
+
+      <BatchReviewModal
+        open={showBatchReview}
+        onClose={() => setShowBatchReview(false)}
+        applicants={applicants}
+        processTemplates={processTemplates}
+        defaultPeriodLabel={periodLabel}
+        currentUser={currentUser}
+      />
     </div>
   );
 }

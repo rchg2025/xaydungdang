@@ -6,8 +6,10 @@ import {
   uploadApplicantDocumentAPI,
   deleteApplicantDocumentAPI,
   getApplicantDocumentFileUrl,
+  getApplicantDocumentsZipUrl,
 } from '../lib/apiClient';
 import { DOCUMENT_TYPE_OPTIONS, DOCUMENT_TYPE_LABELS } from '../lib/constants';
+import { evaluateApplicantDocCompleteness } from '../lib/docChecklist';
 import { getVNDateTimeString } from '../lib/dateUtils';
 import SmartCombobox from './SmartCombobox';
 
@@ -20,6 +22,7 @@ function formatBytes(bytes) {
 
 export default function ApplicantDocumentsModal({
   applicant,
+  processTemplates = [],
   onClose,
   canPrecheck = false,
   onQuickPrecheck,
@@ -29,6 +32,7 @@ export default function ApplicantDocumentsModal({
   const [docs, setDocs] = useState([]);
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [downloadingZip, setDownloadingZip] = useState(false);
   const [deletingId, setDeletingId] = useState('');
   const [previewDoc, setPreviewDoc] = useState(null);
 
@@ -116,6 +120,36 @@ export default function ApplicantDocumentsModal({
   };
 
   const stepNameMap = new Map((applicant.quyTrinh || []).map((s) => [s.soThuTu, s.tenQuyTrinh]));
+  const docChecklistSummary = evaluateApplicantDocCompleteness(
+    { ...applicant, documents: docs },
+    processTemplates
+  );
+
+  const handleDownloadZip = async () => {
+    if (!applicant?.id || docs.length === 0) return;
+    setDownloadingZip(true);
+    try {
+      const res = await fetch(getApplicantDocumentsZipUrl(applicant.id), { credentials: 'include' });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || 'Tải gói ZIP thất bại');
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `HoSo_${applicant.hoTen}.zip`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      onAlert?.({ type: 'success', message: `Đã tải trọn bộ hồ sơ ZIP (${docs.length} tệp)!` });
+    } catch (err) {
+      onAlert?.({ type: 'error', message: err.message });
+    } finally {
+      setDownloadingZip(false);
+    }
+  };
 
   return (
     <div className="modal-overlay" onClick={onClose}>
@@ -199,19 +233,67 @@ export default function ApplicantDocumentsModal({
             </div>
           </form>
 
+          {/* Document Checklist Summary */}
+          {docChecklistSummary.totalRequired > 0 && (
+            <div
+              style={{
+                padding: '0.75rem 1rem',
+                borderRadius: '10px',
+                background: docChecklistSummary.missingCount === 0 ? 'rgba(16, 185, 129, 0.08)' : 'rgba(217, 119, 6, 0.08)',
+                border: `1px solid ${docChecklistSummary.missingCount === 0 ? 'rgba(16, 185, 129, 0.3)' : 'rgba(217, 119, 6, 0.3)'}`,
+                marginBottom: '1rem',
+                fontSize: 'var(--text-xs)',
+              }}
+            >
+              <div style={{ fontWeight: 700, marginBottom: '6px' }}>
+                {docChecklistSummary.missingCount === 0 ? '✅' : '📋'} Checklist giấy tờ bắt buộc:{' '}
+                <strong>{docChecklistSummary.totalCompleted}/{docChecklistSummary.totalRequired}</strong> loại tài liệu đã có
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                {(processTemplates || [])
+                  .map((tpl) => ({ tpl, info: docChecklistSummary.byStep.get(tpl.soThuTu) }))
+                  .filter((x) => x.info && x.info.total > 0)
+                  .map(({ tpl, info }) => (
+                    <span
+                      key={tpl.soThuTu}
+                      className={`status-badge ${info.missingTypes.length === 0 ? 'status-da_nhan_phan_hoi' : 'status-da_gui'}`}
+                      style={{ whiteSpace: 'normal', lineHeight: 1.35 }}
+                      title={info.missingLabels.length > 0 ? `Còn thiếu: ${info.missingLabels.join(', ')}` : 'Đã đủ giấy tờ bắt buộc'}
+                    >
+                      B{tpl.soThuTu}: {info.completed}/{info.total}
+                      {info.missingLabels.length > 0 ? ` (Thiếu ${info.missingLabels.join(', ')})` : ''}
+                    </span>
+                  ))}
+              </div>
+            </div>
+          )}
+
           {/* Document List */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '0.5rem' }}>
             <strong style={{ fontSize: 'var(--text-sm)' }}>📚 Tài liệu đã lưu ({docs.length})</strong>
-            {canPrecheck && docs.length > 0 && onQuickPrecheck && (
-              <button
-                type="button"
-                className="btn btn-xs btn-primary"
-                onClick={() => onQuickPrecheck(applicant, docs.slice(0, 4).map((d) => d.id))}
-                title="Chạy AI Tiền kiểm ngay trên các tài liệu đã lưu"
-              >
-                📋 Tiền kiểm AI các tệp trên Drive
-              </button>
-            )}
+            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+              {docs.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-xs btn-secondary"
+                  onClick={handleDownloadZip}
+                  disabled={downloadingZip}
+                  title="Nén toàn bộ tài liệu Google Drive và tóm tắt thành 1 tệp .zip"
+                >
+                  {downloadingZip ? '⏳ Đang nén ZIP...' : '📦 Tải trọn bộ (.zip)'}
+                </button>
+              )}
+              {canPrecheck && docs.length > 0 && onQuickPrecheck && (
+                <button
+                  type="button"
+                  className="btn btn-xs btn-primary"
+                  onClick={() => onQuickPrecheck(applicant, docs.slice(0, 4).map((d) => d.id))}
+                  title="Chạy AI Tiền kiểm ngay trên các tài liệu đã lưu"
+                >
+                  📋 Tiền kiểm AI các tệp trên Drive
+                </button>
+              )}
+            </div>
           </div>
 
           {loading ? (

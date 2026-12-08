@@ -15,6 +15,7 @@ import {
 import { computeApplicantDashboardStats, getApplicantStatus } from './applicantFilters';
 import { buildNotificationDigest } from './notificationService';
 import { recordNotificationLog } from './notificationLogger';
+import { decryptSecret } from './secretCrypto';
 
 const ZALO_BOT_API_BASE = 'https://bot-api.zaloplatforms.com';
 const PUBLIC_PORTAL_URL = 'https://xaydungdang.phuongchanhhung.vn';
@@ -311,7 +312,7 @@ export async function getZaloConfigMap() {
   return {
     enabled: map.ALERT_ZALO_ENABLED === 'true',
     notifyRealtime: map.ALERT_ZALO_NOTIFY_REALTIME !== 'false',
-    botToken: normalizeZaloBotToken(map.ALERT_ZALO_BOT_TOKEN || ''),
+    botToken: normalizeZaloBotToken(decryptSecret(map.ALERT_ZALO_BOT_TOKEN || '')),
     adminChatId: String(map.ALERT_ZALO_CHAT_ID || '').trim(),
     webhookSecret: String(map.ZALO_WEBHOOK_SECRET || '').trim(),
   };

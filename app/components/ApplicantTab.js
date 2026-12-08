@@ -40,6 +40,8 @@ const HistoryModal = dynamic(() => import('./HistoryModal'), { ssr: false });
 const TrashModal = dynamic(() => import('./TrashModal'), { ssr: false });
 const ApplicantDocumentsModal = dynamic(() => import('./ApplicantDocumentsModal'), { ssr: false });
 const PartyFormsDocxModal = dynamic(() => import('./PartyFormsDocxModal'), { ssr: false });
+const ProbationReviewModal = dynamic(() => import('./ProbationReviewModal'), { ssr: false });
+const UnitTransferModal = dynamic(() => import('./UnitTransferModal'), { ssr: false });
 
 // =============================================
 // Applicant Tab
@@ -47,6 +49,7 @@ const PartyFormsDocxModal = dynamic(() => import('./PartyFormsDocxModal'), { ssr
 export default function ApplicantTab({
   applicants,
   chiBoList,
+  processTemplates = [],
   userIsAdmin,
   currentUser,
   onAlert,
@@ -81,6 +84,8 @@ export default function ApplicantTab({
   const [showTrashModal, setShowTrashModal] = useState(false);
   const [docApplicant, setDocApplicant] = useState(null);
   const [formDocxApplicant, setFormDocxApplicant] = useState(null);
+  const [probationApplicant, setProbationApplicant] = useState(null);
+  const [transferApplicant, setTransferApplicant] = useState(null);
 
   // Chi bộ step change proposal state (for role thanh_vien)
   const [stepRequests, setStepRequests] = useState([]);
@@ -902,6 +907,24 @@ export default function ApplicantTab({
                           >
                             📁{(a._count?.documents || 0) > 0 ? ` ${a._count.documents}` : ''}
                           </button>
+                          {a.ngayKetNapDuBi && (
+                            <button
+                              className="btn btn-sm btn-secondary"
+                              onClick={() => setProbationApplicant(a)}
+                              title="Sổ nhận xét Đảng viên Dự bị (3–6–9–12 tháng)"
+                            >
+                              🎖️
+                            </button>
+                          )}
+                          {canEditProcess && (
+                            <button
+                              className="btn btn-sm btn-secondary"
+                              onClick={() => setTransferApplicant(a)}
+                              title="Điều chuyển Chi bộ / Chuyển sinh hoạt Đảng"
+                            >
+                              🔄
+                            </button>
+                          )}
                           <button
                             className="btn btn-sm btn-secondary"
                             onClick={() => setHistoryTarget({
@@ -1605,6 +1628,7 @@ export default function ApplicantTab({
       {/* ====== DIGITAL DOSSIER GOOGLE DRIVE MODAL ====== */}
       <ApplicantDocumentsModal
         applicant={docApplicant}
+        processTemplates={processTemplates}
         onClose={() => setDocApplicant(null)}
         canPrecheck={false}
         onAlert={onAlert}
@@ -1617,6 +1641,22 @@ export default function ApplicantTab({
         chiBoList={chiBoList}
         onClose={() => setFormDocxApplicant(null)}
         onAlert={onAlert}
+      />
+
+      {/* ====== PROBATION 3-6-9-12 MONTH REVIEW JOURNAL ====== */}
+      <ProbationReviewModal
+        applicant={probationApplicant}
+        onClose={() => setProbationApplicant(null)}
+        onAlert={onAlert}
+      />
+
+      {/* ====== CHI BO UNIT TRANSFER MODAL ====== */}
+      <UnitTransferModal
+        applicant={transferApplicant}
+        chiBoList={chiBoList}
+        onClose={() => setTransferApplicant(null)}
+        onAlert={onAlert}
+        onTransferred={() => onReload()}
       />
     </>
   );

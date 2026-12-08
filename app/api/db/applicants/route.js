@@ -1,7 +1,7 @@
 // API: /api/db/applicants — GET all, POST new
 import prisma from '../../../lib/prisma';
 import { seedDatabase } from '../../../lib/seed';
-import { normalizeDateInput, calculateExpiryDate, calculateProbationEndDate, getVNTodayISO, getVNDateString } from '../../../lib/dateUtils';
+import { normalizeDateInput, calculateExpiryDate, calculateProbationEndDate, getVNTodayISO, getVNDateString, getVNYear } from '../../../lib/dateUtils';
 import { resolveActor, recordAuditLog } from '../../../lib/auditLog';
 import { ensureChiBoExists } from '../../../lib/chiBoSync';
 
@@ -11,6 +11,8 @@ export async function GET(request) {
     const { searchParams } = new URL(request.url);
     const paramChiBo = searchParams.get('chiBoDangBo');
     const deletedOnly = searchParams.get('deletedOnly') === '1';
+    const filterYear = String(searchParams.get('year') || '').trim();
+    const archivedMode = String(searchParams.get('archived') || 'all').trim();
     const actor = await resolveActor(request);
 
     if (deletedOnly) {
@@ -44,13 +46,36 @@ export async function GET(request) {
         quyTrinh: {
           orderBy: { soThuTu: 'asc' }
         },
+        documents: {
+          select: { id: true, soThuTu: true, loaiTaiLieu: true, tenTaiLieu: true, fileName: true },
+        },
         _count: {
           select: { documents: true }
         }
       }
     });
 
-    return Response.json(applicants);
+    let result = applicants;
+    if (/^\d{4}$/.test(filterYear)) {
+      result = result.filter((a) => {
+        const y1 = String(a.ngayTao || '').includes(filterYear);
+        const y2 = a.createdAt ? new Date(a.createdAt).getFullYear() === Number(filterYear) : false;
+        return y1 || y2;
+      });
+    }
+    if (archivedMode === 'only' || archivedMode === 'exclude') {
+      const currentYr = Number(getVNYear());
+      const isArchivedPriorYear = (a) => {
+        const official = String(a.ngayChuyenChinhThuc || '').trim();
+        const doneAll = (a.quyTrinh || []).length > 0 && (a.quyTrinh || []).every((s) => s.trangThai === 'da_nhan_phan_hoi');
+        if (!official && !doneAll) return false;
+        const m = String(official || a.ngayKetNapDuBi || a.ngayTao || '').match(/\b(20\d{2})\b/);
+        return m ? Number(m[1]) < currentYr : false;
+      };
+      result = result.filter((a) => (archivedMode === 'only' ? isArchivedPriorYear(a) : !isArchivedPriorYear(a)));
+    }
+
+    return Response.json(result);
   } catch (err) {
     return Response.json({ error: err.message }, { status: 500 });
   }

@@ -15,6 +15,7 @@ import { STATUS_LABELS, STATUSES } from '../lib/constants';
 import { DEFAULT_SMART_FILTERS, filterApplicants, getApplicantStatus } from '../lib/applicantFilters';
 import { getProbationMeta } from '../lib/dateUtils';
 import { getStepSlaInfo } from '../lib/notificationService';
+import { evaluateApplicantDocCompleteness, evaluateStepDocChecklist, parseRequiredDocTypes } from '../lib/docChecklist';
 import SmartFilterBar from './SmartFilterBar';
 import SmartCombobox from './SmartCombobox';
 import Pagination, { DEFAULT_PAGE_SIZE } from './Pagination';
@@ -40,6 +41,10 @@ export default function ProcessesTab({
 }) {
   const templateSlaMap = useMemo(
     () => new Map((processTemplates || []).map((t) => [t.soThuTu, Number(t.slaDays || 0)])),
+    [processTemplates]
+  );
+  const templateReqDocsMap = useMemo(
+    () => new Map((processTemplates || []).map((t) => [t.soThuTu, parseRequiredDocTypes(t.requiredDocTypes)])),
     [processTemplates]
   );
   const [filters, setFilters] = useState({ ...DEFAULT_SMART_FILTERS });
@@ -152,6 +157,19 @@ export default function ProcessesTab({
   const pageItems = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   const handleUpdateStep = async (applicantId, soThuTu, trangThai, lyDo = '') => {
+    if (trangThai === STATUSES.DA_NHAN_PHAN_HOI) {
+      const targetApp = (applicants || []).find((x) => x.id === applicantId);
+      const reqTypes = templateReqDocsMap.get(soThuTu) || [];
+      if (targetApp && reqTypes.length > 0) {
+        const chk = evaluateStepDocChecklist({ documents: targetApp.documents || [], requiredDocTypes: reqTypes });
+        if (chk.missingLabels.length > 0) {
+          const ok = window.confirm(
+            `Bước ${soThuTu} còn thiếu ${chk.missingLabels.length} giấy tờ bắt buộc trên Hồ sơ số:\n• ${chk.missingLabels.join('\n• ')}\n\nBạn vẫn muốn đánh dấu "Đã xong"?`
+          );
+          if (!ok) return;
+        }
+      }
+    }
     setIsUpdating(true);
     try {
       const ghiChu = trangThai === STATUSES.HUY_HO_SO && lyDo.trim()
@@ -240,6 +258,18 @@ export default function ProcessesTab({
                   </div>
                   <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', marginTop: '3px' }}>
                     Người gửi: {req.requestedBy}{req.note ? ` · Ghi chú: "${req.note}"` : ''}
+                    {(() => {
+                      const docComp = evaluateApplicantDocCompleteness(a, processTemplates);
+                      if (docComp.totalRequired <= 0) return null;
+                      return (
+                        <span
+                          className={`status-badge ${docComp.missingCount === 0 ? 'status-da_nhan_phan_hoi' : 'status-da_gui'}`}
+                          title={`Checklist giấy tờ bắt buộc theo quy trình: ${docComp.totalCompleted}/${docComp.totalRequired}`}
+                        >
+                          📑 Hồ sơ {docComp.totalCompleted}/{docComp.totalRequired}
+                        </span>
+                      );
+                    })()}
                   </div>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
@@ -380,6 +410,18 @@ export default function ProcessesTab({
                         </span>
                       );
                     })()}
+                    {(() => {
+                      const docComp = evaluateApplicantDocCompleteness(a, processTemplates);
+                      if (docComp.totalRequired <= 0) return null;
+                      return (
+                        <span
+                          className={`status-badge ${docComp.missingCount === 0 ? 'status-da_nhan_phan_hoi' : 'status-da_gui'}`}
+                          title={`Checklist giấy tờ bắt buộc theo quy trình: ${docComp.totalCompleted}/${docComp.totalRequired}`}
+                        >
+                          📑 Hồ sơ {docComp.totalCompleted}/{docComp.totalRequired}
+                        </span>
+                      );
+                    })()}
                   </div>
                 </div>
                 <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
@@ -449,6 +491,18 @@ export default function ProcessesTab({
                 <div className="process-card-progress">
                   <div className="process-card-bar">
                     <div className="process-card-bar-fill" style={{ width: `${progress}%` }} />
+                    {(() => {
+                      const docComp = evaluateApplicantDocCompleteness(a, processTemplates);
+                      if (docComp.totalRequired <= 0) return null;
+                      return (
+                        <span
+                          className={`status-badge ${docComp.missingCount === 0 ? 'status-da_nhan_phan_hoi' : 'status-da_gui'}`}
+                          title={`Checklist giấy tờ bắt buộc theo quy trình: ${docComp.totalCompleted}/${docComp.totalRequired}`}
+                        >
+                          📑 Hồ sơ {docComp.totalCompleted}/{docComp.totalRequired}
+                        </span>
+                      );
+                    })()}
                   </div>
                 </div>
               )}
@@ -462,7 +516,23 @@ export default function ProcessesTab({
                       <div key={s.soThuTu} className={`process-step-row process-step-${s.trangThai}`}>
                         <div className="process-step-number">{s.soThuTu}</div>
                         <div className="process-step-info">
-                          <div className="process-step-name">{s.tenQuyTrinh}</div>
+                          <div className="process-step-name" style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
+                            <span>{s.tenQuyTrinh}</span>
+                            {(() => {
+                              const reqDocs = templateReqDocsMap.get(s.soThuTu) || [];
+                              if (reqDocs.length === 0) return null;
+                              const chk = evaluateStepDocChecklist({ documents: a.documents || [], requiredDocTypes: reqDocs });
+                              return (
+                                <span
+                                  className={`status-badge ${chk.missingTypes.length === 0 ? 'status-da_nhan_phan_hoi' : 'status-da_gui'}`}
+                                  style={{ fontSize: '11px', padding: '1px 6px' }}
+                                  title={chk.missingLabels.length > 0 ? `Còn thiếu: ${chk.missingLabels.join(', ')}` : 'Đã đủ giấy tờ bắt buộc'}
+                                >
+                                  📁 {chk.completed}/{chk.total} giấy tờ
+                                </span>
+                              );
+                            })()}
+                          </div>
                           {s.nguoiCapNhat && (
                             <div className="process-step-audit">
                               👤 {s.nguoiCapNhat}
@@ -562,6 +632,7 @@ export default function ProcessesTab({
 
       <ApplicantDocumentsModal
         applicant={docApplicant}
+        processTemplates={processTemplates}
         onClose={() => setDocApplicant(null)}
         canPrecheck={Boolean(aiStatus.enabled && aiStatus.configured && aiStatus.ocrEnabled)}
         onQuickPrecheck={(applicantObj, docIds, stepNumber) => {

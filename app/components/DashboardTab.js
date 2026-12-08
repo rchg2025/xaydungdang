@@ -12,6 +12,7 @@ import ProcessTimeline from './ProcessTimeline';
 import SmartFilterBar from './SmartFilterBar';
 import DashboardVisuals from './DashboardVisuals';
 import AiInsightsPanel from './AiInsightsPanel';
+import WorkCalendarPanel from './WorkCalendarPanel';
 import Pagination, { DEFAULT_PAGE_SIZE } from './Pagination';
 
 // =============================================
@@ -104,6 +105,13 @@ export default function DashboardTab({
           quotaData={quotaData}
         />
       </div>
+
+      {/* Monthly Milestone & SLA Calendar */}
+      <WorkCalendarPanel
+        applicants={filtered}
+        processTemplates={processTemplates}
+        onSelectApplicant={setViewApplicant}
+      />
 
       {/* Gemini AI Bottleneck & Risk Radar */}
       {aiStatus.enabled && aiStatus.configured && aiStatus.insightsEnabled && (

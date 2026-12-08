@@ -5,6 +5,7 @@
 import crypto from 'crypto';
 import { google } from 'googleapis';
 import prisma from './prisma';
+import { decryptSecret } from './secretCrypto';
 
 export const GOOGLE_PENDING_COOKIE = 'xdd_google_pending';
 export const GOOGLE_STATE_COOKIE = 'xdd_google_state';
@@ -32,7 +33,9 @@ export async function getGoogleConfigMap() {
     where: { key: { in: keys } },
   });
   const map = {};
-  for (const r of rows) map[r.key] = r.value;
+  for (const r of rows) {
+    map[r.key] = r.key === 'GOOGLE_CLIENT_SECRET' ? decryptSecret(r.value) : r.value;
+  }
   return map;
 }
 
