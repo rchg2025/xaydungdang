@@ -21,7 +21,7 @@ import { SearchIcon } from './Icons';
 // =============================================
 // User Management Tab Component (Admin only)
 // =============================================
-export default function UserManagementTab({ onAlert, currentUser, chiBoList = [] }) {
+export default function UserManagementTab({ onAlert, currentUser, chiBoList = [], onNavigateTab }) {
   const [activeSubTab, setActiveSubTab] = useState('list'); // 'list' | 'history'
   const [users, setUsers] = useState([]);
   const [showAddModal, setShowAddModal] = useState(false);
@@ -410,6 +410,16 @@ Ban Xây dựng Đảng — Đảng ủy Phường Chánh Hưng`
               >
                 🕒 Trang Lịch sử
               </button>
+              {onNavigateTab && (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => onNavigateTab('zalo')}
+                  title="Xem cấu hình & danh sách SĐT đã liên kết BOT Zalo"
+                >
+                  💬 BOT Zalo
+                </button>
+              )}
               <button
                 className="btn btn-accent"
                 onClick={() => {

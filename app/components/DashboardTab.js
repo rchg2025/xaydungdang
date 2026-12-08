@@ -12,7 +12,6 @@ import ProcessTimeline from './ProcessTimeline';
 import SmartFilterBar from './SmartFilterBar';
 import DashboardVisuals from './DashboardVisuals';
 import AiInsightsPanel from './AiInsightsPanel';
-import WorkCalendarPanel from './WorkCalendarPanel';
 import Pagination, { DEFAULT_PAGE_SIZE } from './Pagination';
 
 // =============================================
@@ -24,6 +23,8 @@ export default function DashboardTab({
   chiBoList = [],
   processTemplates = [],
   currentUser,
+  onNavigateTab,
+  onOpenApplicant,
 }) {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
@@ -106,12 +107,43 @@ export default function DashboardTab({
         />
       </div>
 
-      {/* Monthly Milestone & SLA Calendar */}
-      <WorkCalendarPanel
-        applicants={filtered}
-        processTemplates={processTemplates}
-        onSelectApplicant={setViewApplicant}
-      />
+      {/* Quick Navigation Strip linking separated modules */}
+      <div
+        style={{
+          marginTop: '1rem',
+          padding: '0.75rem 1rem',
+          borderRadius: '10px',
+          background: 'var(--color-bg-secondary)',
+          border: '1px solid var(--color-border)',
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '8px',
+        }}
+      >
+        <span style={{ fontSize: 'var(--text-xs)', fontWeight: 600 }}>
+          🧭 Truy cập nhanh các phân hệ nghiệp vụ:
+        </span>
+        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+          <button type="button" className="btn btn-xs btn-secondary" onClick={() => onNavigateTab?.('calendar')}>
+            📅 Lịch Mốc Công tác
+          </button>
+          {!isThanhVien && (
+            <>
+              <button type="button" className="btn btn-xs btn-secondary" onClick={() => onNavigateTab?.('processes')}>
+                ⚡ Tiến độ Hồ sơ
+              </button>
+              <button type="button" className="btn btn-xs btn-secondary" onClick={() => onNavigateTab?.('batch-review')}>
+                🏛️ Phiên họp Xét duyệt
+              </button>
+            </>
+          )}
+          <button type="button" className="btn btn-xs btn-secondary" onClick={() => onNavigateTab?.('report')}>
+            📑 Báo cáo &amp; Chỉ tiêu
+          </button>
+        </div>
+      </div>
 
       {/* Gemini AI Bottleneck & Risk Radar */}
       {aiStatus.enabled && aiStatus.configured && aiStatus.insightsEnabled && (
@@ -163,10 +195,21 @@ export default function DashboardTab({
                         <button
                           className="dashboard-name-btn"
                           onClick={() => setViewApplicant(a)}
-                          title="Xem quy trình"
+                          title="Xem nhanh quy trình"
                         >
                           {a.hoTen}
                         </button>
+                        {onOpenApplicant && (
+                          <button
+                            type="button"
+                            className="btn btn-xs btn-secondary"
+                            style={{ marginLeft: '6px', padding: '1px 6px', fontSize: '11px' }}
+                            onClick={() => onOpenApplicant(a.id, isThanhVien ? 'applicants' : 'processes', a.hoTen)}
+                            title={isThanhVien ? 'Mở trong Danh sách Quần chúng' : 'Mở trong Tiến độ Hồ sơ'}
+                          >
+                            ↗
+                          </button>
+                        )}
                       </td>
                       <td style={{ fontSize: 'var(--text-xs)' }}>{a.cccd || '—'}</td>
                       <td style={{ fontSize: 'var(--text-xs)' }}>{a.chiBoDangBo}</td>

@@ -42,13 +42,19 @@ const BackupTab = dynamic(() => import('../components/BackupTab'), { loading: Ta
 const GoogleAuthTab = dynamic(() => import('../components/GoogleAuthTab'), { loading: TabFallback });
 const GeminiAiTab = dynamic(() => import('../components/GeminiAiTab'), { loading: TabFallback });
 const AlertConfigTab = dynamic(() => import('../components/AlertConfigTab'), { loading: TabFallback });
+const ZaloBotTab = dynamic(() => import('../components/ZaloBotTab'), { loading: TabFallback });
+const NotificationLogsTab = dynamic(() => import('../components/NotificationLogsTab'), { loading: TabFallback });
+const WorkCalendarPanel = dynamic(() => import('../components/WorkCalendarPanel'), { loading: TabFallback });
+const BatchReviewTab = dynamic(() => import('../components/BatchReviewTab'), { loading: TabFallback });
 const ReportTab = dynamic(() => import('../components/ReportTab'), { loading: TabFallback });
 const AiChatWidget = dynamic(() => import('../components/AiChatWidget'), { ssr: false });
 import ThemeToggle from '../components/ThemeToggle';
 import NotificationBell from '../components/NotificationBell';
 import {
   BellIcon,
+  CalendarIcon,
   ChartBarIcon,
+  CheckSquareIcon,
   CloudIcon,
   DatabaseIcon,
   FileReportIcon,
@@ -58,6 +64,8 @@ import {
   LockIcon,
   LogOutIcon,
   MailIcon,
+  MessageSquareIcon,
+  ScrollTextIcon,
   SearchIcon,
   ShieldIcon,
   SlidersIcon,
@@ -774,15 +782,37 @@ export default function AdminPage() {
     );
   }
 
+  const openLinkedApplicant = (applicantId, targetTab = 'processes', hoTen = '', chiBoDangBo = '') => {
+    const resolvedTab = isThanhVien && targetTab === 'processes' ? 'applicants' : targetTab;
+    changeTab(resolvedTab);
+    setNotificationFocus({
+      applicantId: applicantId || '',
+      hoTen: hoTen || '',
+      chiBoDangBo: chiBoDangBo || '',
+      targetTab: resolvedTab,
+      nonce: Date.now(),
+    });
+  };
+
   // ====== ADMIN DASHBOARD ======
-  const isConfigActive = activeTab === 'email' || activeTab === 'drive' || activeTab === 'backup' || activeTab === 'google' || activeTab === 'gemini' || activeTab === 'alerts';
+  const isConfigActive = activeTab === 'email' || activeTab === 'drive' || activeTab === 'backup' || activeTab === 'google' || activeTab === 'gemini';
 
   const primaryMenuItems = [
     { id: 'dashboard', icon: <ChartBarIcon size={16} />, label: 'Tổng quan', show: true },
+    { id: 'calendar', icon: <CalendarIcon size={16} />, label: 'Lịch Mốc Công tác', show: true },
     { id: 'applicants', icon: <UsersIcon size={16} />, label: 'Danh sách Quần chúng', show: true },
     { id: 'processes', icon: <WorkflowIcon size={16} />, label: 'Tiến độ hồ sơ', show: !isThanhVien },
-    { id: 'report', icon: <FileReportIcon size={16} />, label: 'Báo cáo - Thống kê', show: true },
+    { id: 'batch-review', icon: <CheckSquareIcon size={16} />, label: 'Phiên họp Xét duyệt', show: !isThanhVien },
+    { id: 'report', icon: <FileReportIcon size={16} />, label: 'Báo cáo & Chỉ tiêu', show: true },
   ].filter(item => item.show);
+
+  const notificationMenuItems = userIsAdmin
+    ? [
+        { id: 'alerts', icon: <BellIcon size={16} />, label: 'Lịch Nhắc hạn & Telegram' },
+        { id: 'zalo', icon: <MessageSquareIcon size={16} />, label: 'BOT Zalo 2 chiều' },
+        { id: 'notification-logs', icon: <ScrollTextIcon size={16} />, label: 'Nhật ký Gửi tin' },
+      ]
+    : [];
 
   const managementMenuItems = userIsAdmin
     ? [
@@ -796,26 +826,29 @@ export default function AdminPage() {
         { id: 'email', icon: <MailIcon size={15} />, label: 'Cấu hình Email' },
         { id: 'drive', icon: <CloudIcon size={15} />, label: 'Lưu trữ (Drive)' },
         { id: 'backup', icon: <DatabaseIcon size={15} />, label: 'Sao lưu định kỳ' },
-        { id: 'alerts', icon: <BellIcon size={15} />, label: 'Nhắc hạn, Telegram & Zalo' },
         { id: 'google', icon: <KeyIcon size={15} />, label: 'Đăng nhập Google' },
         { id: 'gemini', icon: <SparklesIcon size={15} />, label: 'Trợ lý Gemini AI' },
       ]
     : [];
 
   const activePageMeta = {
-    dashboard: { icon: <ChartBarIcon size={17} />, title: 'Tổng quan', group: 'Theo dõi' },
+    dashboard: { icon: <ChartBarIcon size={17} />, title: 'Tổng quan', group: 'Nghiệp vụ' },
+    calendar: { icon: <CalendarIcon size={17} />, title: 'Lịch Mốc Công tác & Hạn SLA', group: 'Nghiệp vụ' },
     applicants: { icon: <UsersIcon size={17} />, title: 'Danh sách Quần chúng', group: 'Nghiệp vụ' },
     processes: { icon: <WorkflowIcon size={17} />, title: 'Tiến độ hồ sơ', group: 'Nghiệp vụ' },
-    report: { icon: <FileReportIcon size={17} />, title: 'Báo cáo - Thống kê', group: 'Theo dõi' },
+    'batch-review': { icon: <CheckSquareIcon size={17} />, title: 'Phiên họp Xét duyệt (05-HD/VPTW)', group: 'Nghiệp vụ' },
+    report: { icon: <FileReportIcon size={17} />, title: 'Báo cáo & Chỉ tiêu', group: 'Nghiệp vụ' },
+    alerts: { icon: <BellIcon size={17} />, title: 'Lịch Nhắc hạn & Telegram', group: 'Thông báo' },
+    zalo: { icon: <MessageSquareIcon size={17} />, title: 'BOT Zalo 2 chiều & Liên kết SĐT', group: 'Thông báo' },
+    'notification-logs': { icon: <ScrollTextIcon size={17} />, title: 'Nhật ký Gửi tin (Email / Zalo / Telegram)', group: 'Thông báo' },
     danhmuc: { icon: <FolderIcon size={17} />, title: 'Danh mục', group: 'Quản trị' },
     users: { icon: <UserIcon size={17} />, title: 'Thành viên', group: 'Quản trị' },
     email: { icon: <MailIcon size={17} />, title: 'Cấu hình Email', group: 'Cấu hình' },
     drive: { icon: <CloudIcon size={17} />, title: 'Lưu trữ (Google Drive)', group: 'Cấu hình' },
     backup: { icon: <DatabaseIcon size={17} />, title: 'Sao lưu định kỳ (Google Drive)', group: 'Cấu hình' },
-    alerts: { icon: <BellIcon size={17} />, title: 'Lịch Nhắc hạn, Telegram & Zalo Bot', group: 'Cấu hình' },
     google: { icon: <KeyIcon size={17} />, title: 'Đăng nhập bằng Google (OAuth 2.0)', group: 'Cấu hình' },
     gemini: { icon: <SparklesIcon size={17} />, title: 'Cấu hình Trợ lý Gemini AI', group: 'Cấu hình' },
-  }[activeTab] || { icon: <ChartBarIcon size={17} />, title: 'Tổng quan', group: 'Theo dõi' };
+  }[activeTab] || { icon: <ChartBarIcon size={17} />, title: 'Tổng quan', group: 'Nghiệp vụ' };
 
   return (
     <>
@@ -926,6 +959,26 @@ export default function AdminPage() {
               ))}
             </div>
 
+            {/* Nhóm Thông báo & Tự động hóa */}
+            {userIsAdmin && (
+              <div className="sidebar-group">
+                {!sidebarCollapsed && <div className="sidebar-group-label">Thông báo &amp; BOT</div>}
+                {notificationMenuItems.map(item => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    id={`tab-${item.id}`}
+                    className={`sidebar-item ${activeTab === item.id ? 'active' : ''}`}
+                    onClick={() => changeTab(item.id)}
+                    title={sidebarCollapsed ? item.label : undefined}
+                  >
+                    <span className="sidebar-item-icon">{item.icon}</span>
+                    {!sidebarCollapsed && <span className="sidebar-item-label">{item.label}</span>}
+                  </button>
+                ))}
+              </div>
+            )}
+
             {/* Nhóm Quản trị & Cấu hình */}
             {userIsAdmin && (
               <div className="sidebar-group">
@@ -1003,7 +1056,7 @@ export default function AdminPage() {
                 <span>{activePageMeta.title}</span>
               </span>
             </div>
-            {['dashboard', 'applicants', 'processes', 'report'].includes(activeTab) && (
+            {['dashboard', 'calendar', 'applicants', 'processes', 'batch-review', 'report'].includes(activeTab) && (
               <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', alignItems: 'center' }} title="Lọc phạm vi hồ sơ theo năm / lưu trữ">
                 {[
                   { value: 'all', label: '📦 Tất cả năm' },
@@ -1038,6 +1091,28 @@ export default function AdminPage() {
             chiBoList={chiBoList}
             processTemplates={processTemplates}
             currentUser={currentUser}
+            onNavigateTab={changeTab}
+            onOpenApplicant={openLinkedApplicant}
+          />
+        )}
+        {activeTab === 'calendar' && (
+          <WorkCalendarPanel
+            applicants={applicants}
+            processTemplates={processTemplates}
+            onSelectApplicant={(a) => openLinkedApplicant(a.id, isThanhVien ? 'applicants' : 'processes', a.hoTen)}
+            onOpenApplicant={openLinkedApplicant}
+            onNavigateTab={changeTab}
+          />
+        )}
+        {activeTab === 'batch-review' && !isThanhVien && (
+          <BatchReviewTab
+            applicants={applicants}
+            processTemplates={processTemplates}
+            currentUser={currentUser}
+            onAlert={setAlert}
+            onReload={loadData}
+            onOpenApplicant={openLinkedApplicant}
+            onNavigateTab={changeTab}
           />
         )}
         {activeTab === 'report' && (
@@ -1046,6 +1121,7 @@ export default function AdminPage() {
             chiBoList={chiBoList}
             processTemplates={processTemplates}
             currentUser={currentUser}
+            onNavigateTab={changeTab}
           />
         )}
         {activeTab === 'applicants' && (
@@ -1075,10 +1151,22 @@ export default function AdminPage() {
           />
         )}
         {activeTab === 'danhmuc' && userIsAdmin && (
-          <DanhMucTab onAlert={setAlert} onReload={loadData} onChiBoChanged={loadData} currentUser={currentUser} chiBoList={chiBoList} />
+          <DanhMucTab
+            onAlert={setAlert}
+            onReload={loadData}
+            onChiBoChanged={loadData}
+            currentUser={currentUser}
+            chiBoList={chiBoList}
+            onOpenChiBoApplicants={(chiBoName) => openLinkedApplicant('', 'applicants', '', chiBoName)}
+          />
         )}
         {activeTab === 'users' && userIsAdmin && (
-          <UserManagementTab onAlert={setAlert} currentUser={currentUser} chiBoList={chiBoList} />
+          <UserManagementTab
+            onAlert={setAlert}
+            currentUser={currentUser}
+            chiBoList={chiBoList}
+            onNavigateTab={changeTab}
+          />
         )}
         {activeTab === 'email' && userIsAdmin && (
           <EmailTemplateTab onAlert={setAlert} currentUser={currentUser} />
@@ -1095,7 +1183,17 @@ export default function AdminPage() {
           />
         )}
         {activeTab === 'alerts' && userIsAdmin && (
-          <AlertConfigTab onAlert={setAlert} />
+          <AlertConfigTab onAlert={setAlert} onNavigateTab={changeTab} />
+        )}
+        {activeTab === 'zalo' && userIsAdmin && (
+          <ZaloBotTab onAlert={setAlert} onNavigateTab={changeTab} />
+        )}
+        {activeTab === 'notification-logs' && userIsAdmin && (
+          <NotificationLogsTab
+            onAlert={setAlert}
+            onNavigateTab={changeTab}
+            onOpenApplicant={openLinkedApplicant}
+          />
         )}
         {activeTab === 'google' && userIsAdmin && (
           <GoogleAuthTab onAlert={setAlert} currentUser={currentUser} />

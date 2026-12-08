@@ -29,7 +29,7 @@ import { SearchIcon } from './Icons';
 // =============================================
 // Danh Mục Tab Component
 // =============================================
-export default function DanhMucTab({ onAlert, onChiBoChanged, onReload, currentUser, chiBoList: globalChiBoList = [] }) {
+export default function DanhMucTab({ onAlert, onChiBoChanged, onReload, currentUser, chiBoList: globalChiBoList = [], onOpenChiBoApplicants }) {
   const [subTab, setSubTab] = useState('quyTrinh');
   const [stepPage, setStepPage] = useState(1);
   const [stepPageSize, setStepPageSize] = useState(DEFAULT_PAGE_SIZE);
@@ -1037,13 +1037,15 @@ export default function DanhMucTab({ onAlert, onChiBoChanged, onReload, currentU
                       <div className="danhmuc-item-name" style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                         <span>{cb.ten}</span>
                         {(cb.applicantCount || 0) > 0 && (
-                          <span
+                          <button
+                            type="button"
                             className="status-badge status-dang_xu_ly"
-                            style={{ fontSize: '11px', padding: '1px 8px' }}
-                            title="Số hồ sơ quần chúng hiện có trong đơn vị"
+                            style={{ fontSize: '11px', padding: '2px 8px', cursor: onOpenChiBoApplicants ? 'pointer' : 'default', border: 'none' }}
+                            onClick={() => onOpenChiBoApplicants?.(cb.ten)}
+                            title="Nhấn để mở Danh sách Quần chúng của Chi bộ này"
                           >
-                            👥 {cb.applicantCount} quần chúng
-                          </span>
+                            👥 {cb.applicantCount} quần chúng ↗
+                          </button>
                         )}
                       </div>
                       <div className="chibo-meta">

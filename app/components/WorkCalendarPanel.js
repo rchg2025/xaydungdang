@@ -12,7 +12,13 @@ function toISODate(d) {
   return `${yyyy}-${mm}-${dd}`;
 }
 
-export default function WorkCalendarPanel({ applicants = [], processTemplates = [], onSelectApplicant }) {
+export default function WorkCalendarPanel({
+  applicants = [],
+  processTemplates = [],
+  onSelectApplicant,
+  onOpenApplicant,
+  onNavigateTab,
+}) {
   const vnNow = getVNDateParts();
   const [viewYear, setViewYear] = useState(vnNow.year);
   const [viewMonth, setViewMonth] = useState(vnNow.month); // 1..12
@@ -128,6 +134,11 @@ export default function WorkCalendarPanel({ applicants = [], processTemplates = 
           </div>
         </div>
         <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+          {onNavigateTab && (
+            <button type="button" className="btn btn-xs btn-secondary" onClick={() => onNavigateTab('batch-review')}>
+              🏛️ Phiên họp Xét duyệt
+            </button>
+          )}
           <button type="button" className="btn btn-xs btn-secondary" onClick={() => shiftMonth(-1)}>
             ‹ Tháng trước
           </button>
@@ -272,6 +283,26 @@ export default function WorkCalendarPanel({ applicants = [], processTemplates = 
                   </button>{' '}
                   <span style={{ color: 'var(--color-text-muted)' }}>({ev.applicant.chiBoDangBo})</span> — {ev.detail}
                 </div>
+                {onOpenApplicant && (
+                  <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="btn btn-xs btn-secondary"
+                      onClick={() => onOpenApplicant(ev.applicant.id, 'processes', ev.applicant.hoTen)}
+                      title="Mở thẳng hồ sơ trong Tiến độ"
+                    >
+                      ⚡ Tiến độ
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-xs btn-secondary"
+                      onClick={() => onOpenApplicant(ev.applicant.id, 'applicants', ev.applicant.hoTen)}
+                      title="Mở trong Danh sách Quần chúng"
+                    >
+                      👤 Danh sách
+                    </button>
+                  </div>
+                )}
               </div>
             ))}
           </div>

@@ -152,6 +152,7 @@ export default function ApplicantTab({
     const nextFilters = {
       ...DEFAULT_SMART_FILTERS,
       searchTerm: searchName,
+      chiBo: notificationFocus.chiBoDangBo || '',
     };
 
     Promise.resolve().then(() => {

@@ -337,3 +337,40 @@ export function TargetIcon({ size = 16, className = '' }) {
     </Svg>
   );
 }
+
+export function CalendarIcon({ size = 16, className = '' }) {
+  return (
+    <Svg size={size} className={className}>
+      <rect x="3" y="4" width="18" height="18" rx="2" />
+      <line x1="16" x2="16" y1="2" y2="6" />
+      <line x1="8" x2="8" y1="2" y2="6" />
+      <line x1="3" x2="21" y1="10" y2="10" />
+    </Svg>
+  );
+}
+
+export function MessageSquareIcon({ size = 16, className = '' }) {
+  return (
+    <Svg size={size} className={className}>
+      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+    </Svg>
+  );
+}
+
+export function ScrollTextIcon({ size = 16, className = '' }) {
+  return (
+    <Svg size={size} className={className}>
+      <path d="M8 21h12a2 2 0 0 0 2-2v-2H10v2a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v3h4" />
+      <path d="M19 17V5a2 2 0 0 0-2-2H4" />
+    </Svg>
+  );
+}
+
+export function CheckSquareIcon({ size = 16, className = '' }) {
+  return (
+    <Svg size={size} className={className}>
+      <rect x="3" y="3" width="18" height="18" rx="2" />
+      <path d="m9 12 2 2 4-4" />
+    </Svg>
+  );
+}
