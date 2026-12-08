@@ -128,6 +128,7 @@ export default function AdminPage() {
   const [chiBoList, setChiBoList] = useState([]);
   const [processTemplates, setProcessTemplates] = useState([]);
   const [dataVersion, setDataVersion] = useState(0);
+  const [notificationFocus, setNotificationFocus] = useState(null);
   const [alert, setAlert] = useState(null);
   const countdownIntervalRef = useRef(null);
 
@@ -845,7 +846,17 @@ export default function AdminPage() {
             </Link>
             <NotificationBell
               refreshTrigger={dataVersion}
-              onNavigateTab={(tab) => changeTab(tab)}
+              onNavigateTab={(tab, item) => {
+                const resolvedTab = isThanhVien && tab === 'processes' ? 'applicants' : tab;
+                changeTab(resolvedTab);
+                if (item) {
+                  setNotificationFocus({
+                    ...item,
+                    targetTab: resolvedTab,
+                    nonce: Date.now(),
+                  });
+                }
+              }}
             />
             <ThemeToggle />
             <div 
@@ -1026,6 +1037,8 @@ export default function AdminPage() {
             currentUser={currentUser}
             onAlert={setAlert}
             onReload={loadData}
+            notificationFocus={notificationFocus}
+            onClearNotificationFocus={() => setNotificationFocus(null)}
           />
         )}
         {activeTab === 'processes' && (
@@ -1037,6 +1050,8 @@ export default function AdminPage() {
             currentUser={currentUser}
             onAlert={setAlert}
             onReload={loadData}
+            notificationFocus={notificationFocus}
+            onClearNotificationFocus={() => setNotificationFocus(null)}
           />
         )}
         {activeTab === 'danhmuc' && userIsAdmin && (

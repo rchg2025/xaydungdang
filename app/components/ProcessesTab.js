@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useEffect, useCallback } from 'react';
+import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import dynamic from 'next/dynamic';
 import {
   fetchGeminiAiStatus,
@@ -27,7 +27,17 @@ const PartyFormsDocxModal = dynamic(() => import('./PartyFormsDocxModal'), { ssr
 // =============================================
 // Processes Tab — quản lý quy trình từng quần chúng
 // =============================================
-export default function ProcessesTab({ applicants, chiBoList = [], processTemplates = [], userIsAdmin, currentUser, onAlert, onReload }) {
+export default function ProcessesTab({
+  applicants,
+  chiBoList = [],
+  processTemplates = [],
+  userIsAdmin,
+  currentUser,
+  onAlert,
+  onReload,
+  notificationFocus = null,
+  onClearNotificationFocus,
+}) {
   const templateSlaMap = useMemo(
     () => new Map((processTemplates || []).map((t) => [t.soThuTu, Number(t.slaDays || 0)])),
     [processTemplates]
@@ -48,6 +58,36 @@ export default function ProcessesTab({ applicants, chiBoList = [], processTempla
   const [pendingRequests, setPendingRequests] = useState([]);
   const [reviewBusyId, setReviewBusyId] = useState('');
   const [reviewNotes, setReviewNotes] = useState({});
+  const lastFocusNonceRef = useRef(0);
+
+  useEffect(() => {
+    if (!notificationFocus || notificationFocus.targetTab !== 'processes') return;
+    if (lastFocusNonceRef.current === notificationFocus.nonce) return;
+    lastFocusNonceRef.current = notificationFocus.nonce;
+
+    const targetApp = (applicants || []).find((a) => a.id === notificationFocus.applicantId);
+    const searchName = targetApp?.hoTen || notificationFocus.hoTen || '';
+    const nextFilters = {
+      ...DEFAULT_SMART_FILTERS,
+      searchTerm: searchName,
+    };
+
+    Promise.resolve().then(() => {
+      setFilters(nextFilters);
+      setPage(1);
+      if (notificationFocus.applicantId) {
+        setExpandedId(notificationFocus.applicantId);
+      }
+      onClearNotificationFocus?.();
+      setTimeout(() => {
+        if (notificationFocus.applicantId) {
+          document
+            .getElementById(`process-card-${notificationFocus.applicantId}`)
+            ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }, 120);
+    });
+  }, [notificationFocus, applicants, onClearNotificationFocus]);
 
   const canReviewRequests = currentUser?.role === 'admin' || currentUser?.role === 'bien_tap_vien';
 
@@ -285,7 +325,7 @@ export default function ProcessesTab({ applicants, chiBoList = [], processTempla
           const isExpanded = expandedId === a.id;
 
           return (
-            <div key={a.id} className="process-card">
+            <div key={a.id} id={`process-card-${a.id}`} className="process-card">
               {/* Card header */}
               <div className="process-card-header">
                 <div className="process-card-info">

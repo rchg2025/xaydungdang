@@ -192,7 +192,7 @@ export default function NotificationBell({ refreshTrigger = null, onNavigateTab 
                       type="button"
                       onClick={() => {
                         setOpen(false);
-                        onNavigateTab?.(it.targetTab || 'processes');
+                        onNavigateTab?.(it.targetTab || 'processes', it);
                       }}
                       style={{
                         textAlign: 'left',

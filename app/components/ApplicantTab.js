@@ -44,7 +44,16 @@ const PartyFormsDocxModal = dynamic(() => import('./PartyFormsDocxModal'), { ssr
 // =============================================
 // Applicant Tab
 // =============================================
-export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, currentUser, onAlert, onReload }) {
+export default function ApplicantTab({
+  applicants,
+  chiBoList,
+  userIsAdmin,
+  currentUser,
+  onAlert,
+  onReload,
+  notificationFocus = null,
+  onClearNotificationFocus,
+}) {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const isThanhVien = currentUser?.role === 'thanh_vien';
@@ -59,6 +68,7 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
   const handleFiltersChange = (next) => {
     setFilters(next);
     setPage(1);
+    setHighlightedId('');
   };
 
   // Modals
@@ -123,7 +133,45 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
   const [aiStatus, setAiStatus] = useState({ enabled: false, configured: false, ocrEnabled: false });
   const [ocrLoading, setOcrLoading] = useState(false);
   const [ocrMessage, setOcrMessage] = useState('');
+  const [highlightedId, setHighlightedId] = useState('');
   const ocrInputRef = useRef(null);
+  const lastFocusNonceRef = useRef(0);
+
+  useEffect(() => {
+    if (!notificationFocus || notificationFocus.targetTab !== 'applicants') return;
+    if (lastFocusNonceRef.current === notificationFocus.nonce) return;
+    lastFocusNonceRef.current = notificationFocus.nonce;
+
+    const targetApp = (applicants || []).find((a) => a.id === notificationFocus.applicantId);
+    const searchName = targetApp?.hoTen || notificationFocus.hoTen || '';
+    const nextFilters = {
+      ...DEFAULT_SMART_FILTERS,
+      searchTerm: searchName,
+    };
+
+    Promise.resolve().then(() => {
+      setFilters(nextFilters);
+      setPage(1);
+      if (notificationFocus.applicantId) {
+        setHighlightedId(notificationFocus.applicantId);
+      }
+      if (
+        targetApp &&
+        (notificationFocus.category === 'sla_overdue' || notificationFocus.category === 'sla_warning')
+      ) {
+        setSelectedApplicant(targetApp);
+        setShowProcessModal(true);
+      }
+      onClearNotificationFocus?.();
+      setTimeout(() => {
+        if (notificationFocus.applicantId) {
+          document
+            .getElementById(`applicant-row-${notificationFocus.applicantId}`)
+            ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }, 120);
+    });
+  }, [notificationFocus, applicants, onClearNotificationFocus]);
 
   useEffect(() => {
     let cancelled = false;
@@ -712,9 +760,20 @@ export default function ApplicantTab({ applicants, chiBoList, userIsAdmin, curre
                   const expiryStatus = getExpiryStatus(expiryDate);
 
                   const isSelected = selectedIdSet.has(a.id);
+                  const isFocusedRow = highlightedId === a.id;
 
                   return (
-                    <tr key={a.id} style={isSelected ? { backgroundColor: 'rgba(59, 130, 246, 0.08)' } : undefined}>
+                    <tr
+                      key={a.id}
+                      id={`applicant-row-${a.id}`}
+                      style={
+                        isFocusedRow
+                          ? { backgroundColor: 'rgba(185, 28, 28, 0.1)', outline: '2px solid rgba(185, 28, 28, 0.35)' }
+                          : isSelected
+                          ? { backgroundColor: 'rgba(59, 130, 246, 0.08)' }
+                          : undefined
+                      }
+                    >
                       {canSelectRows && (
                         <td style={{ textAlign: 'center' }}>
                           <input
