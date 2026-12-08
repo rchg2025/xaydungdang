@@ -491,18 +491,6 @@ export default function ProcessesTab({
                 <div className="process-card-progress">
                   <div className="process-card-bar">
                     <div className="process-card-bar-fill" style={{ width: `${progress}%` }} />
-                    {(() => {
-                      const docComp = evaluateApplicantDocCompleteness(a, processTemplates);
-                      if (docComp.totalRequired <= 0) return null;
-                      return (
-                        <span
-                          className={`status-badge ${docComp.missingCount === 0 ? 'status-da_nhan_phan_hoi' : 'status-da_gui'}`}
-                          title={`Checklist giấy tờ bắt buộc theo quy trình: ${docComp.totalCompleted}/${docComp.totalRequired}`}
-                        >
-                          📑 Hồ sơ {docComp.totalCompleted}/{docComp.totalRequired}
-                        </span>
-                      );
-                    })()}
                   </div>
                 </div>
               )}
@@ -514,36 +502,38 @@ export default function ProcessesTab({
                     const isEditing = editingStep?.applicantId === a.id && editingStep?.soThuTu === s.soThuTu;
                     return (
                       <div key={s.soThuTu} className={`process-step-row process-step-${s.trangThai}`}>
-                        <div className="process-step-number">{s.soThuTu}</div>
-                        <div className="process-step-info">
-                          <div className="process-step-name" style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
-                            <span>{s.tenQuyTrinh}</span>
-                            {(() => {
-                              const reqDocs = templateReqDocsMap.get(s.soThuTu) || [];
-                              if (reqDocs.length === 0) return null;
-                              const chk = evaluateStepDocChecklist({ documents: a.documents || [], requiredDocTypes: reqDocs });
-                              return (
-                                <span
-                                  className={`status-badge ${chk.missingTypes.length === 0 ? 'status-da_nhan_phan_hoi' : 'status-da_gui'}`}
-                                  style={{ fontSize: '11px', padding: '1px 6px' }}
-                                  title={chk.missingLabels.length > 0 ? `Còn thiếu: ${chk.missingLabels.join(', ')}` : 'Đã đủ giấy tờ bắt buộc'}
-                                >
-                                  📁 {chk.completed}/{chk.total} giấy tờ
-                                </span>
-                              );
-                            })()}
-                          </div>
-                          {s.nguoiCapNhat && (
-                            <div className="process-step-audit">
-                              👤 {s.nguoiCapNhat}
-                              {s.gioCapNhat && ` · ${s.gioCapNhat}`}
+                        <div className="process-step-head">
+                          <div className="process-step-number">{s.soThuTu}</div>
+                          <div className="process-step-info">
+                            <div className="process-step-name" style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
+                              <span>{s.tenQuyTrinh}</span>
+                              {(() => {
+                                const reqDocs = templateReqDocsMap.get(s.soThuTu) || [];
+                                if (reqDocs.length === 0) return null;
+                                const chk = evaluateStepDocChecklist({ documents: a.documents || [], requiredDocTypes: reqDocs });
+                                return (
+                                  <span
+                                    className={`status-badge ${chk.missingTypes.length === 0 ? 'status-da_nhan_phan_hoi' : 'status-da_gui'}`}
+                                    style={{ fontSize: '11px', padding: '1px 6px' }}
+                                    title={chk.missingLabels.length > 0 ? `Còn thiếu: ${chk.missingLabels.join(', ')}` : 'Đã đủ giấy tờ bắt buộc'}
+                                  >
+                                    📁 {chk.completed}/{chk.total} giấy tờ
+                                  </span>
+                                );
+                              })()}
                             </div>
-                          )}
+                            {s.nguoiCapNhat && (
+                              <div className="process-step-audit">
+                                👤 {s.nguoiCapNhat}
+                                {s.gioCapNhat && ` · ${s.gioCapNhat}`}
+                              </div>
+                            )}
+                          </div>
                         </div>
 
                         {/* Status badge or editable select */}
                         {isEditing ? (
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', flex: '1 1 240px', maxWidth: '100%' }}>
+                          <div className="process-step-editor">
                             <SmartCombobox
                               compact
                               allowCustom={false}
@@ -577,7 +567,7 @@ export default function ProcessesTab({
                             </div>
                           </div>
                         ) : (
-                          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                          <div className="process-step-actions">
                             <span className={`status-badge status-${s.trangThai}`}>
                               {STATUS_LABELS[s.trangThai]}
                             </span>
