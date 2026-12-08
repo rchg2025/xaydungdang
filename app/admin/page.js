@@ -45,6 +45,7 @@ const AlertConfigTab = dynamic(() => import('../components/AlertConfigTab'), { l
 const ZaloBotTab = dynamic(() => import('../components/ZaloBotTab'), { loading: TabFallback });
 const NotificationLogsTab = dynamic(() => import('../components/NotificationLogsTab'), { loading: TabFallback });
 const BatchReviewTab = dynamic(() => import('../components/BatchReviewTab'), { loading: TabFallback });
+const QuotasTab = dynamic(() => import('../components/QuotasTab'), { loading: TabFallback });
 const ReportTab = dynamic(() => import('../components/ReportTab'), { loading: TabFallback });
 const AiChatWidget = dynamic(() => import('../components/AiChatWidget'), { ssr: false });
 import ThemeToggle from '../components/ThemeToggle';
@@ -68,6 +69,7 @@ import {
   ShieldIcon,
   SlidersIcon,
   SparklesIcon,
+  TargetIcon,
   UserIcon,
   UsersIcon,
   WorkflowIcon,
@@ -800,7 +802,8 @@ export default function AdminPage() {
     { id: 'applicants', icon: <UsersIcon size={16} />, label: 'Danh sách Quần chúng', show: true },
     { id: 'processes', icon: <WorkflowIcon size={16} />, label: 'Tiến độ hồ sơ', show: !isThanhVien },
     { id: 'batch-review', icon: <CheckSquareIcon size={16} />, label: 'Phiên họp Xét duyệt', show: !isThanhVien },
-    { id: 'report', icon: <FileReportIcon size={16} />, label: 'Báo cáo & Chỉ tiêu', show: true },
+    { id: 'quotas', icon: <TargetIcon size={16} />, label: 'Chỉ tiêu năm', show: true },
+    { id: 'report', icon: <FileReportIcon size={16} />, label: 'Báo cáo - Thống kê', show: true },
   ].filter(item => item.show);
 
   const notificationMenuItems = userIsAdmin
@@ -833,7 +836,8 @@ export default function AdminPage() {
     applicants: { icon: <UsersIcon size={17} />, title: 'Danh sách Quần chúng', group: 'Nghiệp vụ' },
     processes: { icon: <WorkflowIcon size={17} />, title: 'Tiến độ hồ sơ', group: 'Nghiệp vụ' },
     'batch-review': { icon: <CheckSquareIcon size={17} />, title: 'Phiên họp Xét duyệt (05-HD/VPTW)', group: 'Nghiệp vụ' },
-    report: { icon: <FileReportIcon size={17} />, title: 'Báo cáo & Chỉ tiêu', group: 'Nghiệp vụ' },
+    quotas: { icon: <TargetIcon size={17} />, title: 'Chỉ tiêu Kết nạp Đảng theo năm', group: 'Nghiệp vụ' },
+    report: { icon: <FileReportIcon size={17} />, title: 'Báo cáo - Thống kê', group: 'Nghiệp vụ' },
     alerts: { icon: <BellIcon size={17} />, title: 'Lịch Nhắc hạn & Telegram', group: 'Thông báo' },
     zalo: { icon: <MessageSquareIcon size={17} />, title: 'BOT Zalo 2 chiều & Liên kết SĐT', group: 'Thông báo' },
     'notification-logs': { icon: <ScrollTextIcon size={17} />, title: 'Nhật ký Gửi tin (Email / Zalo / Telegram)', group: 'Thông báo' },
@@ -1052,7 +1056,7 @@ export default function AdminPage() {
                 <span>{activePageMeta.title}</span>
               </span>
             </div>
-            {['dashboard', 'applicants', 'processes', 'batch-review', 'report'].includes(activeTab) && (
+            {['dashboard', 'applicants', 'processes', 'batch-review', 'quotas', 'report'].includes(activeTab) && (
               <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', alignItems: 'center' }} title="Lọc phạm vi hồ sơ theo năm / lưu trữ">
                 {[
                   { value: 'all', label: '📦 Tất cả năm' },
@@ -1100,6 +1104,16 @@ export default function AdminPage() {
             onReload={loadData}
             onOpenApplicant={openLinkedApplicant}
             onNavigateTab={changeTab}
+          />
+        )}
+        {activeTab === 'quotas' && (
+          <QuotasTab
+            chiBoList={chiBoList}
+            applicants={applicants}
+            currentUser={currentUser}
+            onAlert={setAlert}
+            onNavigateTab={changeTab}
+            onOpenChiBoApplicants={(chiBoName) => openLinkedApplicant('', 'applicants', '', chiBoName)}
           />
         )}
         {activeTab === 'report' && (

@@ -139,8 +139,11 @@ export default function DashboardTab({
               </button>
             </>
           )}
+          <button type="button" className="btn btn-xs btn-secondary" onClick={() => onNavigateTab?.('quotas')}>
+            🎯 Chỉ tiêu năm
+          </button>
           <button type="button" className="btn btn-xs btn-secondary" onClick={() => onNavigateTab?.('report')}>
-            📑 Báo cáo &amp; Chỉ tiêu
+            📑 Báo cáo - Thống kê
           </button>
         </div>
       </div>
