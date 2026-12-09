@@ -824,6 +824,9 @@ export async function ocrPublicRegisterDocumentAPI(chiBoId, file) {
 // SESSION (localStorage only — per browser)
 // =============================================
 const SESSION_KEY = 'xaydungdang_session';
+export const LAST_ACTIVITY_KEY = 'xaydungdang_last_activity';
+export const LOGOUT_REASON_KEY = 'xaydungdang_logout_reason';
+export const SESSION_IDLE_TIMEOUT_MS = 30 * 60 * 1000;
 
 export function getCurrentUser() {
   if (typeof window === 'undefined') return null;
@@ -838,12 +841,35 @@ export function getCurrentUser() {
 export function setCurrentUser(user) {
   if (typeof window === 'undefined') return;
   localStorage.setItem(SESSION_KEY, JSON.stringify(user));
+  localStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now()));
+  localStorage.removeItem(LOGOUT_REASON_KEY);
 }
 
-export function logout() {
+export function logout(reason = 'manual') {
   if (typeof window === 'undefined') return;
   localStorage.removeItem(SESSION_KEY);
-  fetch('/api/auth/logout', { method: 'POST', keepalive: true }).catch(() => {});
+  localStorage.removeItem(LAST_ACTIVITY_KEY);
+  if (reason === 'idle_timeout') {
+    localStorage.setItem(LOGOUT_REASON_KEY, 'idle_timeout');
+  } else {
+    localStorage.setItem(LOGOUT_REASON_KEY, 'manual');
+  }
+  fetch('/api/auth/logout', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ reason }),
+    keepalive: true,
+  }).catch(() => {});
+}
+
+export async function refreshSessionAPI() {
+  const res = await fetch('/api/auth/session-refresh', {
+    method: 'POST',
+    credentials: 'same-origin',
+    cache: 'no-store',
+  });
+  const data = await res.json().catch(() => ({}));
+  return { ok: res.ok, status: res.status, data };
 }
 
 // =============================================

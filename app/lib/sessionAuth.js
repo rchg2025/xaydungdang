@@ -7,7 +7,8 @@ import prisma from './prisma';
 import { ensureAuthSessionSecret, getRequestOrigin } from './googleAuth';
 
 export const SESSION_COOKIE_NAME = 'xdd_session';
-export const SESSION_MAX_AGE_SECONDS = 7 * 24 * 60 * 60; // 7 days
+export const SESSION_IDLE_TIMEOUT_MS = 30 * 60 * 1000; // 30 phút không thao tác
+export const SESSION_MAX_AGE_SECONDS = 30 * 60; // 30 minutes sliding idle expiration
 
 export async function getAuthSessionSecretCached() {
   return ensureAuthSessionSecret();

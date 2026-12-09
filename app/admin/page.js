@@ -48,6 +48,7 @@ const BatchReviewTab = dynamic(() => import('../components/BatchReviewTab'), { l
 const QuotasTab = dynamic(() => import('../components/QuotasTab'), { loading: TabFallback });
 const ReportTab = dynamic(() => import('../components/ReportTab'), { loading: TabFallback });
 const SystemHealthTab = dynamic(() => import('../components/SystemHealthTab'), { loading: TabFallback });
+const IdleSessionGuard = dynamic(() => import('../components/IdleSessionGuard'), { ssr: false });
 const AiChatWidget = dynamic(() => import('../components/AiChatWidget'), { ssr: false });
 import ThemeToggle from '../components/ThemeToggle';
 import NotificationBell from '../components/NotificationBell';
@@ -84,6 +85,7 @@ export default function AdminPage() {
   const [usernameInput, setUsernameInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
   const [loginError, setLoginError] = useState('');
+  const [sessionNotice, setSessionNotice] = useState('');
   const [googleAuthStatus, setGoogleAuthStatus] = useState({ enabled: false, configured: false });
   const [googleLoginLoading, setGoogleLoginLoading] = useState(false);
   const [showForgotPwd, setShowForgotPwd] = useState(false);
@@ -233,6 +235,7 @@ export default function AdminPage() {
           saveSession(googleUser);
           setCurrentUser(googleUser);
           setLoginError('');
+          setSessionNotice('');
         })
         .catch((err) => {
           setLoginError(err.message || 'Đăng nhập Google thất bại');
@@ -316,6 +319,7 @@ export default function AdminPage() {
   const handleLogin = async (e) => {
     e.preventDefault();
     setLoginError('');
+    setSessionNotice('');
     try {
       const user = await loginAPI(usernameInput, passwordInput);
       saveSession(user);
@@ -325,11 +329,17 @@ export default function AdminPage() {
     }
   };
 
-  const handleLogout = () => {
-    logoutSession();
+  const handleLogout = (reason = 'manual') => {
+    logoutSession(reason === 'idle_timeout' ? 'idle_timeout' : 'manual');
     setCurrentUser(null);
     setUsernameInput('');
     setPasswordInput('');
+    setShowProfile(false);
+    setSessionNotice(
+      reason === 'idle_timeout'
+        ? '🔒 Tài khoản đã tự động đăng xuất do không thao tác trong 30 phút để đảm bảo an toàn bảo mật.'
+        : ''
+    );
     changeTab('dashboard');
   };
 
@@ -716,6 +726,7 @@ export default function AdminPage() {
                 <h2>Đăng nhập Quản trị</h2>
                 <p>Nhập thông tin tài khoản cán bộ để truy cập hệ thống quản lý</p>
 
+                {sessionNotice && <div className="alert alert-warning" style={{ marginBottom: '12px' }}>{sessionNotice}</div>}
                 {loginError && <div className="alert alert-error">{loginError}</div>}
 
                 <form onSubmit={handleLogin}>
@@ -922,7 +933,7 @@ export default function AdminPage() {
                 </span>
               </div>
             </div>
-            <button onClick={handleLogout} className="btn btn-sm btn-secondary header-logout-btn" title="Đăng xuất">
+            <button onClick={() => handleLogout('manual')} className="btn btn-sm btn-secondary header-logout-btn" title="Đăng xuất">
               <LogOutIcon size={15} />
             </button>
           </nav>
@@ -1308,6 +1319,11 @@ export default function AdminPage() {
         </footer>
         </main>
       </div>
+      <IdleSessionGuard
+        currentUser={currentUser}
+        onIdleLogout={() => handleLogout('idle_timeout')}
+        onExternalLogout={(reason) => handleLogout(reason || 'manual')}
+      />
       <AiChatWidget currentUser={currentUser} />
     </>
   );
