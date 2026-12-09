@@ -21,15 +21,33 @@ const allowPublicOcr = createRateLimiter({
 const PUBLIC_OCR_SCHEMA = {
   type: 'object',
   properties: {
-    documentType: { type: 'string' },
-    hoTen: { type: 'string' },
-    cccd: { type: 'string' },
-    ngaySinh: { type: 'string' },
-    soDienThoai: { type: 'string' },
-    email: { type: 'string' },
-    thoiGianHocNhanThucDang: { type: 'string' },
-    thoiGianHetHanNhanThucDang: { type: 'string' },
-    confidenceNote: { type: 'string' },
+    documentType: {
+      type: 'string',
+      description: 'Loại giấy tờ (VD: Căn cước công dân, Giấy chứng nhận Nhận thức về Đảng)',
+    },
+    hoTen: {
+      type: 'string',
+      description: 'Họ và tên đầy đủ có dấu tiếng Việt (trên CCCD ở mục Họ và tên / Full name)',
+    },
+    cccd: {
+      type: 'string',
+      description: 'Số định danh cá nhân / Số CCCD gồm đúng 12 chữ số',
+    },
+    ngaySinh: {
+      type: 'string',
+      description: 'Ngày, tháng, năm sinh trên CCCD (mục Ngày sinh / Date of birth) chuẩn hóa dd/mm/yyyy, VD: 15/08/1998',
+    },
+    soDienThoai: { type: 'string', description: 'Số điện thoại nếu có trong giấy tờ, ngược lại để ""' },
+    email: { type: 'string', description: 'Email nếu có trong giấy tờ, ngược lại để ""' },
+    thoiGianHocNhanThucDang: {
+      type: 'string',
+      description: 'Ngày cấp hoặc ngày học Giấy chứng nhận Nhận thức về Đảng (dd/mm/yyyy), nếu là ảnh CCCD thì để ""',
+    },
+    thoiGianHetHanNhanThucDang: {
+      type: 'string',
+      description: 'Ngày hết hạn GCN Nhận thức Đảng (dd/mm/yyyy) nếu có ghi rõ, ngược lại để ""',
+    },
+    confidenceNote: { type: 'string', description: 'Ghi chú ngắn về độ rõ ảnh hoặc mục cần kiểm tra lại' },
   },
   required: [
     'documentType',
@@ -85,17 +103,23 @@ export async function POST(request, { params }) {
       model: avail.config.fastModel,
       preferFast: true,
       autoFallback: avail.config.autoFallback,
-      systemInstruction:
-        'Trích xuất thông tin từ ảnh CCCD hoặc Giấy chứng nhận Nhận thức về Đảng để điền sẵn phiếu tự khai. Chuẩn hóa ngày dd/mm/yyyy, không bịa thông tin không thấy trong ảnh.',
-      promptText: 'Đọc ảnh đính kèm và trích xuất thông tin cá nhân + ngày học Nhận thức Đảng (nếu có).',
+      systemInstruction: [
+        'Bạn là hệ thống OCR trích xuất chính xác thông tin từ Căn cước công dân (CCCD) Việt Nam hoặc Giấy chứng nhận học lớp Bồi dưỡng Nhận thức về Đảng.',
+        'Nếu là thẻ CCCD: phải đọc kỹ mục "Số / No." (12 chữ số -> cccd), "Họ và tên / Full name" (-> hoTen có dấu tiếng Việt) và "Ngày sinh / Date of birth" (-> ngaySinh định dạng dd/mm/yyyy, đổi dấu chấm thành dấu gạch chéo nếu có).',
+        'Không bịa thông tin không thấy trong ảnh; mục nào không có thì trả chuỗi rỗng "".',
+      ].join('\n'),
+      promptText: 'Đọc ảnh/PDF đính kèm và trích xuất họ tên, số CCCD, ngày tháng năm sinh (dd/mm/yyyy) và ngày học Nhận thức Đảng (nếu có).',
       files: [{ mimeType, base64: buf.toString('base64') }],
       schema: PUBLIC_OCR_SCHEMA,
       validateData: (d) => (d && typeof d === 'object' ? { ok: true } : { ok: false, reason: 'Thiếu dữ liệu' }),
     });
 
     const raw = aiResult.data || {};
-    const hoc = normalizeDateInput(raw.thoiGianHocNhanThucDang || '');
-    const hetHan = normalizeDateInput(raw.thoiGianHetHanNhanThucDang || '') || calculateExpiryDate(hoc);
+    const cleanDob = String(raw.ngaySinh || '').replace(/\./g, '/').trim();
+    const cleanHoc = String(raw.thoiGianHocNhanThucDang || '').replace(/\./g, '/').trim();
+    const cleanHetHan = String(raw.thoiGianHetHanNhanThucDang || '').replace(/\./g, '/').trim();
+    const hoc = normalizeDateInput(cleanHoc);
+    const hetHan = normalizeDateInput(cleanHetHan) || calculateExpiryDate(hoc);
     const digitsCccd = String(raw.cccd || '').replace(/\D/g, '');
 
     return Response.json({
@@ -105,7 +129,7 @@ export async function POST(request, { params }) {
         documentType: String(raw.documentType || '').trim(),
         hoTen: String(raw.hoTen || '').trim(),
         cccd: digitsCccd.length === 12 ? digitsCccd : '',
-        ngaySinh: normalizeDateInput(raw.ngaySinh || ''),
+        ngaySinh: normalizeDateInput(cleanDob),
         soDienThoai: String(raw.soDienThoai || '').trim(),
         email: String(raw.email || '').trim(),
         thoiGianHocNhanThucDang: hoc,

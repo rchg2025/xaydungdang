@@ -7,7 +7,25 @@ import {
   submitPublicRegisterAPI,
   ocrPublicRegisterDocumentAPI,
 } from '../../lib/apiClient';
-import { calculateExpiryDate, formatDateDDMMYYYY, normalizeDateInput } from '../../lib/dateUtils';
+import { calculateExpiryDate, formatDateDDMMYYYY, parseFlexibleDate } from '../../lib/dateUtils';
+
+const PUBLIC_DOC_OPTIONS = [
+  { value: 'don_xin_vao_dang', label: 'Đơn xin vào Đảng' },
+  { value: 'ly_lich', label: 'Lý lịch người xin vào Đảng' },
+  { value: 'nhan_thuc_dang', label: 'Giấy chứng nhận Nhận thức Đảng' },
+  { value: 'gioi_thieu', label: 'Nghị quyết giới thiệu (Đoàn TN / Công đoàn)' },
+  { value: 'khac', label: 'Giấy tờ liên quan khác (CCCD, bằng cấp...)' },
+];
+const MAX_QR_ATTACHMENTS = 8;
+const MAX_QR_FILE_BYTES = 8 * 1024 * 1024;
+
+function toInputDateISO(val) {
+  if (!val) return '';
+  const cleaned = String(val).replace(/\./g, '/').trim();
+  const parsed = parseFlexibleDate(cleaned);
+  if (!parsed) return '';
+  return `${parsed.year}-${String(parsed.month).padStart(2, '0')}-${String(parsed.day).padStart(2, '0')}`;
+}
 
 export default function PublicRegisterPage({ params }) {
   const resolvedParams = use(params);
@@ -32,8 +50,9 @@ export default function PublicRegisterPage({ params }) {
   const [isScanningOcr, setIsScanningOcr] = useState(false);
   const [ocrNote, setOcrNote] = useState('');
   const [ocrFile, setOcrFile] = useState(null);
-  const [attachFile, setAttachFile] = useState(null);
-  const [attachDocType, setAttachDocType] = useState('don_xin_vao_dang');
+  const [ocrDocType, setOcrDocType] = useState('khac');
+  const [ocrTitle, setOcrTitle] = useState('');
+  const [attachments, setAttachments] = useState([{ id: 1, docType: 'don_xin_vao_dang', file: null }]);
   const [uploadedCountResult, setUploadedCountResult] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
@@ -64,6 +83,10 @@ export default function PublicRegisterPage({ params }) {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    if (file.size > MAX_QR_FILE_BYTES) {
+      setSubmitError(`Tệp "${file.name}" vượt quá 8 MB. Vui lòng chọn ảnh hoặc PDF nhỏ hơn.`);
+      return;
+    }
     setIsScanningOcr(true);
     setSubmitError('');
     setOcrNote('');
@@ -71,24 +94,31 @@ export default function PublicRegisterPage({ params }) {
     try {
       const res = await ocrPublicRegisterDocumentAPI(chiBoId, file);
       const ex = res.extracted || {};
+      const docTypeLower = String(ex.documentType || '').toLowerCase();
+      const detectedIsNtd = docTypeLower.includes('nhận thức') || docTypeLower.includes('chứng nhận') || docTypeLower.includes('bồi dưỡng');
+      setOcrDocType(detectedIsNtd ? 'nhan_thuc_dang' : 'khac');
+      setOcrTitle(ex.documentType ? `Ảnh quét OCR — ${ex.documentType}` : 'Ảnh quét tự khai (OCR)');
+
+      const dobIso = toInputDateISO(ex.ngaySinh);
       setFormData((prev) => {
-        const nextHoc = ex.thoiGianHocNhanThucDang ? normalizeDateInput(ex.thoiGianHocNhanThucDang) : prev.thoiGianHocNhanThucDang;
-        let nextHetHan = ex.thoiGianHetHanNhanThucDang ? normalizeDateInput(ex.thoiGianHetHanNhanThucDang) : prev.thoiGianHetHanNhanThucDang;
+        const nextHoc = ex.thoiGianHocNhanThucDang ? toInputDateISO(ex.thoiGianHocNhanThucDang) : prev.thoiGianHocNhanThucDang;
+        let nextHetHan = ex.thoiGianHetHanNhanThucDang ? toInputDateISO(ex.thoiGianHetHanNhanThucDang) : prev.thoiGianHetHanNhanThucDang;
         if (nextHoc && !nextHetHan) {
-          nextHetHan = calculateExpiryDate(nextHoc);
+          nextHetHan = toInputDateISO(calculateExpiryDate(nextHoc));
         }
         return {
           ...prev,
           hoTen: ex.hoTen || prev.hoTen,
           cccd: ex.cccd || prev.cccd,
-          ngaySinh: ex.ngaySinh ? normalizeDateInput(ex.ngaySinh) : prev.ngaySinh,
+          ngaySinh: dobIso || prev.ngaySinh,
           soDienThoai: ex.soDienThoai || prev.soDienThoai,
           email: ex.email || prev.email,
           thoiGianHocNhanThucDang: nextHoc,
           thoiGianHetHanNhanThucDang: nextHetHan,
         };
       });
-      setOcrNote(ex.confidenceNote || 'Đã điền tự động các trường đọc được từ ảnh/PDF. Vui lòng kiểm tra kỹ trước khi gửi.');
+      const dobYearHint = !dobIso && ex.ngaySinh ? ` (AI đọc được năm sinh "${ex.ngaySinh}" — vui lòng chọn đủ ngày/tháng/năm)` : '';
+      setOcrNote((ex.confidenceNote || 'Đã điền tự động các trường đọc được từ ảnh/PDF. Vui lòng kiểm tra kỹ trước khi gửi.') + dobYearHint);
     } catch (err) {
       setSubmitError(err.message || 'Không đọc được tài liệu bằng AI');
     } finally {
@@ -98,7 +128,7 @@ export default function PublicRegisterPage({ params }) {
 
   const handleHocDateChange = (val) => {
     setFormData((prev) => {
-      const autoHetHan = val ? calculateExpiryDate(val) : '';
+      const autoHetHan = val ? toInputDateISO(calculateExpiryDate(val)) : '';
       return {
         ...prev,
         thoiGianHocNhanThucDang: val,
@@ -107,20 +137,55 @@ export default function PublicRegisterPage({ params }) {
     });
   };
 
+  const handleAddAttachmentRow = () => {
+    setAttachments((prev) => {
+      if (prev.length >= MAX_QR_ATTACHMENTS) return prev;
+      const usedTypes = new Set(prev.map((x) => x.docType));
+      const nextOption = PUBLIC_DOC_OPTIONS.find((o) => !usedTypes.has(o.value)) || PUBLIC_DOC_OPTIONS[PUBLIC_DOC_OPTIONS.length - 1];
+      const nextId = prev.reduce((m, x) => Math.max(m, x.id), 0) + 1;
+      return [...prev, { id: nextId, docType: nextOption.value, file: null }];
+    });
+  };
+
+  const handleUpdateAttachment = (id, patch) => {
+    if (patch.file && patch.file.size > MAX_QR_FILE_BYTES) {
+      setSubmitError(`Tệp "${patch.file.name}" vượt quá giới hạn 8 MB.`);
+      return;
+    }
+    setSubmitError('');
+    setAttachments((prev) => prev.map((item) => (item.id === id ? { ...item, ...patch } : item)));
+  };
+
+  const handleRemoveAttachment = (id) => {
+    setAttachments((prev) => {
+      if (prev.length <= 1) {
+        return [{ id: 1, docType: prev[0]?.docType || 'don_xin_vao_dang', file: null }];
+      }
+      return prev.filter((item) => item.id !== id);
+    });
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSubmitError('');
     setIsSubmitting(true);
     try {
+      const activeFiles = attachments.filter((x) => x.file);
       let payload = formData;
-      if (ocrFile || attachFile) {
+      if (ocrFile || activeFiles.length > 0) {
         const fd = new FormData();
         Object.entries(formData).forEach(([k, v]) => fd.append(k, String(v ?? '')));
-        if (ocrFile) fd.append('ocrFile', ocrFile);
-        if (attachFile) {
-          fd.append('attachFile', attachFile);
-          fd.append('attachDocType', attachDocType);
+        if (ocrFile) {
+          fd.append('ocrFile', ocrFile);
+          fd.append('ocrDocType', ocrDocType);
+          fd.append('ocrTitle', ocrTitle);
         }
+        activeFiles.forEach((item) => {
+          const opt = PUBLIC_DOC_OPTIONS.find((o) => o.value === item.docType);
+          fd.append('attachFiles', item.file);
+          fd.append('attachDocTypes', item.docType);
+          fd.append('attachTitles', opt?.label || item.file.name);
+        });
         payload = fd;
       }
       const res = await submitPublicRegisterAPI(chiBoId, payload);
@@ -137,7 +202,9 @@ export default function PublicRegisterPage({ params }) {
     setSubmittedRecord(null);
     setOcrNote('');
     setOcrFile(null);
-    setAttachFile(null);
+    setOcrDocType('khac');
+    setOcrTitle('');
+    setAttachments([{ id: 1, docType: 'don_xin_vao_dang', file: null }]);
     setUploadedCountResult(0);
     setSubmitError('');
     setFormData({
@@ -356,37 +423,87 @@ export default function PublicRegisterPage({ params }) {
                   border: '1px solid var(--color-border)',
                 }}
               >
-                <div style={{ fontWeight: 600, fontSize: '13px', marginBottom: '8px' }}>
-                  📎 Đính kèm giấy tờ vào Hồ sơ số (tùy chọn, PDF/Ảnh ≤ 8MB)
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '10px' }}>
+                  <div style={{ fontWeight: 600, fontSize: '13px' }}>
+                    📎 Đính kèm giấy tờ vào Hồ sơ số (tùy chọn, PDF/Ảnh ≤ 8MB)
+                  </div>
+                  <span style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>
+                    {attachments.filter((x) => x.file).length} tệp đã chọn (tối đa {MAX_QR_ATTACHMENTS})
+                  </span>
                 </div>
-                <div className="chibo-form-grid">
-                  <div className="form-group">
-                    <label>Loại giấy tờ</label>
-                    <select
-                      className="form-input"
-                      value={attachDocType}
-                      onChange={(e) => setAttachDocType(e.target.value)}
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  {attachments.map((item, idx) => (
+                    <div
+                      key={item.id}
+                      style={{
+                        padding: '10px',
+                        borderRadius: '8px',
+                        background: 'var(--color-surface, #fff)',
+                        border: '1px solid var(--color-border)',
+                      }}
                     >
-                      <option value="don_xin_vao_dang">Đơn xin vào Đảng</option>
-                      <option value="ly_lich">Lý lịch người xin vào Đảng</option>
-                      <option value="nhan_thuc_dang">Giấy chứng nhận Nhận thức Đảng</option>
-                      <option value="khac">Giấy tờ liên quan khác (CCCD...)</option>
-                    </select>
-                  </div>
-                  <div className="form-group">
-                    <label>Chọn tệp scan từ máy / điện thoại</label>
-                    <input
-                      type="file"
-                      accept="application/pdf,image/*"
-                      className="form-input"
-                      onChange={(e) => setAttachFile(e.target.files?.[0] || null)}
-                    />
-                  </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                        <span style={{ fontSize: '12px', fontWeight: 600 }}>Giấy tờ thứ {idx + 1}</span>
+                        {(attachments.length > 1 || item.file) && (
+                          <button
+                            type="button"
+                            className="btn btn-xs btn-secondary"
+                            onClick={() => handleRemoveAttachment(item.id)}
+                            title="Xóa dòng giấy tờ này"
+                          >
+                            ✕ {attachments.length > 1 ? 'Xóa' : 'Bỏ chọn'}
+                          </button>
+                        )}
+                      </div>
+                      <div className="chibo-form-grid">
+                        <div className="form-group" style={{ marginBottom: 0 }}>
+                          <label>Loại giấy tờ</label>
+                          <select
+                            className="form-input"
+                            value={item.docType}
+                            onChange={(e) => handleUpdateAttachment(item.id, { docType: e.target.value })}
+                          >
+                            {PUBLIC_DOC_OPTIONS.map((opt) => (
+                              <option key={opt.value} value={opt.value}>{opt.label}</option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="form-group" style={{ marginBottom: 0 }}>
+                          <label>Chọn tệp scan từ máy / điện thoại</label>
+                          <input
+                            key={`${item.id}-${item.file ? 'set' : 'empty'}`}
+                            type="file"
+                            accept="application/pdf,image/*"
+                            className="form-input"
+                            onChange={(e) => handleUpdateAttachment(item.id, { file: e.target.files?.[0] || null })}
+                          />
+                        </div>
+                      </div>
+                      {item.file && (
+                        <div style={{ fontSize: '11px', color: 'var(--color-primary)', marginTop: '6px' }}>
+                          ✓ Đã chọn: <strong>{item.file.name}</strong> ({(item.file.size / 1024 / 1024).toFixed(2)} MB)
+                        </div>
+                      )}
+                    </div>
+                  ))}
                 </div>
-                {(ocrFile || attachFile) && (
-                  <div style={{ fontSize: '11px', color: 'var(--color-primary)', marginTop: '4px' }}>
-                    {ocrFile ? `✓ Kèm ảnh quét OCR: ${ocrFile.name}  ` : ''}
-                    {attachFile ? `✓ Kèm tệp: ${attachFile.name}` : ''}
+
+                {attachments.length < MAX_QR_ATTACHMENTS && (
+                  <div style={{ marginTop: '10px' }}>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-secondary"
+                      onClick={handleAddAttachmentRow}
+                    >
+                      ＋ Thêm loại giấy tờ thứ {attachments.length + 1}
+                    </button>
+                  </div>
+                )}
+
+                {ocrFile && (
+                  <div style={{ fontSize: '11px', color: 'var(--color-primary)', marginTop: '8px' }}>
+                    ✓ Ảnh quét OCR cũng sẽ được lưu kèm vào Hồ sơ số: <strong>{ocrFile.name}</strong>
                   </div>
                 )}
               </div>

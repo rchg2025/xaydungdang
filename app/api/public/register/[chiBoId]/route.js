@@ -93,16 +93,29 @@ export async function POST(request, { params }) {
       if (ocrFile && typeof ocrFile.arrayBuffer === 'function' && ocrFile.size > 0) {
         uploadedAttachments.push({
           file: ocrFile,
-          loaiTaiLieu: 'nhan_thuc_dang',
-          tenTaiLieu: 'Giấy tờ quét tự khai (OCR)',
+          loaiTaiLieu: String(fd.get('ocrDocType') || 'khac').trim(),
+          tenTaiLieu: String(fd.get('ocrTitle') || 'Giấy tờ quét tự khai (OCR)').trim(),
         });
       }
-      const attachFile = fd.get('attachFile');
-      if (attachFile && typeof attachFile.arrayBuffer === 'function' && attachFile.size > 0) {
+      // Support multiple attachments (attachFiles[]) + legacy single attachFile
+      const multiFiles = fd.getAll('attachFiles');
+      const multiTypes = fd.getAll('attachDocTypes');
+      const multiTitles = fd.getAll('attachTitles');
+      multiFiles.slice(0, 8).forEach((f, idx) => {
+        if (f && typeof f.arrayBuffer === 'function' && f.size > 0) {
+          uploadedAttachments.push({
+            file: f,
+            loaiTaiLieu: String(multiTypes[idx] || 'don_xin_vao_dang').trim(),
+            tenTaiLieu: String(multiTitles[idx] || f.name || `Tài liệu tự khai ${idx + 1}`).trim(),
+          });
+        }
+      });
+      const legacyFile = fd.get('attachFile');
+      if (legacyFile && typeof legacyFile.arrayBuffer === 'function' && legacyFile.size > 0) {
         uploadedAttachments.push({
-          file: attachFile,
+          file: legacyFile,
           loaiTaiLieu: String(fd.get('attachDocType') || 'don_xin_vao_dang').trim(),
-          tenTaiLieu: String(fd.get('attachTitle') || attachFile.name || 'Tài liệu tự khai').trim(),
+          tenTaiLieu: String(fd.get('attachTitle') || legacyFile.name || 'Tài liệu tự khai').trim(),
         });
       }
     } else {
@@ -201,10 +214,16 @@ export async function POST(request, { params }) {
               mimeType: att.mimeType,
               parentId: folderId,
             });
+            const stepMap = {
+              don_xin_vao_dang: 1,
+              ly_lich: 2,
+              nhan_thuc_dang: 3,
+              gioi_thieu: 4,
+            };
             await prisma.applicantDocument.create({
               data: {
                 applicantId: created.id,
-                soThuTu: att.loaiTaiLieu === 'nhan_thuc_dang' ? 3 : 1,
+                soThuTu: stepMap[att.loaiTaiLieu] || 1,
                 loaiTaiLieu: att.loaiTaiLieu,
                 tenTaiLieu: att.tenTaiLieu,
                 fileName: att.file.name || safeName,
