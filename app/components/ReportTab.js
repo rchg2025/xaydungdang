@@ -22,6 +22,7 @@ import {
   getCompletionInfo,
   filterApplicants,
   computeApplicantDashboardStats,
+  isApprovedApplicant,
 } from '../lib/applicantFilters';
 import {
   exportApplicantsToXlsx,
@@ -161,9 +162,10 @@ export default function ReportTab({
   }, [loadQuotas, quotaYear, applicants.length]);
 
   const scopedApplicants = useMemo(() => {
-    if (!isThanhVien) return applicants || [];
+    const approved = (applicants || []).filter(isApprovedApplicant);
+    if (!isThanhVien) return approved;
     if (!userChiBo) return [];
-    return (applicants || []).filter((a) => a.chiBoDangBo === userChiBo);
+    return approved.filter((a) => a.chiBoDangBo === userChiBo);
   }, [applicants, isThanhVien, userChiBo]);
 
   const filteredData = useMemo(

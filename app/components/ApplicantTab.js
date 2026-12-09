@@ -33,7 +33,7 @@ import {
 } from '../lib/dateUtils';
 import { exportApplicantsToXlsx, exportImportTemplate, parseXlsxFile } from '../lib/excelUtils';
 import { sendChiBoStatusNotification } from '../lib/emailService';
-import { buildQuickZaloReminderPayload } from '../lib/notificationService';
+import { buildQuickZaloReminderPayload, isRecentOutcomeDate } from '../lib/notificationService';
 import SmartFilterBar from './SmartFilterBar';
 import SmartCombobox from './SmartCombobox';
 import ProcessTimeline from './ProcessTimeline';
@@ -97,7 +97,8 @@ export default function ApplicantTab({
   const [stepRequests, setStepRequests] = useState([]);
   const [unitStepRequests, setUnitStepRequests] = useState([]);
   const [showUnitRequestsPanel, setShowUnitRequestsPanel] = useState(false);
-  const [pendingApprovalOnly, setPendingApprovalOnly] = useState(false);
+  const [approvalFilter, setApprovalFilter] = useState('all'); // 'all' | 'cho_duyet' | 'tu_choi' | 'da_duyet_moi'
+  const [showRejectedBanner, setShowRejectedBanner] = useState(true);
   const [loadingStepRequests, setLoadingStepRequests] = useState(false);
   const [stepReqStep, setStepReqStep] = useState('');
   const [stepReqTargetStatus, setStepReqTargetStatus] = useState(STATUSES.DA_NHAN_PHAN_HOI);
@@ -274,12 +275,24 @@ export default function ApplicantTab({
     () => sorted.filter((a) => a.trangThaiDuyet === 'cho_duyet').length,
     [sorted]
   );
+  const rejectedApplicants = useMemo(
+    () => sorted.filter((a) => a.trangThaiDuyet === 'tu_choi'),
+    [sorted]
+  );
+  const recentApprovedApplicants = useMemo(
+    () => sorted.filter((a) => a.trangThaiDuyet === 'da_duyet' && isRecentOutcomeDate(a, 14)),
+    [sorted]
+  );
 
   const filtered = useMemo(() => {
     const base = filterApplicants(sorted, filters);
-    if (!pendingApprovalOnly) return base;
-    return base.filter((a) => a.trangThaiDuyet === 'cho_duyet');
-  }, [sorted, filters, pendingApprovalOnly]);
+    if (approvalFilter === 'cho_duyet') return base.filter((a) => a.trangThaiDuyet === 'cho_duyet');
+    if (approvalFilter === 'tu_choi') return base.filter((a) => a.trangThaiDuyet === 'tu_choi');
+    if (approvalFilter === 'da_duyet_moi') {
+      return base.filter((a) => a.trangThaiDuyet === 'da_duyet' && isRecentOutcomeDate(a, 14));
+    }
+    return base;
+  }, [sorted, filters, approvalFilter]);
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const safePage = Math.min(page, totalPages);
   const pageItems = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
@@ -730,8 +743,83 @@ export default function ApplicantTab({
         }
       />
 
-      {/* Pending QR Quick Pill + Unit Step Proposal Tracker (for thanh_vien) */}
-      {(pendingQrCount > 0 || (isThanhVien && unitStepRequests.length > 0)) && (
+      {/* Rejection Alert Banner for Chi bộ / Thành viên */}
+      {isThanhVien && rejectedApplicants.length > 0 && showRejectedBanner && (
+        <div
+          className="card"
+          style={{
+            marginBottom: '12px',
+            padding: '12px 14px',
+            borderLeft: '4px solid #dc2626',
+            background: 'rgba(220, 38, 38, 0.06)',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '8px' }}>
+            <strong style={{ fontSize: 'var(--text-sm)', color: '#dc2626' }}>
+              🔔 Thông báo: Có {rejectedApplicants.length} hồ sơ thuộc {userChiBo || 'Chi bộ'} bị Quản trị viên từ chối
+            </strong>
+            <div style={{ display: 'flex', gap: '6px' }}>
+              <button
+                type="button"
+                className="btn btn-xs btn-secondary"
+                onClick={() => {
+                  setApprovalFilter((prev) => (prev === 'tu_choi' ? 'all' : 'tu_choi'));
+                  setPage(1);
+                }}
+              >
+                {approvalFilter === 'tu_choi' ? 'Hiện tất cả' : '🔍 Lọc danh sách từ chối'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-xs btn-secondary"
+                onClick={() => setShowRejectedBanner(false)}
+                title="Thu gọn thông báo này"
+              >
+                ✕
+              </button>
+            </div>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            {rejectedApplicants.slice(0, 5).map((rj) => (
+              <div
+                key={rj.id}
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: '8px',
+                  padding: '8px 10px',
+                  borderRadius: '8px',
+                  background: 'var(--color-surface)',
+                  border: '1px solid var(--color-border)',
+                  fontSize: 'var(--text-xs)',
+                }}
+              >
+                <div>
+                  <strong>❌ {rj.hoTen}</strong>
+                  <span style={{ color: 'var(--color-danger)', marginLeft: '8px' }}>
+                    {rj.lyDoTuChoi ? `Lý do: ${rj.lyDoTuChoi}` : 'Chưa ghi lý do cụ thể'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-xs btn-secondary"
+                  onClick={() => openEdit(rj)}
+                >
+                  ✏️ Kiểm tra / Sửa
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Pending / Outcome Quick Pills + Unit Step Proposal Tracker */}
+      {(pendingQrCount > 0 ||
+        rejectedApplicants.length > 0 ||
+        (isThanhVien && recentApprovedApplicants.length > 0) ||
+        (isThanhVien && unitStepRequests.length > 0)) && (
         <div
           style={{
             display: 'flex',
@@ -744,11 +832,40 @@ export default function ApplicantTab({
           {pendingQrCount > 0 && (
             <button
               type="button"
-              className={`btn btn-sm ${pendingApprovalOnly ? 'btn-primary' : 'btn-secondary'}`}
-              onClick={() => { setPendingApprovalOnly((v) => !v); setPage(1); }}
-              title="Lọc nhanh các hồ sơ tự khai QR đang chờ duyệt"
+              className={`btn btn-sm ${approvalFilter === 'cho_duyet' ? 'btn-primary' : 'btn-secondary'}`}
+              onClick={() => {
+                setApprovalFilter((v) => (v === 'cho_duyet' ? 'all' : 'cho_duyet'));
+                setPage(1);
+              }}
+              title="Lọc nhanh các hồ sơ đang chờ Quản trị viên duyệt"
             >
-              ⏳ Hồ sơ QR chờ duyệt ({pendingQrCount}){pendingApprovalOnly ? ' · Đang lọc ✕' : ''}
+              ⏳ Hồ sơ chờ duyệt ({pendingQrCount}){approvalFilter === 'cho_duyet' ? ' · Đang lọc ✕' : ''}
+            </button>
+          )}
+          {rejectedApplicants.length > 0 && (
+            <button
+              type="button"
+              className={`btn btn-sm ${approvalFilter === 'tu_choi' ? 'btn-danger' : 'btn-secondary'}`}
+              onClick={() => {
+                setApprovalFilter((v) => (v === 'tu_choi' ? 'all' : 'tu_choi'));
+                setPage(1);
+              }}
+              title="Lọc nhanh các hồ sơ bị từ chối"
+            >
+              ❌ Bị từ chối ({rejectedApplicants.length}){approvalFilter === 'tu_choi' ? ' · Đang lọc ✕' : ''}
+            </button>
+          )}
+          {isThanhVien && recentApprovedApplicants.length > 0 && (
+            <button
+              type="button"
+              className={`btn btn-sm ${approvalFilter === 'da_duyet_moi' ? 'btn-success' : 'btn-secondary'}`}
+              onClick={() => {
+                setApprovalFilter((v) => (v === 'da_duyet_moi' ? 'all' : 'da_duyet_moi'));
+                setPage(1);
+              }}
+              title="Lọc nhanh các hồ sơ vừa được Quản trị viên phê duyệt trong 14 ngày qua"
+            >
+              ✅ Mới phê duyệt ({recentApprovedApplicants.length}){approvalFilter === 'da_duyet_moi' ? ' · Đang lọc ✕' : ''}
             </button>
           )}
           {isThanhVien && unitStepRequests.length > 0 && (
@@ -1060,10 +1177,12 @@ export default function ApplicantTab({
                       </td>
                       <td className="col-actions" onClick={(e) => e.stopPropagation()}>
                         <div className="table-actions">
-                          {(!isThanhVien && a.trangThaiDuyet === 'cho_duyet') && (
+                          {(!isThanhVien && (a.trangThaiDuyet === 'cho_duyet' || a.trangThaiDuyet === 'tu_choi')) && (
                             <>
-                              <button className="btn btn-sm btn-success" onClick={() => handleApprove(a.id)} title="Duyệt">✅</button>
-                              <button className="btn btn-sm btn-danger" onClick={() => setShowRejectModal(a)} title="Từ chối">❌</button>
+                              <button className="btn btn-sm btn-success" onClick={() => handleApprove(a.id)} title="Duyệt hồ sơ">✅</button>
+                              {a.trangThaiDuyet === 'cho_duyet' && (
+                                <button className="btn btn-sm btn-danger" onClick={() => setShowRejectModal(a)} title="Từ chối">❌</button>
+                              )}
                             </>
                           )}
                           {(userIsAdmin || a.trangThaiDuyet !== 'cho_duyet') && (

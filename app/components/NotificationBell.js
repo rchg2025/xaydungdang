@@ -6,16 +6,17 @@ import { BellIcon } from './Icons';
 
 const CATEGORY_TABS = [
   { id: 'all', label: 'Tất cả' },
+  { id: 'approval_result', label: 'Duyệt / Từ chối' },
   { id: 'sla', label: 'Quá SLA' },
   { id: 'probation', label: 'Dự bị 12th' },
   { id: 'expiry', label: 'Hạn NTĐ' },
-  { id: 'pending_approval', label: 'Chờ duyệt' },
 ];
 
 const SEVERITY_COLORS = {
   critical: { bg: 'rgba(220, 38, 38, 0.12)', text: '#dc2626', dot: '#dc2626' },
   high: { bg: 'rgba(217, 119, 6, 0.12)', text: '#d97706', dot: '#d97706' },
   medium: { bg: 'rgba(59, 130, 246, 0.12)', text: '#2563eb', dot: '#2563eb' },
+  success: { bg: 'rgba(22, 163, 74, 0.12)', text: '#15803d', dot: '#16a34a' },
 };
 
 export default function NotificationBell({ refreshTrigger = null, onNavigateTab }) {
@@ -69,6 +70,9 @@ export default function NotificationBell({ refreshTrigger = null, onNavigateTab 
   const filteredItems = (digest.items || []).filter((item) => {
     if (filterCat === 'all') return true;
     if (filterCat === 'sla') return item.category === 'sla_overdue' || item.category === 'sla_warning';
+    if (filterCat === 'approval_result') {
+      return item.category === 'pending_approval' || item.category === 'approved' || item.category === 'rejected';
+    }
     return item.category === filterCat;
   });
 
@@ -141,6 +145,9 @@ export default function NotificationBell({ refreshTrigger = null, onNavigateTab 
               </div>
               <div style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>
                 SLA: {digest.counts?.slaOverdue || 0} · Dự bị: {digest.counts?.probationAlert || 0} · NTĐ: {digest.counts?.expiryAlert || 0}
+                {(digest.counts?.pendingApproval || 0) > 0 ? ` · Chờ duyệt: ${digest.counts.pendingApproval}` : ''}
+                {(digest.counts?.rejectedNotice || 0) > 0 ? ` · Từ chối: ${digest.counts.rejectedNotice}` : ''}
+                {(digest.counts?.approvedNotice || 0) > 0 ? ` · Đã duyệt: ${digest.counts.approvedNotice}` : ''}
               </div>
             </div>
             <button

@@ -166,8 +166,36 @@ export async function PUT(request, { params }) {
           note: updateData.lyDoTuChoi || '',
         }).catch(() => {});
 
-        if (applicant.nguoiTaoEmail) {
-          const statusText = isApproved ? 'ĐÃ ĐƯỢC DUYỆT' : 'BỊ TỪ CHỐI';
+        const [chiBoRecord, unitMembers] = await Promise.all([
+          prisma.chiBo.findUnique({
+            where: { ten: applicant.chiBoDangBo },
+            select: { email: true },
+          }),
+          prisma.user.findMany({
+            where: {
+              active: true,
+              role: 'thanh_vien',
+              chiBoDangBo: applicant.chiBoDangBo,
+              email: { not: '' },
+            },
+            select: { email: true },
+          }),
+        ]);
+        const recipientEmails = Array.from(
+          new Set(
+            [
+              applicant.nguoiTaoEmail,
+              applicant.email,
+              chiBoRecord?.email,
+              ...unitMembers.map((u) => u.email),
+            ]
+              .map((v) => String(v || '').trim())
+              .filter(Boolean)
+          )
+        );
+
+        if (recipientEmails.length > 0) {
+          const statusText = isApproved ? 'ĐÃ ĐƯỢC PHÊ DUYỆT' : 'BỊ TỪ CHỐI';
           const subject = `[Thông báo Duyệt hồ sơ] ${applicant.hoTen} — ${statusText}`;
           const messageLines = [
             `Kính gửi ${applicant.chiBoDangBo},`,
@@ -190,7 +218,10 @@ export async function PUT(request, { params }) {
             actor.actorName || 'Ban Xây dựng Đảng - Đảng bộ Phường Chánh Hưng'
           );
 
-          sendEmailAlert(request, applicant.nguoiTaoEmail, subject, messageLines.join('\n'));
+          const fullBody = messageLines.join('\n');
+          for (const mail of recipientEmails) {
+            sendEmailAlert(request, mail, subject, fullBody);
+          }
         }
       }
     }

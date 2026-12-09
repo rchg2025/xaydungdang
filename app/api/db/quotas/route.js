@@ -17,8 +17,8 @@ export async function GET(request) {
 
     const chiBoWhere = isThanhVien ? { ten: actor.actorChiBo || '__none__' } : {};
     const applicantWhere = isThanhVien
-      ? { deletedAt: null, chiBoDangBo: actor.actorChiBo || '__none__' }
-      : { deletedAt: null };
+      ? { deletedAt: null, trangThaiDuyet: 'da_duyet', chiBoDangBo: actor.actorChiBo || '__none__' }
+      : { deletedAt: null, trangThaiDuyet: 'da_duyet' };
     const quotaWhere = isThanhVien
       ? { year, chiBoDangBo: actor.actorChiBo || '__none__' }
       : { year };

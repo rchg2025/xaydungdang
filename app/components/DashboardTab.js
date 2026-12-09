@@ -13,6 +13,7 @@ import {
   DEFAULT_SMART_FILTERS,
   filterApplicants,
   computeApplicantDashboardStats,
+  isApprovedApplicant,
 } from '../lib/applicantFilters';
 import ProcessTimeline from './ProcessTimeline';
 import SmartFilterBar from './SmartFilterBar';
@@ -69,12 +70,13 @@ export default function DashboardTab({
     setPage(1);
   };
 
-  // Sort newest first + smart filter
+  // Sort newest first + smart filter (only count/display approved hồ sơ on Overview stats)
   const userChiBo = currentUser?.chiBoDangBo || '';
   const scopedApplicants = useMemo(() => {
-    if (!isThanhVien) return applicants || [];
+    const approved = (applicants || []).filter(isApprovedApplicant);
+    if (!isThanhVien) return approved;
     if (!userChiBo) return [];
-    return (applicants || []).filter((a) => a.chiBoDangBo === userChiBo);
+    return approved.filter((a) => a.chiBoDangBo === userChiBo);
   }, [applicants, isThanhVien, userChiBo]);
 
   const sorted = useMemo(

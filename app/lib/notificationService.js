@@ -75,10 +75,32 @@ export function getStepSlaInfo(applicant, templateSlaMap, now = new Date()) {
 /**
  * Build comprehensive notification & alert digest from active applicants & templates.
  */
-export function buildNotificationDigest({ applicants = [], templates = [], now = new Date(), includeApprovals = true } = {}) {
+export function isRecentOutcomeDate(applicant, days = 14, now = new Date()) {
+  const raw = applicant?.updatedAt || applicant?.createdAt;
+  if (!raw) return false;
+  const dt = new Date(raw);
+  if (Number.isNaN(dt.getTime())) return false;
+  const diffMs = now.getTime() - dt.getTime();
+  return diffMs >= -86400000 && diffMs <= days * 86400000;
+}
+
+export function buildNotificationDigest({
+  applicants = [],
+  templates = [],
+  now = new Date(),
+  includeApprovals = true,
+  includeMemberOutcomes = false,
+  approvalLogs = [],
+} = {}) {
   const templateSlaMap = new Map(
     (templates || []).map((t) => [t.soThuTu, Number(t.slaDays || 0)])
   );
+  const approvalLogMap = new Map();
+  for (const log of approvalLogs || []) {
+    if (log?.entityId && !approvalLogMap.has(log.entityId)) {
+      approvalLogMap.set(log.entityId, log);
+    }
+  }
   const today = getTodayVNDate(now);
 
   const items = [];
@@ -88,14 +110,59 @@ export function buildNotificationDigest({ applicants = [], templates = [], now =
     probationAlert: 0,
     expiryAlert: 0,
     pendingApproval: 0,
+    rejectedNotice: 0,
+    approvedNotice: 0,
   };
 
   for (const a of applicants) {
     if (!a || a.deletedAt) continue;
-    const overall = getApplicantStatus(a);
-    if (overall === 'huy_ho_so') continue;
 
-    // 1. Pending approval alert (for admin/bien_tap_vien)
+    // 1. Member / Chi bộ outcome notifications (approved recently or rejected by Admin)
+    if (includeMemberOutcomes) {
+      const outcomeLog = approvalLogMap.get(a.id);
+      if (a.trangThaiDuyet === 'tu_choi') {
+        counts.rejectedNotice += 1;
+        const reasonText = a.lyDoTuChoi
+          ? `Lý do: ${a.lyDoTuChoi}`
+          : 'Quản trị viên đã từ chối tiếp nhận hồ sơ này.';
+        const reviewer = outcomeLog?.actorName ? ` · Người xử lý: ${outcomeLog.actorName}` : '';
+        items.push({
+          id: `rejected-${a.id}`,
+          category: 'rejected',
+          severity: 'critical',
+          applicantId: a.id,
+          hoTen: a.hoTen,
+          chiBoDangBo: a.chiBoDangBo,
+          targetTab: 'applicants',
+          title: `Hồ sơ bị từ chối: ${a.hoTen}`,
+          detail: `${reasonText}${reviewer}`,
+          sortScore: 97,
+        });
+      } else if (
+        a.trangThaiDuyet === 'da_duyet' &&
+        (outcomeLog?.action === 'approve' || isRecentOutcomeDate(a, 14, now))
+      ) {
+        counts.approvedNotice += 1;
+        const reviewer = outcomeLog?.actorName ? ` bởi ${outcomeLog.actorName}` : '';
+        items.push({
+          id: `approved-${a.id}`,
+          category: 'approved',
+          severity: 'success',
+          applicantId: a.id,
+          hoTen: a.hoTen,
+          chiBoDangBo: a.chiBoDangBo,
+          targetTab: 'applicants',
+          title: `Hồ sơ đã được phê duyệt: ${a.hoTen}`,
+          detail: `Quản trị viên đã phê duyệt tiếp nhận hồ sơ${reviewer} (${a.chiBoDangBo}).`,
+          sortScore: 76,
+        });
+      }
+    }
+
+    const overall = getApplicantStatus(a);
+    if (overall === 'huy_ho_so' || a.trangThaiDuyet === 'tu_choi') continue;
+
+    // 1b. Pending approval alert (for admin/bien_tap_vien)
     if (includeApprovals && a.trangThaiDuyet === 'cho_duyet') {
       counts.pendingApproval += 1;
       items.push({

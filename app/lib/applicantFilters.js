@@ -29,6 +29,10 @@ export const STATUS_FILTER_OPTIONS = [
   { value: 'huy_ho_so', label: 'Hồ sơ bị từ chối', dotColor: '#991b1b' },
 ];
 
+export function isApprovedApplicant(a) {
+  return !a?.trangThaiDuyet || a.trangThaiDuyet === 'da_duyet';
+}
+
 export function getApplicantStatus(a) {
   const quyTrinh = a?.quyTrinh || [];
   if (quyTrinh.length === 0) return 'cho_xu_ly';
@@ -201,6 +205,7 @@ export function countActiveSmartFilters(filters = DEFAULT_SMART_FILTERS) {
  * Compute comprehensive aggregate statistics for applicants & process steps.
  */
 export function computeApplicantDashboardStats(applicants = [], templates = []) {
+  const approvedApplicants = (applicants || []).filter(isApprovedApplicant);
   const stepMap = new Map();
   (templates || []).forEach((t) => {
     stepMap.set(t.soThuTu, {
@@ -218,7 +223,7 @@ export function computeApplicantDashboardStats(applicants = [], templates = []) 
     });
   });
 
-  const tongSo = applicants.length;
+  const tongSo = approvedApplicants.length;
   let dangXuLy = 0;
   let daGui = 0;
   let daHoanThanh = 0;
@@ -231,7 +236,7 @@ export function computeApplicantDashboardStats(applicants = [], templates = []) 
   const probationCounts = { in_probation: 0, approaching: 0, due_soon: 0, overdue: 0, official: 0, none: 0 };
   const chiBoMap = new Map();
 
-  applicants.forEach((a) => {
+  approvedApplicants.forEach((a) => {
     const quyTrinh = a?.quyTrinh || [];
     const st = getApplicantStatus(a);
 

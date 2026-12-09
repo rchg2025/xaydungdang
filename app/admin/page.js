@@ -10,6 +10,7 @@ import {
   fetchChiBoList,
   fetchProcessTemplates,
   fetchUser,
+  fetchNotificationsAPI,
   loginAPI,
   updateUserAPI,
   fetchGoogleAuthStatus,
@@ -23,6 +24,7 @@ import {
 } from '../lib/apiClient';
 import { computeApplicantDashboardStats } from '../lib/applicantFilters';
 import { getVNYear } from '../lib/dateUtils';
+import { isRecentOutcomeDate } from '../lib/notificationService';
 
 // Lazy-loaded Tab components to reduce initial JS bundle & memory footprint
 const TabFallback = () => (
@@ -139,6 +141,7 @@ export default function AdminPage() {
   const [stats, setStats] = useState(null);
   const [chiBoList, setChiBoList] = useState([]);
   const [processTemplates, setProcessTemplates] = useState([]);
+  const [notifCounts, setNotifCounts] = useState({});
   const [dataVersion, setDataVersion] = useState(0);
   const [notificationFocus, setNotificationFocus] = useState(null);
   const [alert, setAlert] = useState(null);
@@ -284,13 +287,17 @@ export default function AdminPage() {
           apps = apps.filter((a) => a.chiBoDangBo === currentUser.chiBoDangBo);
         }
       }
-      const [cb, templates] = await Promise.all([
+      const [cb, templates, notifDigest] = await Promise.all([
         fetchChiBoList(),
         fetchProcessTemplates(),
+        fetchNotificationsAPI().catch(() => null),
       ]);
       setApplicants(apps);
       setChiBoList(cb);
       setProcessTemplates(templates);
+      if (notifDigest?.counts) {
+        setNotifCounts(notifDigest.counts);
+      }
 
       // Tính toán trực tiếp qua helper dùng chung
       setStats(computeApplicantDashboardStats(apps, templates));
@@ -815,10 +822,49 @@ export default function AdminPage() {
     activeTab === 'gemini' ||
     activeTab === 'health';
 
+  const pendingApprovalCount = (applicants || []).filter((a) => a.trangThaiDuyet === 'cho_duyet').length;
+  const memberRejectedCount = isThanhVien
+    ? (applicants || []).filter((a) => a.trangThaiDuyet === 'tu_choi').length
+    : 0;
+  const memberApprovedCount = isThanhVien
+    ? (applicants || []).filter((a) => a.trangThaiDuyet === 'da_duyet' && isRecentOutcomeDate(a, 14)).length
+    : 0;
+  const applicantsMenuBadge = isThanhVien
+    ? memberRejectedCount + memberApprovedCount
+    : pendingApprovalCount;
+  const applicantsMenuTone = isThanhVien
+    ? (memberRejectedCount > 0 ? 'danger' : 'success')
+    : 'danger';
+  const applicantsMenuTitle = isThanhVien
+    ? `${memberRejectedCount} hồ sơ bị từ chối · ${memberApprovedCount} mới được phê duyệt`
+    : `${pendingApprovalCount} hồ sơ đang chờ phê duyệt`;
+
+  const processesMenuBadge = !isThanhVien
+    ? (notifCounts.pendingStepRequests || 0) + (notifCounts.slaOverdue || 0)
+    : 0;
+  const processesMenuTone = (notifCounts.slaOverdue || 0) > 0 ? 'danger' : 'warning';
+  const processesMenuTitle = `${notifCounts.pendingStepRequests || 0} đề xuất chuyển bước chờ duyệt · ${notifCounts.slaOverdue || 0} hồ sơ quá hạn SLA`;
+
   const primaryMenuItems = [
     { id: 'dashboard', icon: <ChartBarIcon size={16} />, label: 'Tổng quan', show: true },
-    { id: 'applicants', icon: <UsersIcon size={16} />, label: 'Danh sách Quần chúng', show: true },
-    { id: 'processes', icon: <WorkflowIcon size={16} />, label: 'Tiến độ hồ sơ', show: !isThanhVien },
+    {
+      id: 'applicants',
+      icon: <UsersIcon size={16} />,
+      label: 'Danh sách Quần chúng',
+      show: true,
+      badge: applicantsMenuBadge,
+      badgeTone: applicantsMenuTone,
+      badgeTitle: applicantsMenuTitle,
+    },
+    {
+      id: 'processes',
+      icon: <WorkflowIcon size={16} />,
+      label: 'Tiến độ hồ sơ',
+      show: !isThanhVien,
+      badge: processesMenuBadge,
+      badgeTone: processesMenuTone,
+      badgeTitle: processesMenuTitle,
+    },
     { id: 'batch-review', icon: <CheckSquareIcon size={16} />, label: 'Phiên họp Xét duyệt', show: !isThanhVien },
     { id: 'quotas', icon: <TargetIcon size={16} />, label: 'Chỉ tiêu năm', show: true },
     { id: 'report', icon: <FileReportIcon size={16} />, label: 'Báo cáo - Thống kê', show: true },
@@ -971,10 +1017,20 @@ export default function AdminPage() {
                   id={`tab-${item.id}`}
                   className={`sidebar-item ${activeTab === item.id ? 'active' : ''}`}
                   onClick={() => changeTab(item.id)}
-                  title={sidebarCollapsed ? item.label : undefined}
+                  title={sidebarCollapsed ? (item.badge > 0 ? `${item.label} (${item.badgeTitle})` : item.label) : (item.badge > 0 ? item.badgeTitle : undefined)}
                 >
                   <span className="sidebar-item-icon">{item.icon}</span>
                   {!sidebarCollapsed && <span className="sidebar-item-label">{item.label}</span>}
+                  {item.badge > 0 && !sidebarCollapsed && (
+                    <span className={`sidebar-badge sidebar-badge-${item.badgeTone || 'danger'}`}>
+                      {item.badge > 99 ? '99+' : item.badge}
+                    </span>
+                  )}
+                  {item.badge > 0 && sidebarCollapsed && (
+                    <span className={`sidebar-badge-dot sidebar-badge-${item.badgeTone || 'danger'}`}>
+                      {item.badge > 9 ? '9+' : item.badge}
+                    </span>
+                  )}
                 </button>
               ))}
             </div>

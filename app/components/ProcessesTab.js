@@ -13,7 +13,7 @@ import {
 } from '../lib/apiClient';
 import { sendChiBoStatusNotification } from '../lib/emailService';
 import { STATUS_LABELS, STATUSES } from '../lib/constants';
-import { DEFAULT_SMART_FILTERS, filterApplicants, getApplicantStatus } from '../lib/applicantFilters';
+import { DEFAULT_SMART_FILTERS, filterApplicants, getApplicantStatus, isApprovedApplicant } from '../lib/applicantFilters';
 import { getProbationMeta } from '../lib/dateUtils';
 import { getStepSlaInfo, buildQuickZaloReminderPayload } from '../lib/notificationService';
 import { evaluateApplicantDocCompleteness, evaluateStepDocChecklist, parseRequiredDocTypes } from '../lib/docChecklist';
@@ -161,9 +161,12 @@ export default function ProcessesTab({
     setPage(1);
   };
 
-  // Sort newest first + smart filter
+  // Sort newest first + smart filter (only approved files can proceed through workflow)
   const sorted = useMemo(
-    () => [...(applicants || [])].sort((a, b) => new Date(b.ngayTao) - new Date(a.ngayTao)),
+    () =>
+      [...(applicants || [])]
+        .filter(isApprovedApplicant)
+        .sort((a, b) => new Date(b.ngayTao) - new Date(a.ngayTao)),
     [applicants]
   );
   const filtered = useMemo(() => filterApplicants(sorted, filters), [sorted, filters]);

@@ -19,24 +19,46 @@ export async function GET(request) {
       ? { deletedAt: null, chiBoDangBo: actor.actorChiBo || '__none__' }
       : { deletedAt: null };
 
-    const [applicants, templates] = await Promise.all([
+    const fourteenDaysAgo = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000);
+    const [applicants, templates, approvalLogs, pendingStepRequestsCount] = await Promise.all([
       prisma.applicant.findMany({
         where: applicantWhere,
         include: { quyTrinh: { orderBy: { soThuTu: 'asc' } } },
         orderBy: { createdAt: 'desc' },
       }),
       prisma.processTemplate.findMany({ orderBy: { soThuTu: 'asc' } }),
+      isThanhVien
+        ? prisma.auditLog.findMany({
+            where: {
+              module: 'applicant',
+              action: { in: ['approve', 'reject'] },
+              chiBoDangBo: actor.actorChiBo || '__none__',
+              createdAt: { gte: fourteenDaysAgo },
+            },
+            orderBy: { createdAt: 'desc' },
+            take: 100,
+          })
+        : Promise.resolve([]),
+      !isThanhVien
+        ? prisma.stepChangeRequest.count({ where: { status: 'pending' } })
+        : Promise.resolve(0),
     ]);
 
     const digest = buildNotificationDigest({
       applicants,
       templates,
       includeApprovals: !isThanhVien,
+      includeMemberOutcomes: isThanhVien,
+      approvalLogs,
     });
 
     return Response.json({
       ...digest,
-      items: digest.items.slice(0, 60),
+      counts: {
+        ...digest.counts,
+        pendingStepRequests: pendingStepRequestsCount,
+      },
+      items: digest.items.slice(0, 80),
     });
   } catch (err) {
     return Response.json({ error: err.message }, { status: 500 });
