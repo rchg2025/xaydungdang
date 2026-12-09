@@ -1226,6 +1226,26 @@ html.dark-theme .applicant-chibo {
   background: var(--color-bg-tertiary);
 }
 
+.data-table tbody tr.row-rejected {
+  background: rgba(220, 38, 38, 0.08);
+}
+
+.data-table tbody tr.row-rejected:hover {
+  background: rgba(220, 38, 38, 0.14);
+}
+
+.data-table tbody tr.row-rejected td:first-child {
+  box-shadow: inset 4px 0 0 #dc2626;
+}
+
+.data-table tbody tr.row-rejected td.col-actions {
+  background: linear-gradient(rgba(220, 38, 38, 0.08), rgba(220, 38, 38, 0.08)), var(--color-bg-secondary);
+}
+
+.data-table tbody tr.row-rejected:hover td.col-actions {
+  background: linear-gradient(rgba(220, 38, 38, 0.14), rgba(220, 38, 38, 0.14)), var(--color-bg-tertiary);
+}
+
 .data-table tbody tr:last-child td {
   border-bottom: none;
 }

@@ -264,17 +264,39 @@ export async function DELETE(request, { params }) {
     const permanent = searchParams.get('permanent') === 'true';
 
     const actor = await resolveActor(request);
-    if (!['admin', 'bien_tap_vien'].includes(actor.actorRole)) {
+    const isManager = ['admin', 'bien_tap_vien'].includes(actor.actorRole);
+    const isMember = actor.actorRole === 'thanh_vien';
+
+    if (!isManager && !isMember) {
       return Response.json({ error: 'Bạn không có quyền xóa hồ sơ!' }, { status: 403 });
     }
-    if (permanent && actor.actorRole !== 'admin') {
+    if (permanent && !isManager && !isMember) {
+      return Response.json({ error: 'Chỉ Quản trị viên (Admin) mới có quyền xóa vĩnh viễn hồ sơ!' }, { status: 403 });
+    }
+    if (permanent && actor.actorRole === 'bien_tap_vien') {
       return Response.json({ error: 'Chỉ Quản trị viên (Admin) mới có quyền xóa vĩnh viễn hồ sơ!' }, { status: 403 });
     }
 
     const existing = await prisma.applicant.findUnique({ where: { id } });
     if (!existing) return Response.json({ error: 'Không tìm thấy hồ sơ' }, { status: 404 });
 
-    if (permanent) {
+    if (isMember) {
+      if (!actor.actorChiBo || existing.chiBoDangBo !== actor.actorChiBo) {
+        return Response.json(
+          { error: 'Bạn chỉ có quyền xóa hồ sơ thuộc Chi bộ/Đảng bộ của mình!' },
+          { status: 403 }
+        );
+      }
+      if (existing.trangThaiDuyet !== 'tu_choi') {
+        return Response.json(
+          { error: 'Thành viên chỉ được phép xóa các hồ sơ đã bị Quản trị viên từ chối!' },
+          { status: 403 }
+        );
+      }
+    }
+
+    // Thành viên xóa hồ sơ bị từ chối: xóa hẳn khỏi danh sách để giải phóng CCCD nếu nộp lại, vẫn ghi AuditLog
+    if (permanent || isMember) {
       await prisma.applicant.delete({ where: { id } });
       await recordAuditLog({
         module: 'applicant',
@@ -283,7 +305,9 @@ export async function DELETE(request, { params }) {
         entityName: existing.hoTen,
         chiBoDangBo: existing.chiBoDangBo,
         actor,
-        summary: `Xóa vĩnh viễn hồ sơ "${existing.hoTen}" (${existing.chiBoDangBo})`,
+        summary: isMember
+          ? `Thành viên Chi bộ xóa hồ sơ bị từ chối "${existing.hoTen}" (${existing.chiBoDangBo})`
+          : `Xóa vĩnh viễn hồ sơ "${existing.hoTen}" (${existing.chiBoDangBo})`,
       });
       return Response.json({ success: true, permanent: true });
     }

@@ -554,10 +554,19 @@ export default function ApplicantTab({
   };
 
   const handleDelete = async (id) => {
-    await deleteApplicantAPI(id);
-    setShowDeleteConfirm(null);
-    onReload();
-    onAlert({ type: 'success', message: 'Đã chuyển hồ sơ vào Thùng rác! Có thể khôi phục khi cần.' });
+    try {
+      await deleteApplicantAPI(id, isThanhVien);
+      setShowDeleteConfirm(null);
+      onReload();
+      onAlert({
+        type: 'success',
+        message: isThanhVien
+          ? 'Đã xóa hồ sơ bị từ chối khỏi danh sách Chi bộ!'
+          : 'Đã chuyển hồ sơ vào Thùng rác! Có thể khôi phục khi cần.',
+      });
+    } catch (err) {
+      onAlert({ type: 'error', message: err.message || 'Xóa hồ sơ thất bại' });
+    }
   };
 
   // ---- Approval logic ----
@@ -802,13 +811,23 @@ export default function ApplicantTab({
                     {rj.lyDoTuChoi ? `Lý do: ${rj.lyDoTuChoi}` : 'Chưa ghi lý do cụ thể'}
                   </span>
                 </div>
-                <button
-                  type="button"
-                  className="btn btn-xs btn-secondary"
-                  onClick={() => openEdit(rj)}
-                >
-                  ✏️ Kiểm tra / Sửa
-                </button>
+                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="btn btn-xs btn-secondary"
+                    onClick={() => openEdit(rj)}
+                  >
+                    ✏️ Kiểm tra / Sửa
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-xs btn-danger"
+                    onClick={() => setShowDeleteConfirm(rj.id)}
+                    title="Xóa hồ sơ bị từ chối này"
+                  >
+                    🗑️ Xóa
+                  </button>
+                </div>
               </div>
             ))}
           </div>
@@ -1058,17 +1077,23 @@ export default function ApplicantTab({
 
                   const isSelected = selectedIdSet.has(a.id);
                   const isFocusedRow = highlightedId === a.id;
+                  const isRejectedRow = a.trangThaiDuyet === 'tu_choi';
 
                   return (
                     <tr
                       key={a.id}
                       id={`applicant-row-${a.id}`}
+                      className={isRejectedRow ? 'row-rejected' : undefined}
                       onClick={() => openProcess(a)}
-                      title="Nhấp để mở cập nhật quy trình hồ sơ"
+                      title={
+                        isRejectedRow
+                          ? `Hồ sơ bị từ chối${a.lyDoTuChoi ? `: ${a.lyDoTuChoi}` : ''}`
+                          : 'Nhấp để mở cập nhật quy trình hồ sơ'
+                      }
                       style={{
                         cursor: 'pointer',
                         ...(isFocusedRow
-                          ? { backgroundColor: 'rgba(185, 28, 28, 0.1)', outline: '2px solid rgba(185, 28, 28, 0.35)' }
+                          ? { backgroundColor: 'rgba(185, 28, 28, 0.14)', outline: '2px solid rgba(185, 28, 28, 0.45)' }
                           : isSelected
                           ? { backgroundColor: 'rgba(59, 130, 246, 0.08)' }
                           : {}),
@@ -1086,7 +1111,20 @@ export default function ApplicantTab({
                         </td>
                       )}
                       <td>{(safePage - 1) * pageSize + i + 1}</td>
-                      <td style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>{a.hoTen}</td>
+                      <td style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                          <span style={isRejectedRow ? { color: '#b91c1c' } : undefined}>{a.hoTen}</span>
+                          {isRejectedRow && (
+                            <span
+                              className="status-badge status-huy_ho_so"
+                              style={{ fontSize: '10px', padding: '1px 6px', fontWeight: 700 }}
+                              title={a.lyDoTuChoi ? `Lý do từ chối: ${a.lyDoTuChoi}` : 'Hồ sơ bị từ chối'}
+                            >
+                              🚫 BỊ TỪ CHỐI
+                            </span>
+                          )}
+                        </div>
+                      </td>
                       <td style={{ fontSize: 'var(--text-xs)', whiteSpace: 'nowrap' }}>{a.cccd || '—'}</td>
                       <td style={{ fontSize: 'var(--text-xs)', whiteSpace: 'nowrap' }}>{formatNgaySinh(a.ngaySinh)}</td>
                       <td style={{ fontSize: 'var(--text-xs)', whiteSpace: 'nowrap' }}>
@@ -1101,8 +1139,8 @@ export default function ApplicantTab({
                           </span>
                         )}
                       </td>
-                      <td style={{ fontSize: 'var(--text-xs)', maxWidth: '180px', wordBreak: 'break-word' }}>{a.email || '—'}</td>
-                      <td style={{ fontSize: 'var(--text-xs)', minWidth: '135px' }}>{a.chiBoDangBo}</td>
+                      <td style={{ fontSize: 'var(--text-xs)', whiteSpace: 'nowrap' }}>{a.email || '—'}</td>
+                      <td style={{ fontSize: 'var(--text-xs)', whiteSpace: 'nowrap' }}>{a.chiBoDangBo}</td>
                       <td style={{ fontSize: 'var(--text-xs)', whiteSpace: 'nowrap' }}>{formatDateDDMMYYYY(a.thoiGianHocNhanThucDang)}</td>
                       <td style={{ fontSize: 'var(--text-xs)', whiteSpace: 'nowrap' }}>
                         {!expiryDate ? (
@@ -1244,8 +1282,14 @@ export default function ApplicantTab({
                           >
                             🕒
                           </button>
-                          {userIsAdmin && (
-                            <button className="btn btn-sm btn-danger" onClick={() => setShowDeleteConfirm(a.id)} title="Xóa">🗑️</button>
+                          {(userIsAdmin || (isThanhVien && a.trangThaiDuyet === 'tu_choi')) && (
+                            <button
+                              className="btn btn-sm btn-danger"
+                              onClick={() => setShowDeleteConfirm(a.id)}
+                              title={isThanhVien ? 'Xóa hồ sơ bị từ chối' : 'Xóa'}
+                            >
+                              🗑️
+                            </button>
                           )}
                         </div>
                       </td>
@@ -1705,11 +1749,19 @@ export default function ApplicantTab({
               <button className="modal-close" onClick={() => setShowDeleteConfirm(null)}>✕</button>
             </div>
             <div className="modal-body">
-              <p>Hồ sơ sẽ được chuyển vào <strong>Thùng rác</strong> và có thể khôi phục lại bởi Admin hoặc Biên tập viên.</p>
+              {isThanhVien ? (
+                <p>
+                  Hồ sơ <strong>bị từ chối</strong> này sẽ bị xóa khỏi danh sách Chi bộ (vẫn lưu lịch sử thao tác hệ thống). Bạn có thể tạo hoặc nộp lại hồ sơ mới bất kỳ lúc nào.
+                </p>
+              ) : (
+                <p>Hồ sơ sẽ được chuyển vào <strong>Thùng rác</strong> và có thể khôi phục lại bởi Admin hoặc Biên tập viên.</p>
+              )}
             </div>
             <div className="modal-footer">
               <button className="btn btn-secondary" onClick={() => setShowDeleteConfirm(null)}>Hủy</button>
-              <button className="btn btn-danger" onClick={() => handleDelete(showDeleteConfirm)}>Chuyển vào Thùng rác</button>
+              <button className="btn btn-danger" onClick={() => handleDelete(showDeleteConfirm)}>
+                {isThanhVien ? 'Xác nhận xóa hồ sơ' : 'Chuyển vào Thùng rác'}
+              </button>
             </div>
           </div>
         </div>
