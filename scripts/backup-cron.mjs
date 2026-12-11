@@ -37,6 +37,7 @@ async function main() {
         'Content-Type': 'application/json',
         'x-backup-cron-secret': map.BACKUP_CRON_SECRET,
       },
+      signal: AbortSignal.timeout(120000),
     });
     const data = await res.json();
     if (!res.ok) {

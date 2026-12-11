@@ -139,14 +139,17 @@ export function createDriveClient(configMap = {}) {
 
 export async function listDriveBackups(drive, folderId) {
   if (!folderId) return [];
-  const res = await drive.files.list({
-    q: `'${folderId}' in parents and name contains '${BACKUP_PREFIX}' and trashed = false`,
-    orderBy: 'createdTime desc',
-    pageSize: 100,
-    fields: 'files(id, name, size, createdTime, webViewLink)',
-    supportsAllDrives: true,
-    includeItemsFromAllDrives: true,
-  });
+  const res = await drive.files.list(
+    {
+      q: `'${folderId}' in parents and name contains '${BACKUP_PREFIX}' and trashed = false`,
+      orderBy: 'createdTime desc',
+      pageSize: 100,
+      fields: 'files(id, name, size, createdTime, webViewLink)',
+      supportsAllDrives: true,
+      includeItemsFromAllDrives: true,
+    },
+    { timeout: 45000 }
+  );
   return res.data.files || [];
 }
 
@@ -158,7 +161,7 @@ export async function pruneDriveBackups(drive, folderId, keepCount = 10) {
 
   for (const f of toDelete) {
     try {
-      await drive.files.delete({ fileId: f.id, supportsAllDrives: true });
+      await drive.files.delete({ fileId: f.id, supportsAllDrives: true }, { timeout: 30000 });
       deleted.push(f.name);
     } catch (err) {
       warnings.push(`Không thể xóa bản cũ ${f.name}: ${err.message}`);
@@ -229,6 +232,12 @@ export async function performBackup({
   maxVersions,
   actor = { actorId: '', actorName: 'Hệ thống', actorRole: 'admin' },
 } = {}) {
+  if (globalThis.__xddBackupRunning) {
+    throw new Error('Đang có tiến trình sao lưu khác đang chạy, vui lòng đợi hoàn tất.');
+  }
+  globalThis.__xddBackupRunning = true;
+
+  try {
   const configMap = await getConfigMap();
   const settings = extractBackupSettings(configMap);
 
@@ -301,19 +310,22 @@ export async function performBackup({
     const stat = fs.statSync(archivePath);
 
     // Upload to Google Drive using stream (low RAM usage)
-    const uploadRes = await drive.files.create({
-      requestBody: {
-        name: archiveName,
-        parents: [folderId],
-        description: `XayDungDang auto/manual backup (${scheduleType}) - Code: ${doCode}, DB: ${doDb}`,
+    const uploadRes = await drive.files.create(
+      {
+        requestBody: {
+          name: archiveName,
+          parents: [folderId],
+          description: `XayDungDang auto/manual backup (${scheduleType}) - Code: ${doCode}, DB: ${doDb}`,
+        },
+        media: {
+          mimeType: 'application/gzip',
+          body: fs.createReadStream(archivePath),
+        },
+        fields: 'id, name, size, webViewLink, createdTime',
+        supportsAllDrives: true,
       },
-      media: {
-        mimeType: 'application/gzip',
-        body: fs.createReadStream(archivePath),
-      },
-      fields: 'id, name, size, webViewLink, createdTime',
-      supportsAllDrives: true,
-    });
+      { timeout: 120000 }
+    );
 
     const uploaded = uploadRes.data;
     const sizeBytes = Number(uploaded.size || stat.size || 0);
@@ -393,6 +405,9 @@ export async function performBackup({
     } catch {
       // Ignore cleanup error
     }
+  }
+  } finally {
+    globalThis.__xddBackupRunning = false;
   }
 }
 
