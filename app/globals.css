@@ -3230,6 +3230,20 @@ html.dark-theme .applicant-chibo {
   min-width: 220px;
 }
 
+.process-step-status-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+
+.process-step-select-wrap {
+  width: 180px;
+  min-width: 140px;
+  max-width: 100%;
+}
+
 .process-step-audit {
   font-size: 10px;
   color: var(--color-text-muted);
@@ -5641,6 +5655,22 @@ html.dark-theme .process-step-select {
 
   .process-step-editor {
     flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .process-step-status-controls {
+    flex: 1 1 100%;
+    width: 100%;
+    margin-left: 0;
+    padding-left: 34px;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .process-step-select-wrap {
+    flex: 1 1 170px;
+    width: auto;
     min-width: 0;
   }
 

@@ -1668,26 +1668,30 @@ export default function ApplicantTab({
               ) : (
                 (selectedApplicant.quyTrinh || []).map(step => (
                   <div key={step.soThuTu} className="process-step-row">
-                    <div className="process-step-number">{step.soThuTu}</div>
-                    <div className="process-step-info">
-                      <div className="process-step-name">{step.tenQuyTrinh}</div>
-                      {step.nguoiCapNhat && (
-                        <div className="process-step-audit">
-                          👤 {step.nguoiCapNhat}{step.gioCapNhat && ` · ${step.gioCapNhat}`}
-                        </div>
-                      )}
+                    <div className="process-step-head">
+                      <div className="process-step-number">{step.soThuTu}</div>
+                      <div className="process-step-info">
+                        <div className="process-step-name">{step.tenQuyTrinh}</div>
+                        {step.nguoiCapNhat && (
+                          <div className="process-step-audit">
+                            👤 {step.nguoiCapNhat}{step.gioCapNhat && ` · ${step.gioCapNhat}`}
+                          </div>
+                        )}
+                      </div>
                     </div>
-                    <div style={{ flex: '0 1 185px', minWidth: '140px', maxWidth: '100%' }}>
-                      <SmartCombobox
-                        compact
-                        allowCustom={false}
-                        options={Object.entries(STATUS_LABELS).map(([k, v]) => ({ value: k, label: v }))}
-                        value={step.trangThai}
-                        onChange={(val) => handleUpdateStep(step.soThuTu, val)}
-                        placeholder="Chọn trạng thái"
-                      />
+                    <div className="process-step-status-controls">
+                      <div className="process-step-select-wrap">
+                        <SmartCombobox
+                          compact
+                          allowCustom={false}
+                          options={Object.entries(STATUS_LABELS).map(([k, v]) => ({ value: k, label: v }))}
+                          value={step.trangThai}
+                          onChange={(val) => handleUpdateStep(step.soThuTu, val)}
+                          placeholder="Chọn trạng thái"
+                        />
+                      </div>
+                      <span className={`status-badge status-${step.trangThai}`}>{STATUS_LABELS[step.trangThai]}</span>
                     </div>
-                    <span className={`status-badge status-${step.trangThai}`}>{STATUS_LABELS[step.trangThai]}</span>
                   </div>
                 ))
               )}
