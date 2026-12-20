@@ -5202,7 +5202,7 @@ html.dark-theme .process-step-select {
     justify-content: flex-end;
   }
 
-  .history-desktop-table {
+  .data-table-wrapper.history-desktop-table {
     display: none;
   }
 

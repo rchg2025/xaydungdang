@@ -14,6 +14,39 @@ import { searchApplicantsAPI, fetchStats, fetchChiBoList, getCurrentStep, format
 import { DEFAULT_SMART_FILTERS } from './lib/applicantFilters';
 import { formatDateDDMMYYYY, getVNYear } from './lib/dateUtils';
 
+function formatMaskedSearchDisplay(rawQuery, shouldMask = true) {
+  if (!shouldMask || !rawQuery) return rawQuery;
+  const trimmed = rawQuery.trim();
+  if (!/^\d+$/.test(trimmed)) return rawQuery;
+  if (trimmed.length <= 4) return rawQuery;
+  const maskedDigits =
+    trimmed.length <= 8
+      ? `${trimmed.slice(0, 4)}${'•'.repeat(trimmed.length - 4)}`
+      : `${trimmed.slice(0, 4)}${'•'.repeat(trimmed.length - 8)}${trimmed.slice(-4)}`;
+  return rawQuery.replace(trimmed, maskedDigits);
+}
+
+function reconcileMaskedQueryInput(prevRaw, prevDisplay, nextDisplay) {
+  if (!nextDisplay.includes('•')) {
+    return nextDisplay;
+  }
+  let prefix = 0;
+  const minLen = Math.min(prevDisplay.length, nextDisplay.length);
+  while (prefix < minLen && prevDisplay[prefix] === nextDisplay[prefix]) {
+    prefix++;
+  }
+  let suffix = 0;
+  const maxSuffix = minLen - prefix;
+  while (
+    suffix < maxSuffix &&
+    prevDisplay[prevDisplay.length - 1 - suffix] === nextDisplay[nextDisplay.length - 1 - suffix]
+  ) {
+    suffix++;
+  }
+  const inserted = nextDisplay.slice(prefix, nextDisplay.length - suffix);
+  return prevRaw.slice(0, prefix) + inserted + prevRaw.slice(prevRaw.length - suffix);
+}
+
 export default function HomePage() {
   const [query, setQuery] = useState('');
   const [chiBo, setChiBo] = useState('');
@@ -32,6 +65,23 @@ export default function HomePage() {
   const [dashboardFilters, setDashboardFilters] = useState({ ...DEFAULT_SMART_FILTERS });
   const statsAbortRef = useRef(null);
   const statsReqIdRef = useRef(0);
+  const searchInputRef = useRef(null);
+  const shouldMaskCccdInput = stats?.publicSecurity?.maskPii !== false;
+  const displayedQuery = formatMaskedSearchDisplay(query, shouldMaskCccdInput);
+
+  const handleQueryInputChange = (e) => {
+    const inputEl = e.target;
+    const caretPos = inputEl.selectionStart;
+    const nextRaw = reconcileMaskedQueryInput(query, displayedQuery, inputEl.value);
+    setQuery(nextRaw);
+    if (typeof caretPos === 'number' && /^\d+$/.test(nextRaw.trim())) {
+      requestAnimationFrame(() => {
+        if (searchInputRef.current && document.activeElement === searchInputRef.current) {
+          searchInputRef.current.setSelectionRange(caretPos, caretPos);
+        }
+      });
+    }
+  };
 
   useEffect(() => {
     const controller = new AbortController();
@@ -206,11 +256,13 @@ export default function HomePage() {
                   <UserIcon size={16} />
                 </span>
                 <input
+                  ref={searchInputRef}
                   id="search-cccd"
                   type="text"
+                  autoComplete="off"
                   placeholder="Nhập số CCCD hoặc họ tên (có dấu / không dấu)..."
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
+                  value={displayedQuery}
+                  onChange={handleQueryInputChange}
                 />
                 {query && (
                   <button
