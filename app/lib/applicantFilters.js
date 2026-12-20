@@ -33,6 +33,14 @@ export function isApprovedApplicant(a) {
   return !a?.trangThaiDuyet || a.trangThaiDuyet === 'da_duyet';
 }
 
+export function getApplicantCertExpiryStatus(a) {
+  const rawStatus = getExpiryStatus(getEffectiveExpiryDate(a));
+  if (getApplicantStatus(a) === 'hoan_thanh' && (rawStatus === 'expired' || rawStatus === 'expiring_soon')) {
+    return 'valid';
+  }
+  return rawStatus;
+}
+
 export function getApplicantStatus(a) {
   const quyTrinh = a?.quyTrinh || [];
   if (quyTrinh.length === 0) return 'cho_xu_ly';
@@ -159,7 +167,7 @@ export function filterApplicants(applicants, filters = DEFAULT_SMART_FILTERS) {
     if (hocNhanThuc === 'chua_hoc' && isFilledValue(a.thoiGianHocNhanThucDang)) return false;
 
     if (hanNhanThuc) {
-      const expStatus = getExpiryStatus(getEffectiveExpiryDate(a));
+      const expStatus = getApplicantCertExpiryStatus(a);
       if (expStatus !== hanNhanThuc) return false;
     }
 
@@ -256,7 +264,7 @@ export function computeApplicantDashboardStats(applicants = [], templates = []) 
     if (isFilledValue(a.thoiGianHocNhanThucDang)) daHoc++;
     else chuaHoc++;
 
-    const expStatus = getExpiryStatus(getEffectiveExpiryDate(a));
+    const expStatus = getApplicantCertExpiryStatus(a);
     hanNhanThuc[expStatus] = (hanNhanThuc[expStatus] || 0) + 1;
 
     const probStatus = getProbationMeta(a).status;

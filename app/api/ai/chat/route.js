@@ -3,12 +3,11 @@ import { recordAuditLog } from '../../../lib/auditLog';
 import { STATUSES, STATUS_LABELS } from '../../../lib/constants';
 import {
   getEffectiveExpiryDate,
-  getExpiryStatus,
   getProbationMeta,
   getVNDateParts,
   parseFlexibleDate,
 } from '../../../lib/dateUtils';
-import { getApplicantStatus } from '../../../lib/applicantFilters';
+import { getApplicantStatus, getApplicantCertExpiryStatus } from '../../../lib/applicantFilters';
 import { matchesSmartVietnamese, normalizeVietnamese } from '../../../lib/textUtils';
 import {
   buildBottleneckSnapshot,
@@ -179,7 +178,7 @@ export async function POST(request) {
       const stepMeta = getCurrentStepMeta(a);
       const overall = getApplicantStatus(a);
       const effExpiry = getEffectiveExpiryDate(a);
-      const expStatus = getExpiryStatus(effExpiry);
+      const expStatus = getApplicantCertExpiryStatus(a);
       const probation = getProbationMeta(a);
       const parsedLast = parseFlexibleDate(stepMeta.lastDate) || parseFlexibleDate(a.ngayTao);
       const daysAtStep = parsedLast ? Math.max(0, Math.floor((today - parsedLast.date) / 86400000)) : null;

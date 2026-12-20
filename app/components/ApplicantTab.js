@@ -21,14 +21,13 @@ import {
   sendZaloNoticeAPI,
 } from '../lib/apiClient';
 import { STATUS_LABELS, STATUSES } from '../lib/constants';
-import { DEFAULT_SMART_FILTERS, filterApplicants, countActiveSmartFilters, getApplicantStatus } from '../lib/applicantFilters';
+import { DEFAULT_SMART_FILTERS, filterApplicants, countActiveSmartFilters, getApplicantStatus, getApplicantCertExpiryStatus } from '../lib/applicantFilters';
 import {
   formatDateDDMMYYYY,
   normalizeDateInput,
   calculateExpiryDate,
   calculateProbationEndDate,
   getEffectiveExpiryDate,
-  getExpiryStatus,
   getProbationMeta,
 } from '../lib/dateUtils';
 import { exportApplicantsToXlsx, exportImportTemplate, parseXlsxFile } from '../lib/excelUtils';
@@ -1073,7 +1072,7 @@ export default function ApplicantTab({
                   const isCancelled = step === -1;
                   const stepInfo = getStepName(a);
                   const expiryDate = getEffectiveExpiryDate(a);
-                  const expiryStatus = getExpiryStatus(expiryDate);
+                  const expiryStatus = getApplicantCertExpiryStatus(a);
 
                   const isSelected = selectedIdSet.has(a.id);
                   const isFocusedRow = highlightedId === a.id;

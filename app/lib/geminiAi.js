@@ -8,12 +8,11 @@ import { decryptSecret } from './secretCrypto';
 import { STATUSES, STATUS_LABELS } from './constants';
 import {
   getEffectiveExpiryDate,
-  getExpiryStatus,
   getProbationMeta,
   getVNDateParts,
   parseFlexibleDate,
 } from './dateUtils';
-import { getApplicantStatus } from './applicantFilters';
+import { getApplicantStatus, getApplicantCertExpiryStatus } from './applicantFilters';
 
 export const GEMINI_MODELS = [
   {
@@ -895,7 +894,7 @@ export function buildBottleneckSnapshot(applicants = [], processTemplates = [], 
     if (a.trangThaiDuyet === 'cho_duyet') statusSummary.choDuyet += 1;
 
     const effExpiry = getEffectiveExpiryDate(a);
-    const expStatus = getExpiryStatus(effExpiry);
+    const expStatus = getApplicantCertExpiryStatus(a);
     if (expStatus === 'valid') expirySummary.valid += 1;
     else if (expStatus === 'expiring_soon') expirySummary.expiringSoon += 1;
     else if (expStatus === 'expired') expirySummary.expired += 1;
