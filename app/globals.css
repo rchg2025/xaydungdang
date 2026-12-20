@@ -5500,10 +5500,84 @@ html.dark-theme .process-step-select {
     flex: unset !important;
     justify-content: center;
     font-size: 12px;
-    padding: 8px 8px;
+    padding: 8px 10px;
+    white-space: normal;
+    text-align: center;
+    line-height: 1.28;
+    min-width: 0;
+  }
+
+  .btn {
+    white-space: normal;
+    text-align: center;
+    line-height: 1.28;
+    max-width: 100%;
+  }
+
+  .table-actions .btn,
+  .table-actions a.btn,
+  .page-btn {
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  }
+
+  .status-badge {
+    white-space: normal;
+    max-width: 100%;
+    line-height: 1.25;
+  }
+
+  .dashboard-segmented {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
+  .dashboard-seg-btn {
+    white-space: normal;
+    line-height: 1.25;
+    min-width: 0;
+  }
+
+  .dashboard-panel,
+  .dashboard-chart-card,
+  .search-card,
+  .applicant-card,
+  .results-header,
+  .applicant-header,
+  .report-export-actions,
+  .history-meta-bar {
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .report-export-actions {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .report-export-actions .btn {
+    flex: 1 1 calc(50% - 6px);
+    min-width: 0;
+  }
+
+  .applicant-header,
+  .results-header {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .applicant-badges {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
+  .timeline-item-header {
+    gap: 6px;
+  }
+
+  .timeline-item-title,
+  .timeline-item-note,
+  .applicant-info-value {
+    overflow-wrap: anywhere;
   }
 
   .toolbar-actions > .btn-accent,
@@ -5600,8 +5674,22 @@ html.dark-theme .process-step-select {
     padding: 0.9rem 1rem;
   }
 
+  .applicant-chibo,
+  .results-clear-btn {
+    white-space: normal;
+    max-width: 100%;
+    text-align: center;
+    line-height: 1.3;
+  }
+
   .modal-footer {
     flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .modal-footer .btn {
+    flex: 1 1 auto;
+    min-width: 0;
   }
 }
 
